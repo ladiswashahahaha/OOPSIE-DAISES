@@ -55,9 +55,18 @@ export function raycast(solids, o, d, maxDist = 500) {
   return best;
 }
 
-/** Launch velocity that carries something from one point to another in an arc. */
-export function launchVelocity(from, to) {
-  const apex = Math.max(from.y, to.y) + 2.2;
+/** Distance along a ray to a ball, or null. */
+export function raySphere(o, d, c, r) {
+  const x = o.x - c.x, y = o.y - c.y, z = o.z - c.z;
+  const b = x * d.x + y * d.y + z * d.z, q = b * b - (x * x + y * y + z * z - r * r);
+  if (q < 0) return null;
+  const t = -b - Math.sqrt(q);
+  return t > 0 ? t : null;
+}
+
+/** Launch velocity that carries something from one point to another in an arc, `lift` above the higher end. */
+export function launchVelocity(from, to, lift = 2.2) {
+  const apex = Math.max(from.y, to.y) + lift;
   const vy = Math.sqrt(2 * GRAVITY * (apex - from.y));
   const time = vy / GRAVITY + Math.sqrt((2 * (apex - to.y)) / GRAVITY);
   return { x: (to.x - from.x) / time, y: vy, z: (to.z - from.z) / time };

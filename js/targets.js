@@ -1,7 +1,7 @@
 // Angry potted daisies to shoot at. They stand in until there are AI opponents.
 // Each one has a real body, so the air blaster can throw it around or off the map.
 import * as THREE from 'three';
-import { raycast } from './world.js';
+import { raycast, raySphere } from './world.js';
 import { createPlayer, stepPlayer } from './player.js';
 
 const HEALTH = 60;
@@ -38,14 +38,6 @@ function buildDaisy() {
 }
 
 const idle = { forward: 0, right: 0, jump: false, slide: false, yaw: 0 };
-
-function raySphere(o, d, c, r) {
-  const x = o.x - c.x, y = o.y - c.y, z = o.z - c.z;
-  const b = x * d.x + y * d.y + z * d.z, q = b * b - (x * x + y * y + z * z - r * r);
-  if (q < 0) return null;
-  const t = -b - Math.sqrt(q);
-  return t > 0 ? t : null;
-}
 
 export class Targets {
   constructor(scene, count) {

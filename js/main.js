@@ -6,11 +6,13 @@ import { raycast } from './world.js';
 import { createPlayer, stepPlayer, pushPlayer, boostPlayer, eyeHeight } from './player.js';
 import { createBackdrop, buildArena, drawMinimap, LAVA_LEVEL } from './scene.js';
 import { GUNS } from './guns.js';
+import { BOSS_EVERY } from './waves.js';
 import { buildGunModels } from './gunmodels.js';
 import { loadArt } from './art.js';
 import { RetroScreen } from './retro.js';
 import { Targets } from './targets.js';
 import { Effects } from './effects.js';
+import { Battle } from './battle.js';
 import { checkForUpdate } from './update.js';
 import { play, wakeAudio, setVolume } from './audio.js';
 
@@ -18,7 +20,8 @@ checkForUpdate();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !playing) checkForUpdate(); });
 
 const STEP = 1 / 120;
-const FALL_LIMIT = LAVA_LEVEL + 1.5;
+const FALL_DAMAGE = 35; // waves mode: a fall hurts and puts you back, instead of ending the run
+const LAVA_DAMAGE = 15, LAVA_BOUNCE = 17; // the boss arena's shallow lava burns and throws you back up
 const TARGET_COUNT = 16;
 const $ = (id) => document.getElementById(id);
 
@@ -58,6 +61,17 @@ const art = await loadArt().catch((error) => {
 const backdrop = createBackdrop(scene, art.tiles);
 const effects = new Effects(scene);
 const targets = new Targets(scene, TARGET_COUNT);
+const battle = new Battle(scene, art.tiles, effects, {
+  player: () => player,
+  hurt: hurtPlayer,
+  heal() { health = 100; burning = 0; },
+  shake(amount) { shake = Math.max(shake, amount); },
+  play: (name, at) => play(name, at && at !== player ? Math.min(1, 14 / (6 + Math.hypot(at.x - player.x, at.z - player.z))) : 1),
+  announce: (text) => announce(text),
+  title: showTitle,
+  fade(on) { $('fade').classList.toggle('on', on); },
+  enter(next) { enterMap(next); placePlayer(); battle.arrive(next); },
+});
 
 // Your gun is drawn on top in its own little scene, so it never pokes into walls.
 const handScene = new THREE.Scene();
@@ -93,11 +107,14 @@ addEventListener('resize', resize);
 resize();
 
 // ---------- Game state ----------
-let map, arena, player, previous;
+let map, arena, player, previous, fallLimit;
 let playing = false, time = 0, leftover = 0;
 let yaw = 0, pitch = 0;
 let health = 100, sinceHurt = 10, burnTick = 0, outTime = 0;
 let popped = 0, oopsies = 0;
+let mode = 'practice', started = false, wanted = null; // wanted: what to start once the mouse is ours
+let burning = 0, burnWait = 0, shake = 0;
+let foes = targets; // what the guns can hit: practice daisies, or the battle
 let gun = 0, reloadTime = 0, swapTime = 0;
 let recoil = 0, stepSmooth = 0, bob = 0, tilt = 0, eye = 1.6;
 const ammo = GUNS.map((g) => g.clip);
@@ -105,37 +122,105 @@ const fireWait = GUNS.map(() => 0); // each gun waits for its own next shot, so 
 const keys = new Set();
 let firing = false, firePressed = false;
 
-function loadMap(seed) {
+function enterMap(next) {
   arena?.dispose();
-  map = generateMap(seed);
+  effects.clearWarnings();
+  map = next;
+  fallLimit = map.boss ? map.lavaLevel + 0.3 : LAVA_LEVEL + 1.5;
+  backdrop.setLava(map.lavaLevel ?? LAVA_LEVEL);
   arena = buildArena(map, art.tiles);
   scene.add(arena.group);
   backdrop.sun.shadow.needsUpdate = true;
+  drawMinimap($('minimap'), map);
+  $('mapname').textContent = map.seed;
+  if (map.boss) return; // the boss arena is always the same, so it has no name to share
+  $('seed').value = map.seed;
+  try { history.replaceState(null, '', `#${encodeURIComponent(map.seed)}`); } catch { /* fine */ }
+}
+/** Practice on a named map. Ends a run in waves mode, if there was one. */
+function loadMap(seed) {
+  mode = 'practice'; foes = targets; started = false;
+  battle.stop();
+  enterMap(generateMap(seed));
   targets.reset(map);
   spawn();
   for (const t of targets.list) targets.grow(t, player);
-  drawMinimap($('minimap'), map);
-  $('seed').value = seed;
-  $('mapname').textContent = seed;
-  try { history.replaceState(null, '', `#${encodeURIComponent(seed)}`); } catch { /* fine */ }
+  showMenuButtons();
 }
+function startWaves(wave) {
+  if (map.boss) enterMap(generateMap(randomSeedName()));
+  targets.reset({ spots: [] });
+  mode = 'waves'; foes = battle; started = true;
+  oopsies = 0;
+  GUNS.forEach((g, i) => { ammo[i] = g.clip; });
+  spawn();
+  battle.stop();
+  battle.start(wave, map);
+}
+const begin = {
+  waves: () => startWaves(1),
+  boss: () => startWaves(BOSS_EVERY),
+  practice() { popped = oopsies = 0; loadMap(map.boss ? randomSeedName() : map.seed); started = true; },
+};
+/** The run is over: hand the mouse back and show how it went. */
+function endRun() {
+  const { wave, kills, startWave } = battle;
+  const full = startWave === 1, old = best;
+  if (full && wave > best) { best = wave; try { localStorage.setItem('oopsie-best-wave', best); } catch { /* fine */ } }
+  loadMap(map.boss ? randomSeedName() : map.seed);
+  document.exitPointerLock?.();
+  setPlaying(false);
+  $('result').hidden = false;
+  $('result').replaceChildren(
+    Object.assign(document.createElement('b'), { textContent: `You reached wave ${wave}` }),
+    Object.assign(document.createElement('span'), { textContent: `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed. ${!full ? 'Runs that start at the boss don\'t count for your best.' : wave > old ? 'New best!' : `Your best is wave ${old}.`}` }),
+  );
+}
+let best = 0;
+try { best = Number(localStorage.getItem('oopsie-best-wave')) || 0; } catch { /* fine */ }
 
 function spawn() {
+  placePlayer();
+  health = 100; burning = 0;
+}
+function placePlayer() {
   const at = map.spawns[Math.floor(Math.random() * map.spawns.length)];
   player = createPlayer(at);
   previous = { x: player.x, y: player.y, z: player.z };
   yaw = at.yaw; pitch = 0;
-  health = 100; outTime = 0; stepSmooth = 0;
+  outTime = 0; stepSmooth = 0;
 }
 
 function knockOut(text) {
   if (outTime > 0) return;
   oopsies++;
-  outTime = 1.1;
+  outTime = mode === 'waves' ? 1.8 : 1.1;
   play('oopsie');
+  announce(text);
+}
+function announce(text) {
   const banner = $('banner');
   banner.textContent = text;
   banner.animate([{ opacity: 0, transform: 'rotate(-3deg) scale(.5)' }, { opacity: 1, transform: 'rotate(-3deg) scale(1.1)', offset: 0.2 }, { opacity: 1, transform: 'rotate(-3deg) scale(1)', offset: 0.8 }, { opacity: 0, transform: 'rotate(-3deg) scale(1)' }], 1300);
+}
+
+function showTitle(big, small) {
+  $('title').replaceChildren(Object.assign(document.createElement('b'), { textContent: big }), Object.assign(document.createElement('span'), { textContent: small }));
+  $('title').animate([{ opacity: 0, letterSpacing: '.4em' }, { opacity: 1, letterSpacing: '.05em', offset: 0.15 }, { opacity: 1, letterSpacing: '.05em', offset: 0.8 }, { opacity: 0, letterSpacing: '.05em' }], 2600);
+}
+
+/** from: where it came from, for the red marker. burn: sets you alight. shove: throws you away from it. */
+function hurtPlayer(amount, from, { burn = false, shove = 0 } = {}) {
+  if (outTime > 0 || !playing) return;
+  health -= amount; sinceHurt = 0;
+  if (burn) burning = 2.5;
+  play('hurt');
+  $('hurt').animate([{ opacity: 0.9 }, { opacity: 0 }], 380);
+  const dx = from.x - player.x, dz = from.z - player.z, len = Math.hypot(dx, dz) || 1;
+  if (shove) pushPlayer(player, (-dx / len) * shove, 5, (-dz / len) * shove);
+  const ahead = -dx * Math.sin(yaw) - dz * Math.cos(yaw), side = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+  $('hurtfrom').style.rotate = `${Math.atan2(side, ahead)}rad`;
+  $('hurtfrom').animate([{ opacity: 1 }, { opacity: 0 }], 700);
 }
 
 // ---------- Input ----------
@@ -146,7 +231,7 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.repeat) return;
   if (e.code === 'KeyR') reload();
-  if (e.code === 'KeyN') loadMap(randomSeedName());
+  if (e.code === 'KeyN' && mode === 'practice') { loadMap(randomSeedName()); started = true; }
   if (e.code.startsWith('Digit')) swapGun(Number(e.code.slice(5)) - 1);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -168,8 +253,12 @@ function setPlaying(on) {
   firing = firePressed = false;
   $('menu').hidden = on;
   $('hud').hidden = !on;
-  $('play').textContent = 'Play';
+  showMenuButtons();
   if (on) { $('notice').textContent = ''; document.activeElement?.blur(); }
+}
+function showMenuButtons() {
+  $('resume').hidden = !started;
+  $('hud').dataset.mode = mode;
 }
 async function lockMouse() {
   wakeAudio();
@@ -178,11 +267,21 @@ async function lockMouse() {
     await document.body.requestPointerLock();
   } catch {
     // Browsers refuse for about a second after Esc.
-    $('notice').textContent = "The browser wouldn't hand over the mouse. Wait a second and press Play again. You need a computer with a mouse or trackpad.";
+    $('notice').textContent = "The browser wouldn't hand over the mouse. Wait a second and try again. You need a computer with a mouse or trackpad.";
   }
 }
-$('play').addEventListener('click', lockMouse);
-document.addEventListener('pointerlockchange', () => setPlaying(document.pointerLockElement === document.body));
+for (const [id, what] of [['resume', null], ['play', 'waves'], ['playboss', 'boss'], ['practice', 'practice']]) {
+  $(id).addEventListener('click', () => { wanted = what; lockMouse(); });
+}
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === document.body;
+  if (locked) {
+    $('result').hidden = true;
+    if (wanted) begin[wanted]();
+    wanted = null;
+  }
+  setPlaying(locked);
+});
 $('newmap').addEventListener('click', () => loadMap(randomSeedName()));
 $('seedform').addEventListener('submit', (e) => { e.preventDefault(); loadMap($('seed').value.trim() || randomSeedName()); });
 
@@ -239,18 +338,21 @@ function fire(g) {
       const angle = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * g.spread;
       const dir = aim.clone().addScaledVector(right, Math.cos(angle) * r).addScaledVector(up, Math.sin(angle) * r).normalize();
       const wall = raycast(map.solids, from, dir, 200);
-      const hit = targets.hit(from, dir, wall?.t ?? 200);
+      const hit = foes.hit(from, dir, wall?.t ?? 200);
       const end = from.clone().addScaledVector(dir, hit?.t ?? wall?.t ?? 200);
       effects.tracer(muzzlePoint(), end);
-      if (hit) {
+      if (hit?.blocked) {
+        effects.burst(end, ['#ffffff', '#ffd23f'], 3, 5, 0.6);
+        if (i < 3) battle.game.play('clang', hit.target.body);
+      } else if (hit) {
         const sum = hits.get(hit.target) ?? { damage: 0, crit: false, at: end, shots: 0 };
         sum.damage += g.damage * (hit.crit ? 1.5 : 1); sum.crit ||= hit.crit; sum.shots++;
         hits.set(hit.target, sum);
       } else if (wall) effects.burst(end, ['#ffffff', '#ffb13d', '#77748a'], 3, 3, 0.6);
     }
     for (const [target, sum] of hits) {
-      const shove = g.shove * sum.shots;
-      pushPlayer(target.body, aim.x * shove, 0, aim.z * shove);
+      const shove = (g.shove * sum.shots) / (target.weight ?? 1);
+      if (target.body) pushPlayer(target.body, aim.x * shove, 0, aim.z * shove);
       hurtTarget(target, sum.damage, sum.crit, sum.at);
     }
   }
@@ -269,11 +371,11 @@ let flashTime = 0;
 
 const GORE = ['#c1121f', '#8a0a14', '#e9e0d2', '#e9e0d2', '#e0a020', '#3d7a34'];
 function hurtTarget(target, damage, crit, at) {
-  const centre = targets.centre(target);
-  const died = targets.damage(target, damage);
+  const centre = foes.centre(target);
+  const died = foes.damage(target, damage);
   play(died ? 'pop' : crit ? 'crit' : 'hit');
   effects.burst(at, ['#c1121f', '#8a0a14', '#e9e0d2'], 6, 4);
-  if (died) { popped++; effects.burst(centre, GORE, 46, 10, 1.8); }
+  if (died && foes === targets) { popped++; effects.burst(centre, GORE, 46, 10, 1.8); }
   $('hitmark').animate([{ opacity: 1, transform: `scale(${died ? 1.7 : 1})` }, { opacity: 0, transform: 'scale(.8)' }], died ? 280 : 150);
   showNumber(Math.round(damage), crit, at);
 }
@@ -291,17 +393,16 @@ function showNumber(amount, crit, at) {
 
 function blastAir(spec) {
   effects.airBlast(muzzlePoint(), aim, spec.range);
-  for (const t of targets.list) {
+  for (const t of foes.list) {
     if (!t.alive) continue;
-    const c = targets.centre(t);
+    const c = foes.centre(t);
     const to = new THREE.Vector3(c.x - from.x, c.y - 0.6 - from.y, c.z - from.z), dist = to.length();
     to.normalize();
     if (dist > spec.range || (dist > 1.5 && to.dot(aim) < spec.width)) continue;
     if (raycast(map.solids, from, to, dist - 0.3)) continue; // behind a wall
     const force = spec.force * (1 - 0.5 * (dist / spec.range));
-    boostPlayer(t.body, aim, force);
+    if (foes === battle) battle.shove(t, aim, force); else { boostPlayer(t.body, aim, force); t.flashTime = 0.12; }
     pushPlayer(t.body, 0, 6, 0);
-    t.flashTime = 0.12;
     play('shoved');
   }
 }
@@ -326,10 +427,10 @@ function readInput() {
 }
 
 function simulate(dt) {
-  targets.step(dt, map, FALL_LIMIT, lostTarget);
+  if (mode === 'waves') battle.step(dt, fallLimit); else targets.step(dt, map, fallLimit, lostTarget);
   if (outTime > 0) {
     outTime -= dt;
-    if (outTime <= 0) spawn();
+    if (outTime <= 0) { if (mode === 'waves') endRun(); else spawn(); }
     return;
   }
   previous.x = player.x; previous.y = player.y; previous.z = player.z;
@@ -350,9 +451,25 @@ function simulate(dt) {
     effects.burst(player, ['#ff5a1f', '#ffd23f'], 12, 5);
     $('hurt').animate([{ opacity: 0.9 }, { opacity: 0 }], 380);
   }
+  if (burning > 0) {
+    burning -= dt; burnWait -= dt;
+    if (burnWait <= 0) { burnWait = 0.5; health -= 4; sinceHurt = 0; play('burn'); effects.burst(player, ['#ff5a1f', '#ffd23f'], 8, 4); }
+  }
   if (sinceHurt > 3) health = Math.min(100, health + 15 * dt);
-  if (health <= 0) knockOut('MELTED!');
-  else if (player.y < FALL_LIMIT) knockOut('OOPSIE!');
+  if (player.y < fallLimit && health > 0) {
+    if (map.boss) { // bounce off the lava, burnt but with a chance to get back
+      hurtPlayer(LAVA_DAMAGE, player);
+      player.vy = LAVA_BOUNCE; player.y = fallLimit; player.grounded = false; player.jumped = true;
+      play('burn');
+      effects.burst(player, ['#ff5a1f', '#ffd23f'], 24, 9, 1.4);
+    } else if (mode === 'waves' && health > FALL_DAMAGE) {
+      hurtPlayer(FALL_DAMAGE, player);
+      announce('OOPSIE!'); play('oopsie');
+      oopsies++;
+      placePlayer();
+    } else { health = 0; knockOut('OOPSIE!'); }
+  }
+  if (health <= 0) { health = 0; knockOut(mode === 'waves' ? 'DEAD!' : 'MELTED!'); }
 }
 
 function placeCamera(dt) {
@@ -370,7 +487,9 @@ function placeCamera(dt) {
     previous.y + (player.y - previous.y) * k + eye + stepSmooth + Math.abs(Math.sin(bob)) * 0.045 * running,
     previous.z + (player.z - previous.z) * k,
   );
-  camera.rotation.set(pitch, yaw, tilt);
+  shake = Math.max(0, shake - dt * 1.8);
+  const jolt = () => (Math.random() - 0.5) * shake * 0.06;
+  camera.rotation.set(pitch + jolt(), yaw + jolt(), tilt + jolt());
   backdrop.sky.position.copy(camera.position);
 
   const widen = Math.min(28, Math.max(0, Math.hypot(speed, player.vy * 0.5) - 11) * 0.7);
@@ -395,7 +514,8 @@ function show(id, value, apply) { if (shown[id] !== value) { shown[id] = value; 
 $('guns').append(...GUNS.map((g, i) => { const li = document.createElement('li'); li.textContent = `${i + 1}  ${g.name}`; return li; }));
 function updateHud() {
   const speed = Math.hypot(player.vx, player.vz);
-  show('popped', popped, (v) => { $('popped').textContent = v; });
+  if (mode === 'waves') showBattle();
+  show('popped', mode === 'waves' ? battle.kills : popped, (v) => { $('popped').textContent = v; });
   show('oopsies', oopsies, (v) => { $('oopsies').textContent = v; });
   show('health', Math.max(0, Math.ceil(health)), (v) => {
     $('health').firstElementChild.style.transform = `scaleX(${v / 100})`;
@@ -412,22 +532,47 @@ function updateHud() {
   show('lines', Math.round(Math.max(0, Math.min(1, (speed - 13) / 18)) * 20) / 40, (v) => { $('speedlines').style.opacity = v; });
 }
 
+const marks = Array.from({ length: 3 }, () => { const m = document.createElement('i'); $('marks').append(m); return m; });
+const spot = new THREE.Vector3();
+function showBattle() {
+  show('wave', battle.wave, (v) => { $('wave').textContent = v; });
+  show('left', battle.phase === 'fight' ? `${battle.left} left` : battle.phase === 'calm' ? 'Get ready' : battle.left && battle.phase === 'boss' ? `${battle.left} left` : '', (v) => { $('left').textContent = v; });
+  const { boss } = battle;
+  show('boss', !!boss && boss.state !== 'gone' && (boss.state !== 'intro' || boss.clock > 5.8), (v) => { $('boss').hidden = !v; });
+  if (boss) show('bosshealth', boss.health / boss.maxHealth, (v) => { $('bosshealth').style.transform = `scaleX(${v})`; });
+  // Point out the last few, so nobody has to search the map for them.
+  const last = battle.queue.length || battle.list.length > 3 ? [] : battle.list;
+  marks.forEach((m, i) => {
+    m.hidden = !last[i];
+    if (!last[i]) return;
+    const b = last[i].body;
+    spot.set(b.x, b.y + 2.6, b.z).applyMatrix4(camera.matrixWorldInverse);
+    const behind = spot.z > 0;
+    spot.applyMatrix4(camera.projectionMatrix);
+    let x = behind ? -spot.x : spot.x, y = behind ? -1 : spot.y;
+    if (behind) x = Math.sign(x || 1) * 0.94;
+    x = Math.max(-0.94, Math.min(0.94, x)); y = Math.max(-0.8, Math.min(0.85, y));
+    m.style.transform = `translate(${((x + 1) / 2) * innerWidth}px,${((1 - y) / 2) * innerHeight}px)`;
+  });
+}
+
 function advance(dt) {
   time += dt;
   if (playing) {
     leftover += dt;
-    while (leftover >= STEP) { simulate(STEP); leftover -= STEP; }
+    while (leftover >= STEP && playing) { simulate(STEP); leftover -= STEP; }
+    if (!playing) { leftover = 0; return; } // the run just ended
     placeCamera(dt);
     if (outTime <= 0) updateGun(dt);
-    targets.update(dt, time, player);
+    if (mode === 'waves') battle.update(dt, time); else targets.update(dt, time, player);
     updateHud();
   } else { // slow fly-around behind the menu
     camera.position.set(Math.sin(time * 0.08) * 78, 34, Math.cos(time * 0.08) * 78);
     camera.lookAt(0, 0, 0);
     backdrop.sky.position.copy(camera.position);
-    targets.update(dt, time, camera.position);
+    if (mode === 'practice') targets.update(dt, time, camera.position);
   }
-  effects.update(dt);
+  if (playing || mode === 'practice') effects.update(dt); // a paused run stands still
   arena.update(time);
   backdrop.update(time);
 }
@@ -451,14 +596,19 @@ try { seed = decodeURIComponent(location.hash.slice(1)).slice(0, 40); } catch { 
 loadMap(seed || randomSeedName());
 addEventListener('hashchange', () => { let s = ''; try { s = decodeURIComponent(location.hash.slice(1)).slice(0, 40); } catch { /* ignore */ } if (s && s !== map.seed) loadMap(s); });
 $('version').textContent = `Version ${document.querySelector('meta[name="version"]').content}`;
-$('play').disabled = false;
-$('play').textContent = 'Play';
+for (const b of document.querySelectorAll('#start button')) b.disabled = false;
+$('play').textContent = 'Survive the waves';
 
 // Handy in the browser console while testing.
 window.oopsie = {
-  get state() { return { map, player, yaw, pitch, health, popped, oopsies, gun, ammo: [...ammo], playing, targets: targets.list }; },
+  get state() { return { mode, battle, burning, map, player, yaw, pitch, health, popped, oopsies, gun, ammo: [...ammo], playing, targets: targets.list }; },
   look(y, p) { yaw = y; pitch = p; },
   place(x, y, z) { Object.assign(player, { x, y, z, vx: 0, vy: 0, vz: 0, grounded: false }); Object.assign(previous, { x, y, z }); },
+  begin(what) { wanted = null; begin[what](); setPlaying(true); }, // without needing the mouse
+  setHealth(v) { health = v; },
+  hold(...codes) { keys.clear(); codes.forEach((c) => keys.add(c)); },
+  trigger(on) { firing = firePressed = on; },
+  swapGun,
   stopLoop() { renderer.setAnimationLoop(null); },
   advance, render,
 };

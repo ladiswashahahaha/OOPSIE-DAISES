@@ -178,3 +178,18 @@ test('the version stamp is up to date (if not, run: npm run stamp)', () => {
   assert.equal(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), html);
   assert.equal(readFileSync(new URL('../version.txt', import.meta.url), 'utf8').trim(), version);
 });
+
+test('running over ramps never throws you to the other end', () => {
+  for (const section of SECTIONS) for (let turns = 0; turns < 4; turns++) {
+    const map = buildSection(section, turns);
+    for (const s of map.solids.filter((r) => r.ramp)) for (const off of [-1.2, 0, 1.2]) for (let way = 0; way < 4; way++) {
+      const p = createPlayer({ x: (s.x0 + s.x1) / 2 + (s.ramp.axis === 'z' ? off : 0), y: 0, z: (s.z0 + s.z1) / 2 + (s.ramp.axis === 'x' ? off : 0) });
+      p.y = topAt(s, p.x, p.z);
+      for (let i = 0; i < 240; i++) {
+        const { x, z } = p;
+        stepPlayer(p, { ...idle, forward: 1, yaw: (way * Math.PI) / 2 }, DT, map);
+        assert.ok(Math.hypot(p.x - x, p.z - z) < 0.5, `${section.name}: jumped from ${x.toFixed(1)},${z.toFixed(1)} to ${p.x.toFixed(1)},${p.z.toFixed(1)}`);
+      }
+    }
+  }
+});

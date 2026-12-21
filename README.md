@@ -1,8 +1,8 @@
 # OOPSIE DAISIES
 
-A fast retro-styled arena shooter that runs in a web browser. This is the first test map:
-random arenas, movement with no speed limit, three guns that throw you around, and angry
-daisies to shoot at.
+A fast retro-styled arena shooter that runs in a web browser: random arenas, movement with no
+speed limit and three guns that throw you around. Survive as many waves as you can, with a boss
+every tenth wave, or practise on angry daisies.
 
 ## Play
 
@@ -21,7 +21,14 @@ JavaScript modules in files opened that way.
 | `js/mapgen.js` | How pieces are picked, turned and joined |
 | `js/player.js` | Movement. Speeds, jump height and slide are in `TUNING` at the top |
 | `js/guns.js` | Damage, fire rate, clip size and knockback for each gun, and air blaster recharge times |
-| `js/targets.js` | The daisies |
+| `js/waves.js` | Waves mode: which enemies come when, and how fast it gets harder |
+| `js/enemies.js` | The four regular enemies: health, speed, damage and how they think |
+| `js/demolisher.js` | The boss: its health, attacks and timing |
+| `js/lavapit.js` | The boss arena |
+| `js/battle.js` | Runs a game of waves mode: arrivals, explosions, moving between arenas |
+| `js/nav.js` | How enemies find their way around any map |
+| `js/enemymodels.js`, `js/bossmodel.js` | What the enemies and the boss look like |
+| `js/targets.js` | The practice daisies |
 | `assets/tiles.png`, `assets/guns.png` | The pixel art. Guns are turned into 3D from their pictures |
 | `js/scene.js`, `js/art.js`, `js/gunmodels.js`, `js/retro.js` | How the arena, guns and pixel look are drawn |
 | `js/effects.js`, `js/audio.js` | Debris, blasts and sounds |
@@ -33,6 +40,6 @@ page address, so you can share a map by sharing the link.
 After changing anything, run `npm run stamp`. It gives the files a new version, so players' browsers
 don't keep showing old copies. The version is shown at the bottom of the menu.
 
-`npm test` checks that every section connects, every jump pad lands where it should, and
-nobody gets stuck. `vendor/three.min.js` is [three.js](https://threejs.org) 0.188.0 (MIT).
+`npm test` checks that every section connects, every jump pad lands where it should, nobody
+gets stuck, every enemy can reach the player, and the boss's attacks can be dodged. `vendor/three.min.js` is [three.js](https://threejs.org) 0.188.0 (MIT).
 The font is VT323 (`assets/vt323-LICENSE.txt`).

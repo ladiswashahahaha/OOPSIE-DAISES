@@ -98,6 +98,7 @@ export function createBackdrop(scene, tiles) {
   scene.add(new THREE.Mesh(far.geometry(), tiles.brick));
   return {
     sky, sun,
+    setLava(y) { sea.position.y = y; },
     update(time) { lavaMap.offset.set(Math.floor(time * 6) / 512, Math.floor(Math.sin(time * 0.3) * 40) / 512); },
   };
 }
