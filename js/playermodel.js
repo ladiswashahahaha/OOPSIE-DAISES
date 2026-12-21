@@ -1,0 +1,134 @@
+// The player's own character: a slim white machine with a daisy for a face.
+// It takes any body from player.js, so online players and AI teammates can wear it too.
+import * as THREE from 'three';
+import { Sculpt, SECTION, skin, bend, reach } from './sculpt.js';
+import { PIXEL, buildGunModels } from './gunmodels.js';
+import { REST_LEFT, REST_RIGHT } from './reload.js';
+
+export const PLAYER = { white: '#ece6d8', under: '#3a3648', glove: '#4b4760', gold: '#f0b020', red: '#c41826', eye: '#ffc21a' };
+const { white, under, gold, red, eye } = PLAYER;
+const ARM = [0.29, 0.29];
+
+let mould = null;
+function shape() {
+  const s = new Sculpt(44);
+  const suit = { cell: 'ribbed', tint: under }, plate = { cell: 'bone', tint: white, section: SECTION.keel }, trim = { cell: 'plain', tint: gold };
+  s.joint('hips', null, [0, 0.93, 0]);
+  s.loft([[0.12, 0.2, 0.16], [0.02, 0.27, 0.2], [-0.1, 0.17, 0.17]], suit);
+  s.loft([[0.085, 0.27, 0.215], [0.045, 0.29, 0.23]], trim);
+  s.slab([[-0.07, 0.05], [0.07, 0.05], [0.055, -0.08], [0, -0.17], [-0.055, -0.08]], 0.035, { ...plate, section: undefined, at: [0, 0, 0.115], peak: 0.015 });
+  s.both(() => {
+    s.slab([[-0.06, 0.05], [0.06, 0.04], [0.075, -0.1], [0, -0.2], [-0.06, -0.12]], 0.03, { cell: 'bone', tint: white, at: [0.145, 0, 0], turn: [0, Math.PI / 2, 0.2], peak: 0.015 });
+  });
+  s.both((side, n) => {
+    s.joint('thigh' + n, 'hips', [0.095 * side, -0.04, 0], [0, 0, 0.05 * side]);
+    s.loft([[0.04, 0.13, 0.15], [-0.2, 0.12, 0.14], [-0.43, 0.085, 0.09]], { cell: 'sinew', tint: under });
+    s.loft([[-0.06, 0.09, 0.09, 0.015, 0.035], [-0.2, 0.14, 0.13, 0.012, 0.03], [-0.37, 0.09, 0.08, 0, 0.03]], plate);
+    s.joint('shin' + n, 'thigh' + n, [0, -0.43, 0]);
+    s.loft([[0.05, 0.05, 0.05, 0, 0.055], [0, 0.1, 0.09, 0, 0.05], [-0.06, 0.05, 0.05, 0, 0.05]], { ...trim, section: SECTION.keel });
+    s.loft([[0, 0.085, 0.09], [-0.14, 0.1, 0.115, 0, -0.015], [-0.38, 0.055, 0.06]], { cell: 'sinew', tint: under });
+    s.loft([[-0.05, 0.08, 0.06, 0, 0.035], [-0.16, 0.115, 0.12, 0, 0.02], [-0.3, 0.095, 0.11, 0, 0.012], [-0.385, 0.13, 0.15, 0, 0.005]], plate);
+    s.joint('foot' + n, 'shin' + n, [0, -0.39, 0]);
+    s.loft([[0.04, 0.07, 0.08], [-0.03, 0.09, 0.12]], suit);
+    s.limb([0, -0.035, -0.07], [0, -0.05, 0.2], [[0, 0.07, 0.06], [0.35, 0.1, 0.075], [0.75, 0.095, 0.05], [1, 0.03, 0.02]], { ...plate, section: SECTION.slabbed });
+  });
+  s.joint('body', 'hips', [0, 0.08, 0]);
+  s.loft([[0, 0.17, 0.14], [0.13, 0.16, 0.13], [0.24, 0.22, 0.16]], { cell: 'sinew', tint: under });
+  s.loft([[0.15, 0.17, 0.17, 0, 0.012], [0.27, 0.31, 0.24, 0, 0.012], [0.38, 0.35, 0.23], [0.45, 0.2, 0.15, 0, -0.01]], plate);
+  s.loft([[0.255, 0.318, 0.246, 0, 0.012], [0.275, 0.325, 0.25, 0, 0.012]], { ...trim, section: SECTION.keel });
+  s.box([0.15, 0.24, 0.09], { at: [0, 0.3, -0.14], tint: under, cell: 'armour' });
+  s.both(() => s.limb([0.045, 0.2, -0.17], [0.075, 0.42, -0.19], [[0, 0.05, 0.05], [0.8, 0.06, 0.06], [1, 0.04, 0.04]], { ...trim, section: SECTION.round }));
+  s.limb([0, 0.42, 0], [0, 0.52, 0.01], [[0, 0.1, 0.1], [1, 0.085, 0.085]], suit);
+  s.loft([[0.43, 0.24, 0.21], [0.475, 0.23, 0.21], [0.51, 0.15, 0.15]], { cell: 'cloth', tint: red }); // scarf
+  s.joint('scarf', 'body', [0.05, 0.47, -0.1], [0.35, 0, 0]);
+  s.slab([[-0.045, 0], [0.045, 0], [0.055, -0.28], [-0.05, -0.28]], 0.018, { cell: 'cloth', tint: red, bevel: 0.02 });
+  s.joint('scarfEnd', 'scarf', [0, -0.27, 0], [0.15, 0, 0]);
+  s.slab([[-0.05, 0], [0.055, 0], [0.075, -0.3], [0.03, -0.24], [-0.01, -0.34], [-0.06, -0.26]], 0.016, { cell: 'cloth', tint: red, bevel: 0.02 });
+
+  s.joint('head', 'body', [0, 0.6, 0.02]);
+  s.limb([0, 0.02, -0.12], [0, 0.02, 0.09], [[0, 0.1, 0.1], [0.4, 0.19, 0.2], [0.8, 0.2, 0.21], [1, 0.15, 0.16]], { cell: 'armour', tint: under });
+  for (let i = 0; i < 11; i++) { // petals, swept back; the bottom ones are shorter so they clear the scarf
+    const a = (i / 11) * Math.PI * 2, long = 0.13 + 0.055 * (0.5 + 0.5 * Math.cos(a));
+    s.slab([[-0.018, 0], [0.018, 0], [0.043, long * 0.55], [0.028, long * 0.9], [0, long], [-0.028, long * 0.9], [-0.043, long * 0.55]], 0.02, {
+      cell: 'bone', tint: i % 2 ? white : '#d6cebf', at: [Math.sin(a) * 0.08, 0.02 + Math.cos(a) * 0.085, 0.045 - (i % 2) * 0.014], turn: [0, 0, -a], tip: -0.5, peak: 0.01, bevel: 0.1, shade: [0.85, 1],
+    });
+  }
+  s.limb([0, 0.02, 0.07], [0, 0.02, 0.125], [[0, 0.17, 0.17], [0.6, 0.165, 0.165], [1, 0.1, 0.1]], { ...trim, section: SECTION.round });
+  s.limb([0, 0.02, 0.12], [0, 0.02, 0.135], [[0, 0.115, 0.115], [1, 0.095, 0.095]], { cell: 'plain', tint: '#17131d', section: SECTION.round });
+  s.box([0.075, 0.022, 0.01], { at: [0, 0.022, 0.138], cell: 'plain', tint: eye, glow: 1.8 }); // one narrowed eye
+  s.box([0.022, 0.05, 0.01], { at: [0, 0.022, 0.1375], cell: 'plain', tint: eye, glow: 1.8 });
+
+  s.both((side, n) => {
+    s.joint('arm' + n, 'body', [0.2 * side, 0.385, 0]);
+    s.loft([[0.03, 0.09, 0.1], [-0.29, 0.07, 0.075]], { cell: 'sinew', tint: under });
+    s.loft([[0.075, 0.07, 0.09, 0.02], [0.03, 0.15, 0.17, 0.02], [-0.07, 0.12, 0.14, 0.025], [-0.12, 0.07, 0.09, 0.025]], plate);
+    s.loft([[0.0, 0.158, 0.178, 0.022], [0.02, 0.158, 0.178, 0.022]], { ...trim, section: SECTION.keel });
+    s.joint('fore' + n, 'arm' + n, [0, -ARM[0], 0]);
+    s.loft([[0.03, 0.075, 0.075], [-0.25, 0.055, 0.055]], { cell: 'sinew', tint: under });
+    s.loft([[-0.02, 0.07, 0.07], [-0.1, 0.105, 0.11], [-0.22, 0.09, 0.095], [-0.235, 0.12, 0.125]], plate);
+    s.loft([[-0.225, 0.06, 0.07], [-0.29, 0.075, 0.09], [-0.34, 0.05, 0.065]], { cell: 'cloth', tint: PLAYER.glove });
+  });
+  s.joint('gun', 'body', [-0.12, 0.3, 0.3], [0, Math.PI, 0]);
+  return s.finish();
+}
+
+const GUN_SIZE = 0.85;
+const at = new THREE.Vector3(), pole = new THREE.Vector3();
+
+export class PlayerFigure {
+  constructor(gunSheet) {
+    Object.assign(this, (mould ??= shape())(skin({ rim: '#6a6488' })));
+    this.root.rotation.order = 'YXZ';
+    this.guns = buildGunModels(gunSheet);
+    this.joints.gun.scale.setScalar(GUN_SIZE);
+    this.joints.gun.add(...this.guns.map((g) => g.model));
+    this.stride = 0; this.air = 0; this.low = 0; this.go = 0; this.ahead = 0; this.aside = 0; this.flap = 0;
+  }
+  /**
+   * body: from player.js. how: { yaw, pitch, gun, down: 0 to 1 as it collapses }
+   */
+  update(body, { yaw = 0, pitch = 0, gun = 0, down = 0 }, dt, time) {
+    const j = this.joints, ease = 1 - Math.exp(-12 * dt), to = (from, goal) => from + (goal - from) * ease;
+    const speed = Math.hypot(body.vx, body.vz);
+    this.root.position.set(body.x, body.y, body.z);
+    this.root.rotation.y = yaw + Math.PI; // yaw 0 looks along -z; the figure is built facing +z
+    this.air = to(this.air, body.grounded ? 0 : 1);
+    this.low = to(this.low, body.height < 1.5 ? 1 : 0);
+    this.slide = to(this.slide ?? 0, body.sliding ? 1 : 0);
+    this.go = to(this.go, Math.min(1, speed / 6));
+    this.ahead = to(this.ahead, speed > 0.5 ? (-body.vx * Math.sin(yaw) - body.vz * Math.cos(yaw)) / speed : 0);
+    this.aside = to(this.aside, speed > 0.5 ? (body.vx * Math.cos(yaw) - body.vz * Math.sin(yaw)) / speed : 0);
+    this.stride += dt * Math.min(16, 4 + speed) * this.go * (this.ahead < -0.3 ? -1 : 1);
+    const crouch = this.low * (1 - this.slide), run = this.go * (1 - this.air) * (1 - this.slide);
+    const breath = Math.sin(time * 2.2), step = Math.sin(this.stride);
+
+    j.hips.position.y = 0.93 + Math.abs(Math.cos(this.stride)) * 0.05 * run - 0.025 * run + breath * 0.004 - crouch * 0.4 - this.slide * 0.52 - down * 0.78;
+    j.hips.rotation.set(run * 0.12 * this.ahead - this.slide * 0.55 + down * 0.1 - down * 1.45, -this.aside * 0.5 * run, 0);
+    for (const [n, side] of [['L', 1], ['R', -1]]) {
+      const swing = step * side, lift = Math.max(0, Math.cos(this.stride) * side), one = n === 'L' ? 1 : 0;
+      bend(j['thigh' + n], (-swing * 0.8 - 0.15) * run - this.air * (one ? 0.95 : 0.1) - crouch * 1.35 - this.slide * (one ? 1.15 : 0.55) - 0.06 * (one ? 1 : -1) - down * (one ? 0.5 : 0.05), 0, this.slide * 0.1 * side + down * 0.2 * side);
+      bend(j['shin' + n], (lift * 1.25 + 0.2) * run + this.air * (one ? 1.35 : 0.55) + crouch * 1.95 + this.slide * (one ? 0.35 : 1.35) + down * (one ? 0.9 : 0.15), 0, 0);
+      bend(j['foot' + n], (swing * 0.35 - 0.05) * run + this.air * 0.5 - crouch * 0.5 + this.slide * 0.35 + down * 0.4, 0, 0);
+    }
+    const upright = -j.hips.rotation.x * (1 - down);
+    bend(j.body, upright * 0.8 - pitch * 0.35 + breath * 0.012 + down * 0.25, this.aside * 0.5 * run + 0.18, 0);
+    bend(j.head, upright * 0.2 - pitch * 0.55 - down * 0.5, -0.18, down * 0.35);
+    this.flap = to(this.flap, Math.min(1.6, speed * 0.09 + Math.max(0, -body.vy) * 0.08));
+    const wave = Math.sin(time * (3 + this.flap * 7));
+    bend(j.scarf, this.flap * 0.75 + wave * 0.05, 0, wave * 0.08);
+    bend(j.scarfEnd, this.flap * 0.25 + Math.sin(time * (3 + this.flap * 7) - 1.2) * (0.08 + this.flap * 0.18), 0, 0);
+
+    // Both hands on the gun, wherever it points.
+    const g = this.guns[gun];
+    this.guns.forEach((other, i) => { other.model.visible = i === gun; });
+    const hold = new THREE.Vector3(-0.13, 0.22 + pitch * 0.06, 0.25);
+    const place = ([side, along, below]) => at.set(side * PIXEL, (16 - below) * PIXEL, (g.right - along) * PIXEL);
+    j.gun.rotation.set(pitch * 0.12 - down * 0.5, Math.PI - 0.18, down * 0.8);
+    place(REST_RIGHT[gun]).multiplyScalar(GUN_SIZE).applyEuler(j.gun.rotation);
+    j.gun.position.copy(hold).sub(at);
+    j.gun.updateMatrix();
+    reach(j.armR, j.foreR, [ARM[0], 0.3], place(REST_RIGHT[gun]).applyMatrix4(j.gun.matrix), pole.set(-0.75, -1, -0.5));
+    reach(j.armL, j.foreL, [ARM[0], 0.3], place(REST_LEFT[gun]).applyMatrix4(j.gun.matrix), pole.set(0.7, -1, -0.1));
+    this.material.userData.pulse.value = down ? Math.max(0, 1 - down * 1.4) : 1 + breath * 0.1;
+  }
+}

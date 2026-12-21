@@ -60,10 +60,13 @@ function paint() {
   return atlas;
 }
 
-/** The paint for one figure. Set userData.flash (0 to 1) to make it light up when hit. */
-export function skin({ lava = false, rim = '#6a5a90' } = {}) {
+/**
+ * The paint for one figure. Set userData.flash (0 to 1) to make it light up when hit.
+ * clear: parts closer to your eyes than this many metres dissolve, so nobody can blind you.
+ */
+export function skin({ lava = false, rim = '#6a5a90', clear = 1 } = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const own = { paint: { value: paint() }, flash: { value: 0 }, lava: { value: +lava }, rim: { value: new THREE.Color(lava ? '#7a1804' : rim) }, pulse: { value: 1 } };
+  const own = { paint: { value: paint() }, flash: { value: 0 }, lava: { value: +lava }, rim: { value: new THREE.Color(lava ? '#7a1804' : rim) }, pulse: { value: 1 }, clear: { value: clear } };
   m.userData = { flash: own.flash, pulse: own.pulse };
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
@@ -71,8 +74,13 @@ export function skin({ lava = false, rim = '#6a5a90' } = {}) {
       .replace('#include <common>', '#include <common>\nattribute vec2 px; attribute vec4 cell; attribute float glow; varying vec2 vPx; varying vec4 vCell; varying float vGlow;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPx = px; vCell = cell; vGlow = glow;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D paint; uniform float flash, lava, pulse; uniform vec3 rim; varying vec2 vPx; varying vec4 vCell; varying float vGlow; float cracked;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D paint; uniform float flash, lava, pulse, clear; uniform vec3 rim; varying vec2 vPx; varying vec4 vCell; varying float vGlow; float cracked;')
       .replace('#include <color_fragment>', `
+        if (vViewPosition.z < clear) { // a checkerboard of holes, denser the closer it is
+          vec2 q = mod(gl_FragCoord.xy, 2.);
+          float order = floor(q.x) * 2. + floor(q.y) * 3. - floor(q.x) * floor(q.y) * 4.;
+          if ((order + 1.) / 4. > (vViewPosition.z / clear - .35) * 1.7) discard;
+        }
         vec2 spot = floor(vPx), size = floor(abs(vCell.xy) + .5);
         vec4 t = texture2D(paint, (mod(floor(vCell.zw + .5) + spot, ${CELL}.) + vec2(floor((vCell.z + .1) / ${CELL}.) * ${CELL}., 0.) + .5) / vec2(${CELL * CELLS.length}., ${CELL}.));
         float worn = t.r;
@@ -150,8 +158,10 @@ export class Sculpt {
   }
   box(size, how = {}) { return this.loft([[-size[1] / 2, size[0], size[2]], [size[1] / 2, size[0], size[2]]], { section: SECTION.square, ...how }); }
 
-  placed({ at = [0, 0, 0], turn = [0, 0, 0] }) {
-    return new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), new THREE.Vector3(1, 1, 1));
+  /** tip: an extra turn about x before the others. */
+  placed({ at = [0, 0, 0], turn = [0, 0, 0], tip = 0 }) {
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), new THREE.Vector3(1, 1, 1));
+    return tip ? m.multiply(new THREE.Matrix4().makeRotationX(tip)) : m;
   }
   skinned(rings, how, matrix = this.placed(how), peak = 0) {
     const { shade = noShade, cap = true } = how, last = rings.length - 1, n = rings[0].length;

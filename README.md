@@ -32,6 +32,8 @@ JavaScript modules in files opened that way.
 | `js/targets.js` | The practice daisies |
 | `assets/tiles.png`, `assets/guns.png` | The pixel art. Guns are turned into 3D from their pictures |
 | `js/scene.js`, `js/art.js`, `js/gunmodels.js`, `js/viewmodel.js`, `js/arms.js`, `js/retro.js` | How the arena, guns, hands and pixel look are drawn |
+| `js/sculpt.js` | The kit all characters are made with: angular parts on joints, and their pixel paint |
+| `js/enemymodels.js`, `js/playermodel.js`, `js/arms.js` | How the enemies, your character and your own hands look and move |
 | `js/effects.js`, `js/audio.js` | Debris, blasts and sounds |
 | `js/main.js` | Input, the game loop and the on-screen display |
 
