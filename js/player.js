@@ -41,24 +41,28 @@ export function createPlayer(spawn) {
 const touches = (p, s) =>
   p.x + RADIUS > s.x0 + EPS && p.x - RADIUS < s.x1 - EPS && p.z + RADIUS > s.z0 + EPS && p.z - RADIUS < s.z1 - EPS;
 
-function hasRoom(p, solids, y, height) {
-  return !solids.some((s) => touches(p, s) && topAt(s, p.x, p.z) > y + EPS && s.y0 < y + height - EPS);
+/** step: how much higher a neighbouring surface may be without counting as in the way. */
+function hasRoom(p, solids, y, height, step = EPS) {
+  return !solids.some((s) => touches(p, s) && topAt(s, p.x, p.z) > y + step && s.y0 < y + height - EPS);
 }
 
 function moveAxis(p, solids, axis, dist) {
   if (!dist) return;
+  const before = p[axis];
   p[axis] += dist;
   for (const s of solids) {
     if (!touches(p, s)) continue;
     const top = topAt(s, p.x, p.z);
     if (p.y >= top - EPS || p.y + p.height <= s.y0 + EPS) continue;
     const rise = top - p.y;
-    if (rise <= STEP && hasRoom(p, solids, top, p.height)) {
+    if (rise <= STEP && hasRoom(p, solids, top, p.height, STEP)) {
       p.y = top;
       p.stepUp += rise;
       continue;
     }
-    p[axis] = dist > 0 ? s[axis + '0'] - RADIUS : s[axis + '1'] + RADIUS;
+    // Stop at the near face. Already over this solid (a ramp, say)? Then just don't move.
+    const face = dist > 0 ? s[axis + '0'] - RADIUS : s[axis + '1'] + RADIUS;
+    p[axis] = Math.abs(face - before) <= Math.abs(dist) + EPS ? face : before;
     p['v' + axis] = 0;
   }
 }
@@ -73,10 +77,11 @@ function findGround(p, solids, from, to) {
   return best && { solid: best, top: bestTop };
 }
 
-/** input: { forward, right (-1..1), jump, slide, yaw } */
+/** input: { forward, right (-1..1), jump, slide, yaw, speed (running speed, if not the player's) } */
 export function stepPlayer(p, input, dt, map) {
   const { solids, pads } = map;
   const T = TUNING;
+  const runSpeed = input.speed ?? T.runSpeed;
   p.boostWait -= dt;
 
   // Direction the player wants to go.
@@ -138,7 +143,7 @@ export function stepPlayer(p, input, dt, map) {
         p.vx = dx * keep; p.vz = dz * keep;
       }
     } else {
-      const target = (p.height < STAND ? T.crouchSpeed : T.runSpeed);
+      const target = (p.height < STAND ? T.crouchSpeed : runSpeed);
       // Carried-over speed bleeds off gently instead of stopping dead.
       const friction = wants && speed > target ? T.overspeedDrag : T.groundFriction;
       const slowed = Math.max(0, speed - Math.max(speed, 3) * friction * dt);
@@ -148,7 +153,7 @@ export function stepPlayer(p, input, dt, map) {
   } else if (wants) {
     // Steering grips harder the faster you go, so high speed stays controllable.
     const gain = p.vx * wx + p.vz * wz > 0 ? T.airGain * dt : 0;
-    accelerate(p, wx, wz, T.airAccel * dt * Math.max(1, speed / T.runSpeed), Math.max(T.runSpeed, speed + gain));
+    accelerate(p, wx, wz, T.airAccel * dt * Math.max(1, speed / runSpeed), Math.max(runSpeed, speed + gain));
   }
 
   // Move in short hops so fast players never pass through walls.

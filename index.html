@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="bdd7627f">
+<meta name="version" content="d05b080c">
 <title>OOPSIE DAISIES</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌼</text></svg>">
-<link rel="stylesheet" href="style.css?v=bdd7627f">
-<script type="importmap">{"imports":{"three":"./vendor/three.min.js?v=bdd7627f","./js/art.js":"./js/art.js?v=bdd7627f","./js/audio.js":"./js/audio.js?v=bdd7627f","./js/effects.js":"./js/effects.js?v=bdd7627f","./js/gunmodels.js":"./js/gunmodels.js?v=bdd7627f","./js/guns.js":"./js/guns.js?v=bdd7627f","./js/main.js":"./js/main.js?v=bdd7627fbdd7627f","./js/mapgen.js":"./js/mapgen.js?v=bdd7627f","./js/player.js":"./js/player.js?v=bdd7627f","./js/retro.js":"./js/retro.js?v=bdd7627f","./js/rng.js":"./js/rng.js?v=bdd7627f","./js/scene.js":"./js/scene.js?v=bdd7627f","./js/sections.js":"./js/sections.js?v=bdd7627f","./js/targets.js":"./js/targets.js?v=bdd7627f","./js/update.js":"./js/update.js?v=bdd7627f","./js/world.js":"./js/world.js?v=bdd7627f"}}</script>
-<script type="module" src="js/main.js?v=bdd7627f"></script>
+<link rel="stylesheet" href="style.css?v=d05b080c">
+<script type="importmap">{"imports":{"three":"./vendor/three.min.js?v=d05b080c","./js/art.js":"./js/art.js?v=d05b080c","./js/audio.js":"./js/audio.js?v=d05b080c","./js/battle.js":"./js/battle.js?v=d05b080c","./js/bossmodel.js":"./js/bossmodel.js?v=d05b080c","./js/demolisher.js":"./js/demolisher.js?v=d05b080c","./js/effects.js":"./js/effects.js?v=d05b080c","./js/enemies.js":"./js/enemies.js?v=d05b080c","./js/enemymodels.js":"./js/enemymodels.js?v=d05b080c","./js/gunmodels.js":"./js/gunmodels.js?v=d05b080c","./js/guns.js":"./js/guns.js?v=d05b080c","./js/lavapit.js":"./js/lavapit.js?v=d05b080c","./js/main.js":"./js/main.js?v=d05b080cd05b080c","./js/mapgen.js":"./js/mapgen.js?v=d05b080c","./js/nav.js":"./js/nav.js?v=d05b080c","./js/player.js":"./js/player.js?v=d05b080c","./js/retro.js":"./js/retro.js?v=d05b080c","./js/rng.js":"./js/rng.js?v=d05b080c","./js/scene.js":"./js/scene.js?v=d05b080c","./js/sections.js":"./js/sections.js?v=d05b080c","./js/targets.js":"./js/targets.js?v=d05b080c","./js/update.js":"./js/update.js?v=d05b080c","./js/waves.js":"./js/waves.js?v=d05b080c","./js/world.js":"./js/world.js?v=d05b080c"}}</script>
+<script type="module" src="js/main.js?v=d05b080c"></script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -18,10 +18,14 @@
   <div id="hitmark"></div>
   <div id="numbers"></div>
   <div id="hurt"></div>
+  <div id="hurtfrom"></div>
+  <div id="marks"></div>
   <div id="speedlines"></div>
   <div id="banner"></div>
-  <div class="corner top-left"><span class="label">Kills</span><b id="popped">0</b><span class="label">Oopsies</span><b id="oopsies">0</b></div>
-  <div class="corner top-right"><span id="mapname"></span><small><kbd>N</kbd> new map &nbsp; <kbd>Esc</kbd> menu</small></div>
+  <div id="title"></div>
+  <div id="boss" hidden><b>THE DEMOLISHER</b><i>An unfortunate amount of machinery.</i><div><span id="bosshealth"></span></div></div>
+  <div class="corner top-left"><div class="waves-only"><span class="label">Wave</span><b id="wave">1</b><span id="left"></span></div><span class="label">Kills</span><b id="popped">0</b><div class="practice-only"><span class="label">Oopsies</span><b id="oopsies">0</b></div></div>
+  <div class="corner top-right"><span id="mapname"></span><small><span class="practice-only"><kbd>N</kbd> new map &nbsp; </span><kbd>Esc</kbd> menu</small></div>
   <div class="corner bottom-left">
     <span class="label">Health</span>
     <div id="health"><i></i><b>100</b></div>
@@ -30,11 +34,19 @@
   <div class="corner bottom-right"><div id="ammo"></div><ol id="guns"></ol></div>
 </div>
 
+<div id="fade"></div>
+
 <div id="menu">
   <main>
     <h1>OOPSIE DAISIES</h1>
     <p id="notice" role="status"></p>
-    <button id="play" disabled>Loading…</button>
+    <p id="result" role="status" hidden></p>
+    <div id="start">
+      <button id="resume" disabled hidden>Resume</button>
+      <button id="play" disabled>Loading…</button>
+      <button id="playboss" disabled>Fight the boss</button>
+      <button id="practice" disabled>Practice</button>
+    </div>
     <div class="columns">
       <section>
         <h2>Controls</h2>
@@ -46,6 +58,7 @@
           <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dt><dd>Swap gun, or scroll</dd>
           <dt><kbd>R</kbd></dt><dd>Reload</dd>
         </dl>
+        <p class="tip">Survive as many waves as you can. Every 10th wave is a boss. Shieldy can only be hurt from behind.</p>
         <p class="tip">Guns push you the other way. Falling? Aim the Air Blaster at the ground and fire.</p>
       </section>
       <section>

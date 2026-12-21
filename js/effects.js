@@ -1,7 +1,7 @@
 // Debris, tracers and air blasts. All reused from fixed pools, so firing never stutters.
 import * as THREE from 'three';
 
-const BITS = 500, TRACERS = 48, BLASTS = 12;
+const BITS = 700, TRACERS = 48, BLASTS = 12, BOOMS = 14, WARNINGS = 24;
 
 export class Effects {
   constructor(scene) {
@@ -22,6 +22,20 @@ export class Effects {
       return { mesh, life: 0, range: 1, from: new THREE.Vector3(), dir: new THREE.Vector3() };
     });
     this.nextBlast = 0;
+    this.booms = Array.from({ length: BOOMS }, () => {
+      const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+      mesh.visible = false; scene.add(mesh);
+      return { mesh, life: 0, radius: 1 };
+    });
+    this.nextBoom = 0;
+    const edge = new THREE.RingGeometry(0.9, 1, 24).rotateX(-Math.PI / 2), disc = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
+    this.warnings = Array.from({ length: WARNINGS }, () => {
+      const group = new THREE.Group(), fill = new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ color: '#ff2a10', transparent: true, opacity: 0.45, depthWrite: false }));
+      group.add(new THREE.Mesh(edge, new THREE.MeshBasicMaterial({ color: '#ffd23f' })), fill);
+      group.visible = false; scene.add(group);
+      return { group, fill, life: 0, time: 1 };
+    });
+    this.nextWarning = 0;
     scene.add(this.bitMesh);
     this.colour = new THREE.Color(); this.matrix = new THREE.Matrix4(); this.quat = new THREE.Quaternion(); this.scale = new THREE.Vector3();
   }
@@ -61,7 +75,33 @@ export class Effects {
       this.bits[n].life *= 0.5;
     }
   }
+  explode(at, radius) {
+    const b = this.booms[this.nextBoom]; this.nextBoom = (this.nextBoom + 1) % BOOMS;
+    b.mesh.position.copy(at); b.mesh.rotation.set(Math.random() * 6, Math.random() * 6, 0);
+    b.radius = radius; b.life = 0.4;
+  }
+  /** A circle on the ground that fills up until something lands there. */
+  warn(at, radius, seconds) {
+    const w = this.warnings[this.nextWarning]; this.nextWarning = (this.nextWarning + 1) % WARNINGS;
+    w.group.position.set(at.x, at.y + 0.07, at.z); w.group.scale.set(radius, 1, radius);
+    w.life = w.time = seconds;
+  }
+  clearWarnings() { for (const w of this.warnings) w.life = 0; }
   update(dt) {
+    for (const b of this.booms) {
+      b.life -= dt;
+      b.mesh.visible = b.life > 0;
+      if (b.life <= 0) continue;
+      const k = 1 - b.life / 0.4;
+      b.mesh.scale.setScalar(b.radius * (0.35 + 0.65 * Math.sqrt(k)));
+      b.mesh.material.color.set(k < 0.2 ? '#ffffff' : k < 0.5 ? '#ffd23f' : '#ff4a1a');
+      b.mesh.material.opacity = 0.85 * (1 - k);
+    }
+    for (const w of this.warnings) {
+      w.life -= dt;
+      w.group.visible = w.life > 0;
+      if (w.life > 0) { const k = 1 - w.life / w.time; w.fill.scale.set(k, 1, k); }
+    }
     this.bits.forEach((b, i) => {
       if (b.life > 0) {
         b.life -= dt;

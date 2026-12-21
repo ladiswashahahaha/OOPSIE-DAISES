@@ -1,0 +1,204 @@
+// Waves mode: sends in the enemies, runs the boss fights and keeps score.
+// main.js owns the player and passes in `game`, the few things a battle needs from it.
+import { Horde, BLAST } from './enemies.js';
+import { HordeView } from './enemymodels.js';
+import { Demolisher } from './demolisher.js';
+import { DemolisherView } from './bossmodel.js';
+import { waveSpec, waveEnemies } from './waves.js';
+import { buildLavaPit } from './lavapit.js';
+import { generateMap } from './mapgen.js';
+import { randomSeedName } from './rng.js';
+import { pushPlayer, boostPlayer } from './player.js';
+import { Nav } from './nav.js';
+
+const CALM = 4;          // seconds between waves
+const FADE = 0.45;       // seconds to go dark before moving to another arena
+const BLAST_ON_ENEMIES = 75;
+const GORE = {
+  zoomy: ['#f2c230', '#d0303a', '#f4efe4'], shooty: ['#8458c8', '#8d8aa0', '#1a1522'],
+  shieldy: ['#8d8aa0', '#d0303a', '#4fd0ff'], explody: ['#ff7a2a', '#ffd23f', '#1a1522'],
+};
+const EMBERS = ['#ff5a1f', '#ffd23f', '#3a1a1c'];
+
+export class Battle {
+  /** game: { player, hurt, heal, shake, play, announce, title, fade, enter } */
+  constructor(scene, tiles, effects, game) {
+    this.effects = effects; this.game = game;
+    this.view = new HordeView(scene); this.bossView = new DemolisherView(scene, tiles);
+    this.on = false; this.horde = null; this.boss = null;
+    this.api = {
+      hurt: (...a) => game.hurt(...a),
+      shake: (n) => game.shake(n),
+      announce: (text) => game.announce(text),
+      sound: (name, at) => game.play(name, at),
+      warn: (at, radius, seconds) => effects.warn(at, radius, seconds),
+      splash: (at) => effects.burst(at, EMBERS, 5, 4),
+      explosion: (...a) => this.explosion(...a),
+      killed: (e) => this.kill(e),
+      lost: (e) => { effects.burst(this.horde.centre(e), EMBERS, 20, 9, 1.6); this.kill(e, true); },
+      relocate: (e) => { const s = this.pickSpot(); if (s) { Object.assign(e.body, { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0 }); e.appear = 0.5; e.leap = null; this.arriveAt(s); } },
+      minionsLeft: () => this.horde.list.length,
+      spit: (from) => {
+        const spots = this.map.spots, to = spots[Math.floor(Math.random() * spots.length)];
+        const kinds = ['zoomy', 'zoomy', 'explody', 'shooty', 'shieldy'];
+        const e = this.horde.add(kinds[Math.floor(Math.random() * kinds.length)], from, this.spec, true);
+        this.horde.fling(e, to, 6 + Math.random() * 4);
+        effects.burst(from, EMBERS, 8, 6, 1.5);
+      },
+      bossDone: () => this.bossBeaten(),
+    };
+  }
+
+  // ---------- The run ----------
+  start(wave, map) {
+    this.on = true; this.kills = 0; this.wave = wave; this.startWave = wave; this.cleared = 0;
+    this.arrive(map);
+    this.calm(1.5);
+  }
+  stop() {
+    this.on = false; this.horde = null; this.boss = null; this.queue = [];
+    this.view.clear(); this.bossView.update(null, 0, 0);
+    this.game.fade(false);
+  }
+  /** Called for every new arena. */
+  arrive(map) {
+    this.map = map;
+    this.nav = map.nav ??= new Nav(map);
+    this.horde = new Horde(map, this.nav, this.api);
+    this.boss = null; this.queue = [];
+    const p = this.game.player();
+    this.footing = { x: p.x, y: p.y, z: p.z };
+    this.nav.aimAt(this.nav.locate(p.x, p.y, p.z, 5));
+  }
+  calm(seconds) { this.phase = 'calm'; this.timer = seconds; }
+  begin() {
+    this.spec = waveSpec(this.wave);
+    if (this.spec.boss !== !!this.map.boss) { this.phase = 'dark'; this.timer = FADE; this.game.fade(true); return; }
+    if (this.spec.boss) {
+      this.phase = 'boss';
+      this.boss = new Demolisher(this.spec.bossLevel, this.map, this.nav, this.api, this.game.player());
+      this.game.title(`WAVE ${this.wave}`, 'Something is down there');
+      return;
+    }
+    this.phase = 'fight'; this.arrival = 0;
+    this.queue = waveEnemies(this.wave);
+    this.game.title(`WAVE ${this.wave}`, '');
+    this.game.play('wave');
+  }
+  waveDone() {
+    this.cleared++; this.wave++;
+    this.game.play('clear');
+    this.calm(CALM);
+  }
+  bossBeaten() {
+    this.boss = null;
+    this.kills++;
+    this.game.heal();
+    this.game.title('DEMOLISHED', `Wave ${this.wave} survived`);
+    this.waveDone();
+  }
+  /** Enemies still to deal with in this wave. */
+  get left() { return (this.queue?.length ?? 0) + (this.horde?.list.length ?? 0); }
+
+  step(dt, floor) {
+    const player = this.game.player();
+    if (player.grounded && !player.support?.hazard) Object.assign(this.footing, { x: player.x, y: player.y, z: player.z });
+    this.timer -= dt;
+    if (this.phase === 'calm' && this.timer <= 0) this.begin();
+    if (this.phase === 'dark' && this.timer <= 0) {
+      this.game.enter(this.spec.boss ? buildLavaPit() : generateMap(randomSeedName()));
+      this.game.fade(false);
+      this.calm(1);
+    }
+    if (this.phase === 'fight') {
+      this.arrival -= dt;
+      if (this.queue.length && this.arrival <= 0 && this.horde.list.length < this.spec.maxAlive) {
+        this.arrival = this.spec.gap;
+        const spot = this.pickSpot();
+        if (spot) { this.horde.add(this.queue.shift(), spot, this.spec); this.arriveAt(spot); }
+      }
+      if (!this.left) this.waveDone();
+    }
+    this.horde.step(dt, player, floor);
+    if (this.boss) {
+      this.boss.step(dt, player, this.footing);
+      const away = this.boss?.bump(player);
+      if (away) { boostPlayer(player, away, 16); this.game.hurt(8, this.boss, {}); }
+    }
+  }
+  arriveAt(spot) { this.effects.burst({ x: spot.x, y: spot.y + 0.8, z: spot.z }, ['#ff2e2e', '#ffb13d', '#ffffff'], 16, 6, 1.2); this.game.play('arrive', spot); }
+  /** Somewhere free, a fair distance away, that has a way to the player. */
+  pickSpot() {
+    const p = this.game.player();
+    const reach = (s) => { const n = this.nav.locate(s.x, s.y, s.z); return n ? this.nav.dist[n.id] : Infinity; };
+    const free = [...this.map.spots, ...this.map.spawns].filter((s) => Math.hypot(s.x - p.x, s.z - p.z) > 15 &&
+      !this.horde.list.some((e) => Math.hypot(e.body.x - s.x, e.body.z - s.z) < 2) && reach(s) < Infinity);
+    const few = Array.from({ length: Math.min(3, free.length) }, () => free[Math.floor(Math.random() * free.length)]);
+    return few.sort((a, b) => reach(a) - reach(b))[0]; // the closest of three, so fights start quickly
+  }
+
+  // ---------- Harm ----------
+  /** by: the enemy that blew up, if any; those hurt other enemies too. */
+  explosion(at, radius, by, { damage = 0, burn = false, quiet = false } = {}) {
+    const middle = { x: at.x, y: at.y + 0.6, z: at.z };
+    this.effects.explode(middle, radius);
+    this.effects.burst(middle, EMBERS, 26, 12, 1.7);
+    if (!quiet) this.game.play('boom', at);
+    this.game.shake(0.25);
+    const p = this.game.player();
+    const dx = p.x - middle.x, dy = p.y + 0.9 - middle.y, dz = p.z - middle.z, d = Math.hypot(dx, dy, dz);
+    if (damage && d < radius) {
+      this.game.hurt(damage * (1 - 0.6 * (d / radius)), at, { burn });
+      const push = 13 * (1 - 0.5 * (d / radius)) / (d || 1);
+      pushPlayer(p, dx * push, Math.abs(dy) * push + 4, dz * push);
+    }
+    if (!by) return;
+    for (const e of [...this.horde.list]) {
+      const c = this.horde.centre(e), far = Math.hypot(c.x - middle.x, c.y - middle.y, c.z - middle.z);
+      if (!e.alive || far >= radius) continue;
+      this.shove(e, { x: (c.x - middle.x) / (far || 1), y: 0.5, z: (c.z - middle.z) / (far || 1) }, 10);
+      this.damage(e, BLAST_ON_ENEMIES);
+    }
+  }
+  kill(e, sunk = false) {
+    if (!e.alive) return;
+    e.alive = false;
+    this.kills++;
+    this.game.play('pop', e.body);
+    this.effects.burst(this.horde.centre(e), e.lava ? EMBERS : GORE[e.kind], 34, 9, 1.8);
+    if (e.kind === 'explody' && !sunk) this.explosion(e.body, BLAST, e, { damage: e.damage, burn: e.lava });
+  }
+
+  // ---------- What the guns need (the practice daisies offer the same) ----------
+  get list() { return this.horde?.list ?? []; }
+  hit(o, d, far) {
+    const a = this.horde.hit(o, d, far), b = this.boss?.hit(o, d, a?.t ?? far);
+    return b ?? a;
+  }
+  centre(t) { return t === this.boss ? t.place({ x: 0, y: 14, z: 7 }) : this.horde.centre(t); }
+  damage(t, amount) {
+    if (t === this.boss) return t.damage(amount);
+    if (!t.alive) return false;
+    t.health -= amount; t.flash = 0.12;
+    if (t.health > 0) return false;
+    this.kill(t);
+    return true;
+  }
+  shove(e, dir, force) {
+    if (!e.body) return;
+    e.leap = null; e.flash = 0.12;
+    if (e.act === 'crouch' || e.act === 'bash') e.act = 'chase';
+    boostPlayer(e.body, dir, force / e.weight);
+  }
+
+  update(dt, time) {
+    this.view.update(this.horde, dt, time);
+    this.bossView.update(this.boss, dt, time);
+    if (this.boss && this.boss.up < 1 && this.boss.state !== 'hidden') { // boiling lava while it moves
+      for (let i = 0; i < 3; i++) {
+        const a = Math.random() * 6.28, r = 6 + Math.random() * 8;
+        this.effects.burst({ x: this.boss.x + Math.cos(a) * r, y: this.map.lavaLevel, z: this.boss.z + Math.sin(a) * r }, EMBERS, 1, 13, 4);
+      }
+    }
+  }
+}

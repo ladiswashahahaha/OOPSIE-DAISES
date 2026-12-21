@@ -1,5 +1,5 @@
 // Every sound is made on the fly, so there are no audio files to download.
-let ctx = null, master = null, noise = null, volume = 0.5;
+let ctx = null, master = null, noise = null, volume = 0.5, loudness = 1;
 
 export function wakeAudio() {
   if (!ctx) {
@@ -19,7 +19,7 @@ export function setVolume(v) { volume = v; if (master) master.gain.value = v; }
 
 function envelope(gain, length) {
   const g = ctx.createGain();
-  g.gain.setValueAtTime(gain, ctx.currentTime);
+  g.gain.setValueAtTime(Math.max(0.0011, gain * loudness), ctx.currentTime);
   g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + length);
   g.connect(master);
   return g;
@@ -60,6 +60,29 @@ const SOUNDS = {
   slide: () => hiss(1300, 0.4, 0.22, 'bandpass'),
   pad: () => { tone('sine', 220, 1100, 0.3, 0.4); tone('triangle', 330, 1650, 0.3, 0.15); },
   burn: () => hiss(3000, 0.2, 0.4, 'highpass'),
+  hurt: () => { tone('square', 190, 80, 0.12, 0.35); hiss(900, 0.1, 0.4); },
+  clang: () => { tone('square', 1850, 1500, 0.09, 0.16); tone('triangle', 2700, 2300, 0.16, 0.2); },
+  arrive: () => { tone('sawtooth', 90, 420, 0.25, 0.2); hiss(1800, 0.2, 0.2, 'bandpass'); },
+  zoom: () => tone('sawtooth', 500, 1300, 0.16, 0.16),
+  bite: () => { hiss(2200, 0.06, 0.6); tone('square', 420, 160, 0.09, 0.3); },
+  charge: () => tone('sine', 260, 980, 0.5, 0.3),
+  spit: () => { tone('square', 620, 190, 0.1, 0.22); hiss(1600, 0.06, 0.2); },
+  bash: () => { hiss(700, 0.16, 0.7); tone('sine', 150, 60, 0.16, 0.6); },
+  fuse: () => { for (let i = 0; i < 5; i++) setTimeout(() => ctx && tone('square', 900 + i * 180, 900 + i * 180, 0.06, 0.2), [0, 200, 360, 490, 590][i]); },
+  boom: () => { hiss(900, 0.6, 1.1); tone('sine', 120, 28, 0.5, 0.9); },
+  lob: () => { hiss(600, 0.25, 0.6); tone('sine', 90, 200, 0.25, 0.4); },
+  swoosh: () => { hiss(500, 1.3, 0.9, 'bandpass'); tone('sawtooth', 50, 95, 1.3, 0.3); },
+  slam: () => { hiss(420, 0.9, 1.4); tone('sine', 85, 22, 0.8, 1.2); tone('square', 60, 30, 0.3, 0.4); },
+  rumble: () => { hiss(170, 2.6, 1.8); tone('sine', 34, 48, 2.6, 0.7); },
+  roar: () => { tone('sawtooth', 130, 48, 1.9, 0.6); tone('sawtooth', 137, 44, 1.9, 0.6); tone('square', 66, 30, 1.9, 0.35); hiss(750, 1.8, 0.9); },
+  wave: () => { tone('square', 196, 196, 0.14, 0.2); setTimeout(() => ctx && tone('square', 294, 294, 0.3, 0.2), 150); },
+  clear: () => { [392, 494, 587].forEach((f, i) => setTimeout(() => ctx && tone('triangle', f, f, 0.2, 0.3), i * 110)); },
   oopsie: () => { tone('sawtooth', 620, 110, 0.75, 0.25); },
 };
-export function play(name) { if (ctx && volume > 0) SOUNDS[name]?.(); }
+/** loud: 1 is right next to you, 0 is too far away to hear. */
+export function play(name, loud = 1) {
+  if (!ctx || volume <= 0 || loud < 0.03) return;
+  loudness = loud;
+  SOUNDS[name]?.();
+  loudness = 1;
+}
