@@ -11,7 +11,11 @@ import { loadArt } from './art.js';
 import { RetroScreen } from './retro.js';
 import { Targets } from './targets.js';
 import { Effects } from './effects.js';
+import { checkForUpdate } from './update.js';
 import { play, wakeAudio, setVolume } from './audio.js';
+
+checkForUpdate();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !playing) checkForUpdate(); });
 
 const STEP = 1 / 120;
 const FALL_LIMIT = LAVA_LEVEL + 1.5;
@@ -444,6 +448,7 @@ let seed = '';
 try { seed = decodeURIComponent(location.hash.slice(1)).slice(0, 40); } catch { /* bad link, use a random map */ }
 loadMap(seed || randomSeedName());
 addEventListener('hashchange', () => { let s = ''; try { s = decodeURIComponent(location.hash.slice(1)).slice(0, 40); } catch { /* ignore */ } if (s && s !== map.seed) loadMap(s); });
+$('version').textContent = `Version ${document.querySelector('meta[name="version"]').content}`;
 $('play').disabled = false;
 $('play').textContent = 'Play';
 

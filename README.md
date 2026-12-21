@@ -30,6 +30,9 @@ JavaScript modules in files opened that way.
 A map's name is its recipe: the same name always builds the same map, and it is in the
 page address, so you can share a map by sharing the link.
 
+After changing anything, run `npm run stamp`. It gives the files a new version, so players' browsers
+don't keep showing old copies. The version is shown at the bottom of the menu.
+
 `npm test` checks that every section connects, every jump pad lands where it should, and
 nobody gets stuck. `vendor/three.min.js` is [three.js](https://threejs.org) 0.188.0 (MIT).
 The font is VT323 (`assets/vt323-LICENSE.txt`).
