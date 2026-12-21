@@ -573,7 +573,7 @@ function advance(dt) {
   }
   if (playing || mode === 'practice') effects.update(dt); // a paused run stands still
   arena.update(time);
-  backdrop.update(time);
+  backdrop.update(time, camera.position);
 }
 function render() {
   screen.begin();

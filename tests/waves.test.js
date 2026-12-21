@@ -49,7 +49,7 @@ for (const kind of Object.keys(KINDS)) {
       for (const s of rng.shuffle(map.spots).filter((p) => Math.hypot(p.x - a.player.x, p.z - a.player.z) > 15).slice(0, 4)) a.horde.add(kind, s, one);
       const start = a.horde.list.length;
       tries += start;
-      for (let t = 0; t < 45; t += DT) a.horde.step(DT, a.player, -44);
+      for (let t = 0; t < 45; t += DT) a.horde.step(DT, a.player, -58);
       const near = a.horde.list.filter((e) => e.sees || Math.hypot(e.body.x - a.player.x, e.body.z - a.player.z) < 5).length;
       reached += kind === 'explody' ? a.log.blasts : near;
       lost += a.log.lost;

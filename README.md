@@ -17,8 +17,8 @@ JavaScript modules in files opened that way.
 
 | File | What it holds |
 | --- | --- |
-| `js/sections.js` | The 12 handcrafted arena pieces, and the one rule for adding more |
-| `js/mapgen.js` | How pieces are picked, turned and joined |
+| `js/sections.js` | The 16 handcrafted islands (centrepieces, sides, corners) and 4 kinds of bridge, with the one rule for adding more |
+| `js/mapgen.js` | The plan every map follows: landmark in the middle, matching halves, and how high each island hangs |
 | `js/player.js` | Movement. Speeds, jump height and slide are in `TUNING` at the top |
 | `js/guns.js` | Damage, fire rate, clip size and knockback for each gun, and air blaster recharge times |
 | `js/reload.js` | How each gun and your hands move while reloading. Follows the reload times in `js/guns.js` |
@@ -31,6 +31,7 @@ JavaScript modules in files opened that way.
 | `js/enemymodels.js`, `js/bossmodel.js` | What the enemies and the boss look like |
 | `js/targets.js` | The practice daisies |
 | `assets/tiles.png`, `assets/guns.png` | The pixel art. Guns are turned into 3D from their pictures |
+| `js/build.js` | Turns a map into walls, steps, trims, rock and light |
 | `js/scene.js`, `js/art.js`, `js/gunmodels.js`, `js/viewmodel.js`, `js/arms.js`, `js/retro.js` | How the arena, guns, hands and pixel look are drawn |
 | `js/effects.js`, `js/audio.js` | Debris, blasts and sounds |
 | `js/main.js` | Input, the game loop and the on-screen display |
