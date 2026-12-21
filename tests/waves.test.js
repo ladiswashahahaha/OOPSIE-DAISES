@@ -163,3 +163,19 @@ test('magma keeps coming while his enemies are alive, and stops when they are go
   boss.step(DT, a.player, footing);
   assert.equal(boss.state, 'rise');
 });
+
+test('ramming the Demolisher costs a lot of health and throws you clear', () => {
+  for (const from of [{ x: 0, y: 9, z: 24 }, { x: 24, y: 12, z: 0 }, { x: 0, y: 34, z: 0 }]) {
+    const a = arena(buildLavaPit()), boss = new Demolisher(1, a.map, a.nav, a.api, a.player), p = a.player;
+    boss.up = 1; boss.enter('idle');
+    Object.assign(p, { x: boss.x + from.x, y: from.y, z: boss.z + from.z, grounded: false });
+    const dx = boss.x - p.x, dz = boss.z - p.z, len = Math.hypot(dx, dz) || 1;
+    Object.assign(p, { vx: (dx / len) * (len > 1 ? 30 : 0), vz: (dz / len) * (len > 1 ? 30 : 0), vy: 0 });
+    let t = 0;
+    for (; t < 3 && !a.log.hits.length; t += DT) { stepPlayer(p, idle, DT, a.map); boss.bump(DT, p); }
+    assert.equal(a.log.hurt, 40);
+    for (let u = 0; u < 0.8; u += DT) { stepPlayer(p, idle, DT, a.map); boss.bump(DT, p); }
+    assert.equal(a.log.hits.length, 1, 'one touch is one hit');
+    assert.ok(Math.hypot(p.x - boss.x, p.z - boss.z) > 13, 'thrown clear');
+  }
+});

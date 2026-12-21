@@ -123,8 +123,7 @@ export class Battle {
     this.horde.step(dt, player, floor);
     if (this.boss) {
       this.boss.step(dt, player, this.footing);
-      const away = this.boss?.bump(player);
-      if (away) { boostPlayer(player, away, 16); this.game.hurt(8, this.boss, {}); }
+      this.boss?.bump(dt, player);
     }
   }
   arriveAt(spot) { this.effects.burst({ x: spot.x, y: spot.y + 0.8, z: spot.z }, ['#ff2e2e', '#ffb13d', '#ffffff'], 16, 6, 1.2); this.game.play('arrive', spot); }
