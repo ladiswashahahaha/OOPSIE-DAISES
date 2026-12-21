@@ -5,6 +5,8 @@ import { SECTIONS } from '../js/sections.js';
 import { raycast, topAt } from '../js/world.js';
 import { createPlayer, stepPlayer, pushPlayer, boostPlayer, TUNING } from '../js/player.js';
 import { GUNS } from '../js/guns.js';
+import { readFileSync } from 'node:fs';
+import { stamp } from '../tools/stamp.js';
 import { makeRng } from '../js/rng.js';
 
 const DT = 1 / 120;
@@ -169,4 +171,10 @@ test('three air blasts bring you back from far below the map, but not forever', 
   p.y = 0; p.vy = air.push;
   run(p, idle, space, air.air.refillAir);
   assert.ok(p.y < 0);
+});
+
+test('the version stamp is up to date (if not, run: npm run stamp)', () => {
+  const { version, html } = stamp();
+  assert.equal(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), html);
+  assert.equal(readFileSync(new URL('../version.txt', import.meta.url), 'utf8').trim(), version);
 });

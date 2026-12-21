@@ -1,8 +1,10 @@
 // Loads the pixel art and turns it into textures.
 import * as THREE from 'three';
 
-const TILE_SHEET = 'assets/tiles.png';
-const GUN_SHEET = 'assets/guns.png';
+// Reuse this file's own ?v=... stamp, so new art shows up as soon as new code does.
+const stamp = new URL(import.meta.url).search;
+const TILE_SHEET = 'assets/tiles.png' + stamp;
+const GUN_SHEET = 'assets/guns.png' + stamp;
 const SIZE = 32;
 // Where each tile sits in the sheet, left to right, top to bottom.
 const NAMES = [
