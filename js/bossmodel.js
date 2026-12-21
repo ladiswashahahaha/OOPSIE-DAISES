@@ -1,6 +1,6 @@
 // What the Demolisher looks like: scorched plates bolted over a body of glowing lava.
 import * as THREE from 'three';
-import { BODY, SCALE, DEPTH } from './demolisher.js';
+import { BODY, SCALE, DEPTH, BEAM } from './demolisher.js';
 
 /** A box whose texture repeats to keep the pixels the same size everywhere. */
 function block(w, h, d, tile = 3, stretch = 1) {
@@ -65,7 +65,13 @@ export class DemolisherView {
       add(h, [1.1, 4.4, 1.3], M.dark, 3.6 * s, 4.6, -0.6, 0, 0, -0.45 * s); // horns
       add(h, [0.8, 2.6, 1], M.dark, 5 * s, 7.2, -0.6, 0, 0, 0.1 * s);
     }
-    add(h, [1, 3, 2], M.hazard, 0, 4.2, 0.6);
+    // A hatch on top of the head: a molten shaft under two doors that swing open.
+    add(h, [2.6, 0.3, 2.6], this.throat, 0, 4.15, 0);
+    this.doors = [-1, 1].map((s) => {
+      const door = new THREE.Group(); door.position.set(1.6 * s, 4.3, 0); h.add(door);
+      add(door, [1.6, 0.5, 3.4], M.hazard, -0.8 * s, 0.1, 0);
+      return door;
+    });
     add(h, [4, 1.8, 0.5], this.throat, 0, -1.9, 2.5);
     this.jaw = new THREE.Group(); this.jaw.position.set(0, -1.4, -0.6); h.add(this.jaw);
     add(this.jaw, [6, 1.6, 5.4], M.plate, 0, -1.2, 1.3);
@@ -108,6 +114,18 @@ export class DemolisherView {
       blob.visible = false; scene.add(blob);
       return blob;
     });
+    const tube = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);
+    this.beamMap = tiles.lava.map.clone(); this.beamMap.repeat.set(3, 12);
+    this.beam = new THREE.Group(); this.beam.visible = false; scene.add(this.beam);
+    this.beamCore = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ map: this.beamMap, color: '#fff0b0', side: THREE.DoubleSide }));
+    this.beamGlow = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color: '#ff6a1f', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
+    this.beam.add(this.beamCore, this.beamGlow);
+    // The warning: a flashing exclamation mark over its head and a thin line where the beam will go.
+    this.alert = new THREE.Group(); this.alert.visible = false; scene.add(this.alert);
+    const alertMat = this.alertMat = new THREE.MeshBasicMaterial({ color: '#ffd23f', fog: false });
+    add(this.alert, [1.7, 5, 1.7], alertMat, 0, 5.4, 0); add(this.alert, [1.7, 1.5, 1.7], alertMat, 0, 1.2, 0);
+    add(this.alert, [0.25, 60, 0.25], alertMat, 0, 38, 0);
+    for (const o of [this.beamCore, this.beamGlow, ...this.alert.children]) o.frustumCulled = false;
     this.v = new THREE.Vector3(); this.a = new THREE.Vector3(); this.b = new THREE.Vector3();
   }
 
@@ -128,12 +146,29 @@ export class DemolisherView {
       blob.visible = !!b;
       if (b) { blob.position.set(b.x, b.y, b.z); blob.rotation.set(time * 5 + i, time * 4, 0); }
     });
+    const beam = boss?.beam, warning = !!beam && boss.clock < BEAM.warn;
+    this.alert.visible = warning;
+    if (warning) {
+      this.alert.position.set(beam.from.x, beam.from.y + 2, beam.from.z);
+      this.alert.rotation.y = time * 3;
+      this.alertMat.color.set(Math.sin(time * 25) > 0 ? '#ffd23f' : '#ff2a10');
+    }
+    this.beam.visible = !!beam?.live;
+    if (this.beam.visible) {
+      const { from, dir, length } = beam, wobble = 1 + Math.sin(time * 40) * 0.08;
+      this.beam.position.set(from.x, from.y - 0.5, from.z);
+      this.beam.lookAt(from.x + dir.x, from.y - 0.5 + dir.y, from.z + dir.z);
+      this.beamCore.scale.set(BEAM.width * wobble, BEAM.width * wobble, length);
+      this.beamGlow.scale.set(BEAM.width * 1.5 / wobble, BEAM.width * 1.5 / wobble, length);
+      this.beamMap.offset.y = -Math.floor(time * 60) / 16;
+    }
     if (!this.root.visible) return;
+    this.doors.forEach((door, i) => { door.rotation.z = (i ? -1 : 1) * boss.hatch * 1.9; });
 
     const base = boss.lava - (1 - boss.up) * DEPTH, breathe = Math.sin(time * 1.4) * 0.25;
     this.torso.position.set(boss.x, base + breathe, boss.z);
     this.torso.rotation.set(0, boss.yaw, 0);
-    this.head.rotation.set(0.22 - boss.mouth * 0.35 + Math.sin(time * 1.1) * 0.03, Math.sin(time * 0.7) * 0.08, 0);
+    this.head.rotation.set((0.22 - boss.mouth * 0.35) * (1 - boss.hatch) + Math.sin(time * 1.1) * 0.03, Math.sin(time * 0.7) * 0.08, 0);
     this.jaw.rotation.x = boss.mouth * 0.75;
     boss.fists.forEach((f, i) => {
       const arm = this.arms[i], s = f.side;

@@ -15,14 +15,14 @@ const one = { health: 1, damage: 1, speed: 1 };
 
 /** A map with a player standing on it and an api that writes down what happens. */
 function arena(map, at = map.spawns[0]) {
-  const log = { hurt: 0, hits: [], lost: 0, relocated: 0, blasts: 0, spat: 0, done: 0 };
+  const log = { hurt: 0, hits: [], lost: 0, relocated: 0, blasts: 0, spat: 0, done: 0, minions: 0 };
   const nav = new Nav(map), player = createPlayer(at);
   const api = new Proxy({
     hurt(amount, from, how) { log.hurt += amount; log.hits.push(how); },
     killed(e) { e.alive = false; log.blasts++; },
     lost(e) { e.alive = false; log.lost++; },
     relocate() { log.relocated++; },
-    minionsLeft: () => 0, spit() { log.spat++; }, bossDone() { log.done++; },
+    minionsLeft: () => log.minions,  spit() { log.spat++; }, bossDone() { log.done++; },
     explosion(p, radius, by, how) { if (how.damage && Math.hypot(p.x - player.x, p.y - player.y, p.z - player.z) < radius) log.hurt += how.damage; },
   }, { get: (o, k) => o[k] ?? (() => {}) });
   return { map, nav, player, api, log, horde: new Horde(map, nav, api) };
@@ -115,4 +115,51 @@ test('the Demolisher gets angry, dies and hands the arena back', () => {
   assert.ok(seen.has('rage') && seen.has('dying'));
   assert.ok(!boss.alive);
   assert.equal(log.done, 1);
+});
+
+/** Puts the boss straight into its beam attack with the player hanging in the air over its head. */
+const hover = (seconds, move) => {
+  const a = arena(buildLavaPit()), boss = new Demolisher(1, a.map, a.nav, a.api, a.player), p = a.player;
+  Object.assign(boss, { up: 1 }); boss.enter('erupt');
+  const footing = { x: 0, y: 0, z: 36 };
+  Object.assign(p, { x: boss.x, y: 32, z: boss.z, grounded: false });
+  for (let t = 0; t < seconds; t += DT) { move(p, t, boss); boss.step(DT, p, footing); }
+  return { ...a, boss };
+};
+test('the lava beam gives a warning, then burns anyone who stays over his head', () => {
+  assert.equal(hover(1.1, () => {}).log.hurt, 0);
+  assert.ok(hover(3, () => {}).log.hurt > 60);
+});
+test('moving away sideways during the warning escapes the lava beam', () => {
+  const { log } = hover(4.2, (p, t, b) => { // off to one side at running speed, then around him
+    const r = Math.min(20, 9.5 * t), turn = Math.max(0, t - 2.1) * (15 / 20);
+    p.vx = p.vz = 0; p.x = b.x + Math.cos(turn) * r; p.z = b.z + Math.sin(turn) * r;
+  });
+  assert.equal(log.hits.length, 0);
+});
+test('hovering over his head makes the beam much more likely', () => {
+  const share = (up) => {
+    let beams = 0;
+    for (let i = 0; i < 400; i++) {
+      const a = arena.pit ??= arena(buildLavaPit()), boss = new Demolisher(1, a.map, a.nav, a.api, a.player);
+      Object.assign(boss, { up: 1 }); boss.enter('idle'); boss.clock = 1;
+      Object.assign(a.player, up ? { x: boss.x, y: 35, z: boss.z } : { x: 0, y: 0, z: 36 });
+      boss.step(DT, a.player, { x: 0, y: 0, z: 36 });
+      if (boss.state === 'erupt') beams++;
+    }
+    return beams / 400;
+  };
+  assert.ok(share(true) > 0.7);
+  assert.ok(share(false) > 0.05 && share(false) < 0.3);
+});
+test('magma keeps coming while his enemies are alive, and stops when they are gone', () => {
+  const a = arena(buildLavaPit()), boss = new Demolisher(1, a.map, a.nav, a.api, a.player), footing = { x: 0, y: 0, z: 36 };
+  a.log.minions = 3; boss.up = 0; boss.enter('hidden');
+  let thrown = 0, before = 0;
+  for (let t = 0; t < 10; t += DT) { boss.step(DT, a.player, footing); thrown += Math.max(0, boss.blobs.length - before); before = boss.blobs.length; }
+  assert.equal(boss.state, 'hidden');
+  assert.ok(thrown >= 10, `only ${thrown}`);
+  a.log.minions = 0;
+  boss.step(DT, a.player, footing);
+  assert.equal(boss.state, 'rise');
 });

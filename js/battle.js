@@ -37,6 +37,7 @@ export class Battle {
       killed: (e) => this.kill(e),
       lost: (e) => { effects.burst(this.horde.centre(e), EMBERS, 20, 9, 1.6); this.kill(e, true); },
       relocate: (e) => { const s = this.pickSpot(); if (s) { Object.assign(e.body, { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0 }); e.appear = 0.5; e.leap = null; this.arriveAt(s); } },
+      geyser: (at) => effects.burst(at, EMBERS, 24, 20, 5),
       minionsLeft: () => this.horde.list.length,
       spit: (from) => {
         const spots = this.map.spots, to = spots[Math.floor(Math.random() * spots.length)];
