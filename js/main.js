@@ -25,6 +25,7 @@ const $ = (id) => document.getElementById(id);
 // ---------- Settings, remembered between visits ----------
 const settings = { sensitivity: 1, fov: 100, volume: 0.5, pixels: 2.5 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('oopsie-settings-2'))); } catch { /* storage may be blocked */ }
+settings.pixels = Math.max(Number($('pixels').min), settings.pixels); // the pixel look can't be switched off
 for (const name of Object.keys(settings)) {
   $(name).value = settings[name];
   $(name).addEventListener('input', () => {
@@ -97,9 +98,10 @@ let playing = false, time = 0, leftover = 0;
 let yaw = 0, pitch = 0;
 let health = 100, sinceHurt = 10, burnTick = 0, outTime = 0;
 let popped = 0, oopsies = 0;
-let gun = 0, fireWait = 0, reloadTime = 0, swapTime = 0;
+let gun = 0, reloadTime = 0, swapTime = 0;
 let recoil = 0, stepSmooth = 0, bob = 0, tilt = 0, eye = 1.6;
 const ammo = GUNS.map((g) => g.clip);
+const fireWait = GUNS.map(() => 0); // each gun waits for its own next shot, so swapping never slows you down
 const keys = new Set();
 let firing = false, firePressed = false;
 
@@ -187,7 +189,7 @@ $('seedform').addEventListener('submit', (e) => { e.preventDefault(); loadMap($(
 // ---------- Guns ----------
 function swapGun(index) {
   if (index === gun || !GUNS[index]) return;
-  gun = index; reloadTime = 0; swapTime = 0.22; fireWait = Math.max(fireWait, 0.22);
+  gun = index; reloadTime = 0; swapTime = 0.06; // only a quick flick to look at; you can fire at once
   play('reload');
 }
 function reload() {
@@ -206,25 +208,25 @@ function updateGun(dt) {
   GUNS.forEach((other, i) => { // charges refill even while the gun is put away
     if (other.air) ammo[i] = Math.min(other.clip, ammo[i] + dt / (player.grounded ? other.air.refillGround : other.air.refillAir));
   });
-  fireWait -= dt;
+  for (let i = 0; i < GUNS.length; i++) fireWait[i] -= dt;
   swapTime = Math.max(0, swapTime - dt);
   if (reloadTime > 0) {
     reloadTime -= dt;
     if (reloadTime <= 0) { reloadTime = 0; ammo[gun] = g.clip; play('ready'); }
   }
   const wants = g.auto ? firing || firePressed : firePressed;
-  if (wants && fireWait <= 0 && reloadTime <= 0) {
-    if (ammo[gun] >= 1) fire(g); else if (g.air) { play('empty'); fireWait = 0.15; } else reload();
+  if (wants && fireWait[gun] <= 0 && reloadTime <= 0) {
+    if (ammo[gun] >= 1) fire(g); else if (g.air) { play('empty'); fireWait[gun] = 0.15; } else reload();
     firePressed = false;
   }
   // A click just before the gun is ready still counts; an older one doesn't.
-  if (fireWait > 0.15 || reloadTime > 0) firePressed = false;
-  if (ammo[gun] === 0 && fireWait <= 0) reload();
+  if (fireWait[gun] > 0.15 || reloadTime > 0) firePressed = false;
+  if (ammo[gun] === 0 && fireWait[gun] <= 0) reload();
 }
 
 function fire(g) {
   ammo[gun]--;
-  fireWait = g.delay;
+  fireWait[gun] = g.delay;
   play(g.sound);
   camera.updateMatrixWorld();
   camera.matrixWorld.extractBasis(right, up, aim);
@@ -379,9 +381,9 @@ function placeCamera(dt) {
   recoil -= recoil * ease(13);
   const g = GUNS[gun];
   const reloading = reloadTime > 0 ? Math.sin(Math.PI * (1 - reloadTime / g.reload)) : 0;
-  const pump = g.pellets > 1 && fireWait > 0.3 && fireWait < 0.7 ? Math.sin((Math.PI * (fireWait - 0.3)) / 0.4) : 0;
-  hand.position.set(0.12 + Math.cos(bob) * 0.008 * running, -0.13 + Math.abs(Math.sin(bob)) * 0.01 * running - reloading * 0.16 - swapTime * 1.4 + Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)), -0.62 + recoil * 0.08 + pump * 0.07);
-  hand.rotation.set(recoil * 0.13 - reloading * 0.9 - pump * 0.12, 0.34, (player.sliding ? 0.35 : 0) + reloading * 0.4);
+  const pump = g.pellets > 1 && fireWait[gun] > 0.3 && fireWait[gun] < 0.7 ? Math.sin((Math.PI * (fireWait[gun] - 0.3)) / 0.4) : 0;
+  hand.position.set(0.15 + Math.cos(bob) * 0.008 * running, -0.13 + Math.abs(Math.sin(bob)) * 0.01 * running - reloading * 0.16 - swapTime * 1.4 + Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)), -0.62 + recoil * 0.08 + pump * 0.07);
+  hand.rotation.set(recoil * 0.13 - reloading * 0.9 - pump * 0.12, 0.04, (player.sliding ? 0.35 : 0) + reloading * 0.4);
   gunModels.forEach((m, i) => { m.visible = i === gun; });
   flashTime -= dt;
   muzzleFlash.visible = flashTime > 0;
