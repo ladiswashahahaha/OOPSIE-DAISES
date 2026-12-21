@@ -219,7 +219,14 @@ export class Horde {
       const dx = (player.x - b.x) / (dist || 1), dz = (player.z - b.z) / (dist || 1);
       const away = dist < 13 ? -1.4 : dist > 26 ? 0.8 : 0;
       const mx = dx * away - dz * e.weave, mz = dz * away + dx * e.weave, ml = Math.hypot(mx, mz) || 1;
-      if (this.floorAhead(b, mx / ml, mz / ml, 1.8)) this.steer(e, mx, mz); else e.weaveWait = 0;
+      if (e.lookWait === 0.2) { // just looked: would going that way lose sight of the player? Then hold this spot
+        const eye = this.eye(e);
+        eye.x += (mx / ml) * 1.8; eye.z += (mz / ml) * 1.8;
+        e.hold = !this.canSee(eye, player);
+        if (e.hold) e.weave = -e.weave; // try the other side at the next look
+      }
+      if (!this.floorAhead(b, mx / ml, mz / ml, 1.8)) e.weaveWait = 0;
+      else if (!e.hold) this.steer(e, mx, mz);
       this.facePlayer(e, player, dt);
       return;
     }
