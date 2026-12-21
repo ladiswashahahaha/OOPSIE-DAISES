@@ -71,6 +71,8 @@ const SOUNDS = {
   fuse: () => { for (let i = 0; i < 5; i++) setTimeout(() => ctx && tone('square', 900 + i * 180, 900 + i * 180, 0.06, 0.2), [0, 200, 360, 490, 590][i]); },
   boom: () => { hiss(900, 0.6, 1.1); tone('sine', 120, 28, 0.5, 0.9); },
   lob: () => { hiss(600, 0.25, 0.6); tone('sine', 90, 200, 0.25, 0.4); },
+  alarm: () => { for (let i = 0; i < 4; i++) setTimeout(() => ctx && tone('square', i % 2 ? 520 : 780, i % 2 ? 520 : 780, 0.2, 0.22), i * 270); },
+  beam: () => { hiss(1300, 3, 1.1); tone('sawtooth', 75, 58, 3, 0.55); tone('sawtooth', 112, 90, 3, 0.3); },
   swoosh: () => { hiss(500, 1.3, 0.9, 'bandpass'); tone('sawtooth', 50, 95, 1.3, 0.3); },
   slam: () => { hiss(420, 0.9, 1.4); tone('sine', 85, 22, 0.8, 1.2); tone('square', 60, 30, 0.3, 0.4); },
   rumble: () => { hiss(170, 2.6, 1.8); tone('sine', 34, 48, 2.6, 0.7); },

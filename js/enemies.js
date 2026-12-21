@@ -106,7 +106,7 @@ export class Horde {
       else if (!nav.canWalk(b, to) && flat(b, link.from) > 0.25) to = link.from;
       return { x: to.x - b.x, z: to.z - b.z, slow: to === link.from };
     }
-    if (link.kind === 'drop' && b.y - link.to.y < 2.5) return { x: link.to.x * 2 - link.from.x - b.x, z: link.to.z * 2 - link.from.z - b.z }; // well past the edge
+    if (link.kind === 'drop' && b.y - link.to.y < 2.5) return { x: link.to.x * 2 - link.from.x - b.x, z: link.to.z * 2 - link.from.z - b.z, slow: true }; // well past the edge
     if (link.kind === 'pad') return { x: link.at.x - b.x, z: link.at.z - b.z };
     const dx = link.from.x - b.x, dz = link.from.z - b.z;
     if (Math.hypot(dx, dz) > 0.35) return { x: dx, z: dz, slow: true };
@@ -168,7 +168,7 @@ export class Horde {
     if (e.weaveWait <= 0) { e.weaveWait = 0.18 + Math.random() * 0.4; e.weave = (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.8); }
     if (e.act === 'crouch') { // a blink of warning before it jumps at you
       this.facePlayer(e, player, dt);
-      if (e.clock < 0.24) return;
+      if (e.clock < 0.24) { this.steer(e, -b.vx, -b.vz, 0.5); return; } // skids to a stop
       const lead = 0.25, dx = player.x + player.vx * lead - b.x, dz = player.z + player.vz * lead - b.z, len = Math.hypot(dx, dz) || 1;
       const safe = this.floorAlong(b, dx / len, dz / len, 12);
       e.careful = !safe;
@@ -182,7 +182,7 @@ export class Horde {
     const way = this.chase(e, player, dist, rise), len = Math.hypot(way.x, way.z) || 1;
     let dx = way.x / len, dz = way.z / len;
     const pace = Math.hypot(b.vx, b.vz);
-    if (pace > 6 && !this.floorAhead(b, b.vx / pace, b.vz / pace, 2.4)) { this.steer(e, -b.vx, -b.vz, 1); return; } // brake at edges
+    if (pace > 6 && !this.floorAlong(b, b.vx / pace, b.vz / pace, Math.max(2.4, pace * 0.28))) { this.steer(e, -b.vx, -b.vz, 1); return; } // brake at edges
     if (!way.slow) { // zigzag, but never off an edge
       const wx = dx - dz * e.weave, wz = dz + dx * e.weave, wl = Math.hypot(wx, wz) || 1;
       if (this.floorAhead(b, wx / wl, wz / wl, 2.2)) {

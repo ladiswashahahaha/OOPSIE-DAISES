@@ -1,7 +1,7 @@
 // The Demolisher: how the boss fights. No graphics in here; see bossmodel.js for its looks.
 // It reaches the rest of the game through `api`:
-//   hurt, explosion, sound, shake, announce(text), warn(at, radius, seconds), spit(from), minionsLeft(), splash, bossDone
-import { raySphere } from './world.js';
+//   hurt, explosion, sound, shake, announce(text), warn(at, radius, seconds), spit(from), geyser(at), minionsLeft(), splash, bossDone
+import { raySphere, raycast } from './world.js';
 
 const TAU = Math.PI * 2;
 export const SCALE = 1.18; // how big it is; the positions below are for 1
@@ -9,12 +9,15 @@ export const DEPTH = 36 * SCALE; // how far down it hides
 const REACH = 47;
 export const WAVE_HEIGHT = 1.1; // clear this and the shockwave passes under you
 export const SWEEP_HEIGHT = 0.9;  // and this, for the arm
+export const BEAM = { warn: 1.2, fire: 3, reach: 90, width: 1.5 }; // seconds of warning, seconds of firing, metres
+const BEAM_TURN = 0.5;           // radians per second: slower than a player who keeps moving
 const HEALTH = 4200;
 
 // Positions on its body: x to its left/right, y above the lava, z forward.
 export const BODY = {
   head: { x: 0, y: 22, z: 3, r: 3.7 },
   mouth: { x: 0, y: 19.6, z: 7 },
+  hatch: { x: 0, y: 25.2, z: 2.4 }, // opens on top of the head for the lava beam
   balls: [{ x: 0, y: 9, z: 0, r: 7.8 }, { x: 0, y: 14, z: 1, r: 6.8 }, { x: 12, y: 15, z: 0, r: 4.6 }, { x: -12, y: 15, z: 0, r: 4.6 }],
   shoulder: { x: 12, y: 15, z: 1 },
   rest: { x: 17, y: 6, z: 10 },
@@ -38,6 +41,7 @@ export class Demolisher {
     this.x = this.berth.x; this.z = this.berth.z; this.yaw = Math.atan2(player.x - this.x, player.z - this.z);
     this.fists = [-1, 1].map((side) => ({ side, ...this.place({ ...BODY.rest, x: BODY.rest.x * side }) }));
     this.arm = null;
+    this.beam = null; this.hatch = 0;
     this.waves = []; this.blobs = [];
     this.moves = 0; this.lastMove = '';
     this.enter('intro');
@@ -91,8 +95,9 @@ export class Demolisher {
     if (!this.enraged && this.health < this.maxHealth * 0.3) { this.enraged = true; this.enter('rage'); return; }
     if (this.screams.length && this.health < this.maxHealth * this.screams[0]) { this.screams.shift(); this.enter('scream'); return; }
     const far = flat(this, player) > REACH - 2;
+    if (this.above(player) && Math.random() < 0.8) { this.lastMove = 'erupt'; this.enter('erupt'); return; } // no camping up there
     if (this.moves >= 4 || (far && this.lastMove === 'barrage')) { this.moves = 0; this.lastMove = 'sink'; this.enter('sink'); return; }
-    const pick = (far ? ['barrage'] : ['slam', 'sweep', 'barrage']).filter((m) => far || m !== this.lastMove);
+    const pick = (far ? ['barrage'] : ['slam', 'slam', 'sweep', 'sweep', 'barrage', 'barrage', 'erupt']).filter((m) => far || m !== this.lastMove);
     this.lastMove = pick[Math.floor(Math.random() * pick.length)];
     this.moves++;
     this.enter(this.lastMove);
@@ -111,10 +116,11 @@ export class Demolisher {
     this.restFists(dt);
     if (this.clock > 1.3) this.enter('hidden');
   }
-  hidden(dt, player) {
+  hidden(dt, player, footing) {
     this.up = 0;
     this.restFists(dt);
-    if (this.clock < 1.2 || this.api.minionsLeft() > 0) return;
+    if (this.api.minionsLeft() > 0) { this.magma(dt, player, footing); return; }
+    if (this.clock < 1.2) return;
     // Surface somewhere else, on the player's side of the lake more often than not.
     const others = this.map.berths.filter((b) => b !== this.berth).sort((a, b) => flat(a, player) - flat(b, player));
     this.berth = others[Math.floor(Math.random() * 4)];
@@ -210,12 +216,71 @@ export class Demolisher {
       const ring = this.enraged && n > 4, a = ring ? (n / 6) * TAU : Math.random() * TAU, r = ring ? 7 : 3 + Math.random() * 9;
       x = footing.x + Math.cos(a) * r; z = footing.z + Math.sin(a) * r;
     }
-    const y = Math.max(this.nav.ground(x, z, footing.y + 4), this.lava);
     const from = this.place({ ...BODY.shoulder, x: BODY.shoulder.x * (n % 2 ? 1 : -1), y: BODY.shoulder.y + 5 });
-    const time = 1.7 / this.tempo;
-    this.blobs.push({ from, to: { x, y, z }, t: 0, time, x: from.x, y: from.y, z: from.z });
-    if (y > this.lava) this.api.warn({ x, y, z }, 3.8, time);
+    this.lob(from, x, z, footing, 1.7 / this.tempo, 18, 16);
     this.api.sound('lob');
+  }
+  /** Sends one lump of magma in an arc and marks where it will land. */
+  lob(from, x, z, near, time, lift, damage) {
+    const y = Math.max(this.nav.ground(x, z, near.y + 4), this.lava);
+    this.blobs.push({ from, to: { x, y, z }, t: 0, time, lift, damage, x: from.x, y: from.y, z: from.z });
+    if (y > this.lava) this.api.warn({ x, y, z }, 3.8, time);
+  }
+  /** While its enemies are out, it keeps spitting magma up from under the lava. */
+  magma(dt, player, footing) {
+    this.magmaWait = (this.magmaWait ?? 1.5) - dt * this.tempo;
+    if (this.magmaWait > 0) return;
+    this.magmaWait = 1.9;
+    const from = { x: this.x, y: this.lava, z: this.z };
+    this.api.geyser(from);
+    this.api.sound('lob');
+    this.lob(from, footing.x + player.vx * 0.8, footing.z + player.vz * 0.8, footing, 2, 24, 12);
+    for (let i = 0; i < 1 + Math.min(3, this.level); i++) {
+      const a = Math.random() * TAU, r = 5 + Math.random() * 9;
+      this.lob(from, footing.x + Math.cos(a) * r, footing.z + Math.sin(a) * r, footing, 1.9 + Math.random() * 0.5, 24, 12);
+    }
+  }
+  /** Is the player hanging around over its head? */
+  above(player) { const h = this.place(BODY.head); return player.y > h.y - 4 && flat(player, h) < 24; }
+  /** The top of its head opens and a beam of lava shoots out, chasing anyone above while lava rains on everyone else. */
+  erupt(dt, player, footing) {
+    this.turn(player, dt, 0.5);
+    for (const f of this.fists) this.moveFist(f, this.place({ x: 18 * f.side, y: 13, z: 9 }), 5, dt);
+    const { warn, fire, reach, width } = BEAM, from = this.place(BODY.hatch);
+    if (this.at(0, 0)) { this.api.sound('alarm'); this.beam = { dir: { x: 0, y: 1, z: 0 }, live: false, length: 0, hurtWait: 0, from }; this.drops = 0; }
+    const b = this.beam;
+    b.from = from;
+    this.hatch = clamp(this.clock / 0.6, 0, 1) * clamp((warn + fire + 0.5 - this.clock) * 3, 0, 1);
+    if (this.at(1, warn)) { this.api.sound('beam'); b.live = true; }
+    if (this.clock > warn + fire) b.live = false;
+    if (b.live) {
+      this.api.shake(0.35);
+      this.aimBeam(b, player, BEAM_TURN * this.tempo * dt);
+      const wall = raycast(this.map.solids, from, b.dir, reach);
+      b.length = Math.min(wall?.t ?? reach, b.length + 160 * dt);
+      const dx = player.x - from.x, dy = player.y + player.height / 2 - from.y, dz = player.z - from.z;
+      const along = clamp(dx * b.dir.x + dy * b.dir.y + dz * b.dir.z, 0, b.length);
+      const off = Math.hypot(dx - b.dir.x * along, dy - b.dir.y * along, dz - b.dir.z * along);
+      b.hurtWait -= dt;
+      if (b.hurtWait <= 0 && off < width + 0.7) { b.hurtWait = 0.25; this.api.hurt(11 * this.power, from, { burn: true }); }
+      const total = 9 + Math.min(6, this.level * 2) + (this.enraged ? 5 : 0);
+      if (this.drops < total && this.clock > warn + 0.3 + this.drops * ((fire - 0.5) / total)) { // half near the player, half anywhere
+        const n = this.drops++, spots = this.map.spots, s = spots[Math.floor(Math.random() * spots.length)];
+        const a = Math.random() * TAU, r = Math.random() * 10;
+        const at = n % 2 ? { x: s.x, y: s.y, z: s.z } : footing;
+        this.lob(from, at.x + Math.cos(a) * r, at.z + Math.sin(a) * r, at, 2.1, 22, 16);
+      }
+    }
+    if (this.clock > warn + fire + 0.5) { this.beam = null; this.hatch = 0; this.moves++; this.enter('idle'); }
+  }
+  /** Swings the beam towards the player, but never so low that it would cut through its own shoulders. */
+  aimBeam(b, player, most) {
+    const dx = player.x - b.from.x, dy = Math.max(player.y + 0.9 - b.from.y, 0.15 * flat(player, b.from)), dz = player.z - b.from.z, len = Math.hypot(dx, dy, dz) || 1;
+    const want = { x: dx / len, y: dy / len, z: dz / len };
+    const gap = Math.acos(clamp(want.x * b.dir.x + want.y * b.dir.y + want.z * b.dir.z, -1, 1));
+    const k = gap < 1e-4 ? 1 : Math.min(1, most / gap);
+    const x = mix(b.dir.x, want.x, k), y = mix(b.dir.y, want.y, k), z = mix(b.dir.z, want.z, k), l = Math.hypot(x, y, z) || 1;
+    b.dir = { x: x / l, y: y / l, z: z / l };
   }
   scream(dt, player) {
     this.turn(player, dt, 1);
@@ -258,9 +323,9 @@ export class Demolisher {
       b.t += dt / b.time;
       const k = Math.min(1, b.t);
       b.x = mix(b.from.x, b.to.x, k); b.z = mix(b.from.z, b.to.z, k);
-      b.y = mix(b.from.y, b.to.y, k) + 18 * 4 * k * (1 - k);
+      b.y = mix(b.from.y, b.to.y, k) + b.lift * 4 * k * (1 - k);
       if (k < 1) continue;
-      if (b.to.y > this.lava) this.api.explosion(b.to, 3.8, null, { damage: 16 * this.power, burn: true }); else this.api.splash(b.to);
+      if (b.to.y > this.lava) this.api.explosion(b.to, 3.8, null, { damage: b.damage * this.power, burn: true }); else this.api.splash(b.to);
     }
     this.blobs = this.blobs.filter((b) => b.t < 1);
   }
@@ -281,7 +346,7 @@ export class Demolisher {
     this.health = Math.max(0, this.health - amount);
     this.flash = 0.1;
     if (this.health > 0) return false;
-    this.alive = false; this.waves = []; this.blobs = []; this.arm = null; this.fist = null;
+    this.alive = false; this.waves = []; this.blobs = []; this.arm = null; this.fist = null; this.beam = null; this.hatch = 0;
     this.enter('dying');
     return true;
   }
