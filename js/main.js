@@ -8,6 +8,7 @@ import { createBackdrop, buildArena, drawMinimap, LAVA_LEVEL } from './scene.js'
 import { GUNS } from './guns.js';
 import { BOSS_EVERY } from './waves.js';
 import { ViewModel } from './viewmodel.js';
+import { PlayerFigure } from './playermodel.js';
 import { loadArt } from './art.js';
 import { RetroScreen } from './retro.js';
 import { Targets } from './targets.js';
@@ -84,6 +85,20 @@ const { hand } = viewModel;
 const MUZZLE_HEIGHT = [0.08, 0.12, 0.08];
 const muzzleFlash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.055, 0), new THREE.MeshBasicMaterial({ color: '#fff3a0' }));
 hand.add(muzzleFlash);
+
+// Your character: seen lying there when you're knocked out, and on show in the menu.
+const figure = new PlayerFigure(art.guns);
+figure.root.visible = false;
+scene.add(figure.root);
+const portrait = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(30, 1, 0.1, 20), figure: new PlayerFigure(art.guns), canvas: $('portrait'), body: createPlayer({ x: 0, y: 0, z: 0 }) };
+{
+  const light = new THREE.DirectionalLight('#ffe2c4', 3.6);
+  light.position.set(-2, 3, 3);
+  portrait.scene.background = new THREE.Color('#2a0b12');
+  portrait.scene.add(new THREE.HemisphereLight('#c9bcff', '#ff5a30', 2.4), light, portrait.figure.root);
+  portrait.camera.position.set(0, 1.5, 2.05);
+  portrait.camera.lookAt(0, 1.4, 0);
+}
 
 let speedView = 0; // the view widens as you go faster
 function applyView() {
@@ -508,6 +523,29 @@ function placeCamera(dt) {
   muzzleFlash.position.set(0, MUZZLE_HEIGHT[gun], -0.05);
 }
 
+const back = new THREE.Vector3();
+let fallen = null; // where the body lies, once you're knocked out
+/** Knocked out: step back out of your own eyes and watch yourself drop. */
+function watchFall(dt) {
+  if (outTime <= 0 || player.y < fallLimit) { fallen = null; figure.root.visible = false; return; }
+  if (!fallen) {
+    const ground = raycast(map.solids, { x: player.x, y: player.y + 0.1, z: player.z }, { x: 0, y: -1, z: 0 }, 60);
+    fallen = { body: { ...player, vx: 0, vy: 0, vz: 0, grounded: true, sliding: false, height: 1.8 }, time: 0, drop: 0, floor: ground ? player.y + 0.1 - ground.t : -Infinity };
+  }
+  const { body } = fallen;
+  fallen.time += dt;
+  if (body.y > fallen.floor) { fallen.drop += 22 * dt; body.y = Math.max(fallen.floor, body.y - fallen.drop * dt); }
+  figure.root.visible = true;
+  const k = Math.min(1, fallen.time / 0.5);
+  figure.update(body, { yaw, gun, down: k * k }, dt, time);
+  const chest = { x: body.x, y: body.y + 1, z: body.z }, out = Math.min(1, fallen.time / 0.7);
+  back.set(Math.sin(yaw) * 0.8 + Math.cos(yaw) * 0.5, 0.55, Math.cos(yaw) * 0.8 - Math.sin(yaw) * 0.5).normalize();
+  const room = raycast(map.solids, chest, back, 4.2)?.t ?? 4.2;
+  camera.position.copy(chest).addScaledVector(back, Math.max(0.4, Math.min(room - 0.25, 1 + 2.2 * out)));
+  camera.lookAt(chest.x, chest.y - 0.45, chest.z);
+  backdrop.sky.position.copy(camera.position);
+}
+
 const shown = {};
 function show(id, value, apply) { if (shown[id] !== value) { shown[id] = value; apply(value); } }
 $('guns').append(...GUNS.map((g, i) => { const li = document.createElement('li'); li.textContent = `${i + 1}  ${g.name}`; return li; }));
@@ -562,12 +600,15 @@ function advance(dt) {
     while (leftover >= STEP && playing) { simulate(STEP); leftover -= STEP; }
     if (!playing) { leftover = 0; return; } // the run just ended
     placeCamera(dt);
+    watchFall(dt);
     if (outTime <= 0) updateGun(dt);
     if (mode === 'waves') battle.update(dt, time); else targets.update(dt, time, player);
     updateHud();
   } else { // slow fly-around behind the menu
     camera.position.set(Math.sin(time * 0.08) * 78, 34, Math.cos(time * 0.08) * 78);
     camera.lookAt(0, 0, 0);
+    figure.root.visible = false;
+    portrait.figure.update(portrait.body, { yaw: Math.PI + 0.25 + Math.sin(time * 0.5) * 0.5, gun }, dt, time);
     backdrop.sky.position.copy(camera.position);
     if (mode === 'practice') targets.update(dt, time, camera.position);
   }
@@ -575,7 +616,20 @@ function advance(dt) {
   arena.update(time);
   backdrop.update(time, camera.position);
 }
+/** Draws your character into the menu, with the same pixels as the game. */
+function drawPortrait() {
+  const { canvas } = portrait, w = canvas.width, h = canvas.height, size = renderer.getSize(new THREE.Vector2());
+  if (w > size.x || h > size.y) return;
+  portrait.camera.aspect = w / h; portrait.camera.updateProjectionMatrix();
+  screen.target.viewport.set(0, 0, w, h); screen.target.scissor.set(0, 0, w, h); screen.target.scissorTest = true;
+  screen.begin();
+  renderer.render(portrait.scene, portrait.camera);
+  screen.end();
+  screen.target.viewport.set(0, 0, size.x, size.y); screen.target.scissor.copy(screen.target.viewport); screen.target.scissorTest = false;
+  canvas.getContext('2d').drawImage(renderer.domElement, 0, size.y - h, w, h, 0, 0, w, h);
+}
 function render() {
+  if (!playing) drawPortrait();
   screen.begin();
   renderer.render(scene, camera);
   if (playing && outTime <= 0) { renderer.clearDepth(); renderer.render(handScene, handCamera); }

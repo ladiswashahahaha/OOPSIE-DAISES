@@ -28,11 +28,13 @@ JavaScript modules in files opened that way.
 | `js/lavapit.js` | The boss arena |
 | `js/battle.js` | Runs a game of waves mode: arrivals, explosions, moving between arenas |
 | `js/nav.js` | How enemies find their way around any map |
-| `js/enemymodels.js`, `js/bossmodel.js` | What the enemies and the boss look like |
+| `js/bossmodel.js` | What the boss looks like |
 | `js/targets.js` | The practice daisies |
 | `assets/tiles.png`, `assets/guns.png` | The pixel art. Guns are turned into 3D from their pictures |
 | `js/build.js` | Turns a map into walls, steps, trims, rock and light |
-| `js/scene.js`, `js/art.js`, `js/gunmodels.js`, `js/viewmodel.js`, `js/arms.js`, `js/retro.js` | How the arena, guns, hands and pixel look are drawn |
+| `js/scene.js`, `js/art.js`, `js/gunmodels.js`, `js/viewmodel.js`, `js/retro.js` | How the arena, guns, hands and pixel look are drawn |
+| `js/sculpt.js` | The kit all characters are made with: angular parts on joints, and their pixel paint |
+| `js/enemymodels.js`, `js/playermodel.js`, `js/arms.js` | How the enemies, your character and your own hands look and move |
 | `js/effects.js`, `js/audio.js` | Debris, blasts and sounds |
 | `js/main.js` | Input, the game loop and the on-screen display |
 

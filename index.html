@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="95170e70">
+<meta name="version" content="77731c1f">
 <title>OOPSIE DAISIES</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌼</text></svg>">
-<link rel="stylesheet" href="style.css?v=95170e70">
-<script type="importmap">{"imports":{"three":"./vendor/three.min.js?v=95170e70","./js/arms.js":"./js/arms.js?v=95170e70","./js/art.js":"./js/art.js?v=95170e70","./js/audio.js":"./js/audio.js?v=95170e70","./js/battle.js":"./js/battle.js?v=95170e70","./js/bossmodel.js":"./js/bossmodel.js?v=95170e70","./js/build.js":"./js/build.js?v=95170e70","./js/demolisher.js":"./js/demolisher.js?v=95170e70","./js/effects.js":"./js/effects.js?v=95170e70","./js/enemies.js":"./js/enemies.js?v=95170e70","./js/enemymodels.js":"./js/enemymodels.js?v=95170e70","./js/gunmodels.js":"./js/gunmodels.js?v=95170e70","./js/guns.js":"./js/guns.js?v=95170e70","./js/lavapit.js":"./js/lavapit.js?v=95170e70","./js/main.js":"./js/main.js?v=95170e7095170e70","./js/mapgen.js":"./js/mapgen.js?v=95170e70","./js/nav.js":"./js/nav.js?v=95170e70","./js/player.js":"./js/player.js?v=95170e70","./js/reload.js":"./js/reload.js?v=95170e70","./js/retro.js":"./js/retro.js?v=95170e70","./js/rng.js":"./js/rng.js?v=95170e70","./js/scene.js":"./js/scene.js?v=95170e70","./js/sections.js":"./js/sections.js?v=95170e70","./js/targets.js":"./js/targets.js?v=95170e70","./js/update.js":"./js/update.js?v=95170e70","./js/viewmodel.js":"./js/viewmodel.js?v=95170e70","./js/waves.js":"./js/waves.js?v=95170e70","./js/world.js":"./js/world.js?v=95170e70"}}</script>
-<script type="module" src="js/main.js?v=95170e70"></script>
+<link rel="stylesheet" href="style.css?v=77731c1f">
+<script type="importmap">{"imports":{"three":"./vendor/three.min.js?v=77731c1f","./js/arms.js":"./js/arms.js?v=77731c1f","./js/art.js":"./js/art.js?v=77731c1f","./js/audio.js":"./js/audio.js?v=77731c1f","./js/battle.js":"./js/battle.js?v=77731c1f","./js/bossmodel.js":"./js/bossmodel.js?v=77731c1f","./js/build.js":"./js/build.js?v=77731c1f","./js/demolisher.js":"./js/demolisher.js?v=77731c1f","./js/effects.js":"./js/effects.js?v=77731c1f","./js/enemies.js":"./js/enemies.js?v=77731c1f","./js/enemymodels.js":"./js/enemymodels.js?v=77731c1f","./js/gunmodels.js":"./js/gunmodels.js?v=77731c1f","./js/guns.js":"./js/guns.js?v=77731c1f","./js/lavapit.js":"./js/lavapit.js?v=77731c1f","./js/main.js":"./js/main.js?v=77731c1f77731c1f","./js/mapgen.js":"./js/mapgen.js?v=77731c1f","./js/nav.js":"./js/nav.js?v=77731c1f","./js/player.js":"./js/player.js?v=77731c1f","./js/playermodel.js":"./js/playermodel.js?v=77731c1f","./js/reload.js":"./js/reload.js?v=77731c1f","./js/retro.js":"./js/retro.js?v=77731c1f","./js/rng.js":"./js/rng.js?v=77731c1f","./js/scene.js":"./js/scene.js?v=77731c1f","./js/sculpt.js":"./js/sculpt.js?v=77731c1f","./js/sections.js":"./js/sections.js?v=77731c1f","./js/targets.js":"./js/targets.js?v=77731c1f","./js/update.js":"./js/update.js?v=77731c1f","./js/viewmodel.js":"./js/viewmodel.js?v=77731c1f","./js/waves.js":"./js/waves.js?v=77731c1f","./js/world.js":"./js/world.js?v=77731c1f"}}</script>
+<script type="module" src="js/main.js?v=77731c1f"></script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -76,6 +76,7 @@
         <label>Field of view <input type="range" id="fov" min="70" max="115" step="1"></label>
         <label>Pixel size <input type="range" id="pixels" min="2.5" max="5" step="0.5"></label>
         <label>Volume <input type="range" id="volume" min="0" max="1" step="0.05"></label>
+        <canvas id="portrait" width="132" height="76" role="img" aria-label="Your character"></canvas>
       </section>
     </div>
     <p id="version"></p>

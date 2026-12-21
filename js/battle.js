@@ -16,7 +16,7 @@ const FADE = 0.45;       // seconds to go dark before moving to another arena
 const BLAST_ON_ENEMIES = 75;
 const GORE = {
   zoomy: ['#f2c230', '#d0303a', '#f4efe4'], shooty: ['#8458c8', '#8d8aa0', '#1a1522'],
-  shieldy: ['#8d8aa0', '#d0303a', '#4fd0ff'], explody: ['#ff7a2a', '#ffd23f', '#1a1522'],
+  shieldy: ['#8d8aa0', '#d0303a', '#7dff3a'], explody: ['#ff7a2a', '#ffd23f', '#1a1522'],
 };
 const EMBERS = ['#ff5a1f', '#ffd23f', '#3a1a1c'];
 

@@ -1,122 +1,309 @@
-// What the regular enemies look like: chunky toys with far too much face.
+// What the regular enemies look like and how their bodies move. Built with sculpt.js.
+// Looks only: sizes for hitting them are in enemies.js (KINDS), and each figure fills its own.
 import * as THREE from 'three';
 import { FUSE } from './enemies.js';
+import { Sculpt, SECTION, skin, bend } from './sculpt.js';
 
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const G = {
-  ball: new THREE.IcosahedronGeometry(1, 1),
-  cube: box(1, 1, 1),
-  tube: new THREE.CylinderGeometry(1, 1, 1, 8),
-  cone: new THREE.ConeGeometry(1, 1, 5),
-  shot: new THREE.IcosahedronGeometry(0.3, 0),
-};
-// [normal colour, colour of the lava version]
-const SKIN = {
-  yellow: ['#f2c230', '#3a2024'], red: ['#d0303a', '#4a1a1c'], purple: ['#8458c8', '#3a2030'], steel: ['#8d8aa0', '#40303a'],
-  bomb: ['#c4242e', '#2c1a20'], dark: ['#1a1522', '#120a0c'], white: ['#f4efe4', '#ffcf6a'], shoe: ['#38c4ff', '#ff6a1f'],
-};
-const GLOW = { eye: ['#14060a', '#ff3a10'], hot: ['#ff4a2a', '#ffb52e'], core: ['#4fd0ff', '#ff8a1f'] };
+const IRON = '#8f8ba6', DARK = '#3b3749', FLESH = '#8e1622', BONE = '#d9cfbd';
+// Each kind has one loud colour, so you can tell them apart at a glance.
+const LOUD = { zoomy: '#f7b916', shooty: '#a745e8', shieldy: '#c8202c', explody: '#f0521a' };
+const LIT = { zoomy: '#ffd42a', shooty: '#ff3fd0', shieldy: '#ff2618', core: '#7dff3a', explody: '#ff3c08' };
 
-/** Small helper for building a figure out of stretched shapes. */
-function figure(lava) {
-  const root = new THREE.Group(), mats = {}, skins = [];
-  const mat = (name) => {
-    if (mats[name]) return mats[name];
-    if (GLOW[name]) return (mats[name] = new THREE.MeshBasicMaterial({ color: GLOW[name][+lava] }));
-    const m = new THREE.MeshLambertMaterial({ color: SKIN[name][+lava], flatShading: true });
-    m.userData.glow = new THREE.Color(lava && name !== 'dark' && name !== 'white' ? '#6a1c04' : '#000');
-    m.emissive.copy(m.userData.glow);
-    skins.push(m);
-    return (mats[name] = m);
-  };
-  const add = (parent, shape, skin, [x, y, z], [w, h, d], [rx, ry, rz] = [0, 0, 0]) => {
-    const o = new THREE.Mesh(G[shape], mat(skin));
-    o.position.set(x, y, z); o.scale.set(w, h, d); o.rotation.set(rx, ry, rz);
-    parent.add(o);
-    return o;
-  };
-  const limb = (x, y, skin, foot, length) => { // hangs from its top, so it can swing
-    const g = new THREE.Group();
-    g.position.set(x, y, 0);
-    add(g, 'cube', skin, [0, -length / 2, 0], [0.13, length, 0.13]);
-    add(g, 'cube', foot, [0, -length + 0.07, 0.09], [0.22, 0.14, 0.38]);
-    root.add(g);
-    return g;
-  };
-  const eyes = (parent, y, z, gap, size) => {
-    for (const s of [-1, 1]) {
-      add(parent, 'ball', 'white', [gap * s, y, z], [size, size, size * 0.7]);
-      add(parent, 'cube', 'eye', [gap * s * 0.85, y - size * 0.1, z + size * 0.62], [size * 0.7, size * 0.7, 0.08]);
-    }
-  };
-  return { root, skins, mat, add, limb, eyes };
+/**
+ * A pair of legs that bend like a hound's: thigh forward, shin back, foot forward again.
+ * size: [thigh, shin, foot] lengths. Returns how high the hips must be.
+ */
+function houndLegs(s, { hip, size, thick, loud, plate = IRON, lean = [-0.75, 1.4, -1.15] }) {
+  const [thigh, shin, foot] = size, angle = [lean[0], lean[0] + lean[1], lean[0] + lean[1] + lean[2]];
+  s.both((side, n) => {
+    s.joint('thigh' + n, 'hips', [hip[0] * side, hip[1], hip[2]], [lean[0], 0, 0.1 * side]);
+    s.loft([[0.05, thick * 0.7, thick * 0.9], [-thigh * 0.3, thick * 0.95, thick * 1.25], [-thigh, thick * 0.5, thick * 0.6]], { cell: 'sinew', tint: FLESH, shade: [0.6, 1] });
+    s.loft([[0.07, thick * 0.6, thick * 0.8, thick * 0.25, 0.02], [-thigh * 0.35, thick * 0.95, thick * 1.2, thick * 0.2, 0.05], [-thigh * 0.92, thick * 0.4, thick * 0.5, thick * 0.1, 0.05]], { tint: plate, section: SECTION.keel });
+    s.joint('shin' + n, 'thigh' + n, [0, -thigh, 0], [lean[1], 0, 0]);
+    s.loft([[thick * 0.3, thick * 0.6, thick * 0.6], [-thick * 0.3, thick * 0.6, thick * 0.6]], { cell: 'ribbed', tint: DARK, section: SECTION.round });
+    s.loft([[0, thick * 0.35, thick * 0.4], [-shin * 0.4, thick * 0.5, thick * 0.55], [-shin, thick * 0.25, thick * 0.3]], { cell: 'sinew', tint: FLESH });
+    s.loft([[thick * 0.25, thick * 0.3, thick * 0.3, 0, thick * 0.3], [-shin * 0.3, thick * 0.62, thick * 0.5, 0, thick * 0.2], [-shin * 0.9, thick * 0.3, thick * 0.25, 0, thick * 0.1]], { tint: loud, section: SECTION.keel, shade: [0.6, 1] });
+    s.joint('foot' + n, 'shin' + n, [0, -shin, 0], [lean[2], 0, 0]);
+    s.loft([[thick * 0.2, thick * 0.4, thick * 0.45], [-foot * 0.7, thick * 0.35, thick * 0.4], [-foot + 0.02, thick * 0.5, thick * 0.5]], { cell: 'ribbed', tint: DARK });
+    for (const x of [-0.7, 0.7]) s.limb([x * thick * 0.25, -foot + 0.05, 0.02], [x * thick * 0.75, -foot + 0.015, thick * 1.7], [[0, thick * 0.32, thick * 0.34], [0.55, thick * 0.3, thick * 0.26], [1, 0.015, 0.015]], { cell: 'bone', tint: BONE, shade: [0.7, 1] });
+    s.limb([0, -foot + 0.05, 0], [0, -foot + 0.03, -thick * 0.9], [[0, thick * 0.3, thick * 0.3], [1, 0.015, 0.015]], { cell: 'bone', tint: BONE });
+  });
+  s.now = s.joints[0]; // back to the hips
+  return thigh * Math.cos(angle[0]) + shin * Math.cos(angle[1]) + foot * Math.cos(angle[2]);
 }
 
-const BUILD = {
-  zoomy(f) {
-    const body = new THREE.Group(); body.position.y = 0.8; f.root.add(body);
-    f.add(body, 'ball', 'yellow', [0, 0, 0], [0.42, 0.45, 0.4]);
-    f.add(body, 'tube', 'red', [0, 0.17, 0], [0.42, 0.1, 0.4]);
-    f.add(body, 'cube', 'red', [0.12, 0.2, -0.5], [0.1, 0.08, 0.4], [0.3, 0.2, 0]);
-    f.add(body, 'cube', 'red', [-0.1, 0.14, -0.52], [0.1, 0.08, 0.4], [-0.1, -0.2, 0]);
-    f.eyes(body, 0.08, 0.32, 0.17, 0.17);
-    f.add(body, 'cube', 'dark', [0, -0.2, 0.34], [0.42, 0.13, 0.1]);
-    f.add(body, 'cube', 'white', [0, -0.17, 0.38], [0.36, 0.06, 0.06]);
-    return { body, legs: [f.limb(-0.17, 0.5, 'dark', 'shoe', 0.5), f.limb(0.17, 0.5, 'dark', 'shoe', 0.5)], pace: 26 };
+const SHAPE = {
+  // A starved racing hound of a machine: all legs, a blade for a face and an engine in its back.
+  zoomy(s) {
+    const loud = LOUD.zoomy;
+    s.joint('hips', null, [0, 0, -0.06]);
+    const hipsAt = houndLegs(s, { hip: [0.13, 0, 0], size: [0.27, 0.28, 0.2], thick: 0.13, loud });
+    s.joints[0].at = [0, hipsAt, -0.06];
+    s.joint('body', 'hips', [0, 0, 0]);
+    s.limb([0, -0.03, -0.08], [0, 0.2, 0.2], [[0, 0.16, 0.14], [0.35, 0.13, 0.13], [0.7, 0.24, 0.24], [1, 0.16, 0.18]], { cell: 'sinew', tint: FLESH });
+    s.limb([0, 0.07, 0.0], [0, 0.23, 0.24], [[0, 0.2, 0.2], [0.5, 0.36, 0.28], [1, 0.2, 0.2]], { tint: IRON, section: SECTION.keel });
+    for (let i = 0; i < 3; i++) s.limb([0, 0.12 + i * 0.07, -0.08 + i * 0.1], [0, 0.3 + i * 0.06, -0.24 + i * 0.09], [[0, 0.05, 0.12], [1, 0.012, 0.03]], { tint: loud, section: SECTION.edge });
+    s.both((side) => { // two exhausts, lit from inside
+      s.limb([0.08 * side * side, 0.1, -0.04], [0.15, 0.2, -0.32], [[0, 0.1, 0.1], [0.6, 0.12, 0.12], [1, 0.15, 0.15]], { cell: 'ribbed', tint: DARK, section: SECTION.round });
+      s.limb([0.15, 0.2, -0.315], [0.153, 0.204, -0.33], [[0, 0.1, 0.1], [1, 0.09, 0.09]], { cell: 'plain', tint: LIT.zoomy, glow: 1.2, section: SECTION.round });
+    });
+    s.joint('head', 'body', [0, 0.25, 0.22]);
+    s.limb([0, -0.02, -0.1], [0, 0.04, 0.06], [[0, 0.12, 0.12], [1, 0.12, 0.12]], { cell: 'sinew', tint: FLESH });
+    s.limb([0, 0.1, -0.12], [0, 0.02, 0.36], [[0, 0.1, 0.12], [0.25, 0.27, 0.2], [0.6, 0.2, 0.15], [1, 0.02, 0.03]], { tint: loud, shade: [0.8, 1.1] });
+    s.limb([0, -0.02, 0], [0, -0.06, 0.27], [[0, 0.17, 0.07], [0.6, 0.12, 0.05], [1, 0.03, 0.03]], { tint: DARK, cell: 'scorched' });
+    s.both((side) => {
+      s.limb([0.12, 0.085, 0.06], [0.058, 0.06, 0.24], [[0, 0.05, 0.045], [0.4, 0.05, 0.05], [1, 0.02, 0.02]], { cell: 'plain', tint: LIT.zoomy, glow: 1.6 });
+      s.limb([0.1, 0.13, -0.06], [0.17, 0.27, -0.36], [[0, 0.04, 0.12], [0.5, 0.035, 0.09], [1, 0.01, 0.02]], { tint: IRON, section: SECTION.edge });
+      for (let i = 0; i < 4; i++) s.limb([0.068 - i * 0.012, -0.005, 0.07 + i * 0.055], [0.066 - i * 0.012, -0.055, 0.075 + i * 0.055], [[0, 0.025, 0.035], [1, 0.006, 0.006]], { cell: 'bone', tint: BONE });
+    });
+    s.both((side, n) => { // arms that are only blades
+      s.joint('arm' + n, 'body', [0.17 * side, 0.17, 0.12], [0.5, 0, 0.55 * side]);
+      s.loft([[0.05, 0.12, 0.14], [-0.03, 0.14, 0.16], [-0.17, 0.05, 0.06]], { tint: loud });
+      s.joint('blade' + n, 'arm' + n, [0, -0.17, 0], [-1.7, 0, 0]);
+      s.loft([[0.04, 0.07, 0.07], [-0.04, 0.07, 0.07]], { cell: 'ribbed', tint: DARK, section: SECTION.round });
+      s.loft([[0, 0.03, 0.07], [-0.12, 0.035, 0.13, 0, -0.02], [-0.3, 0.025, 0.09, 0, -0.03], [-0.46, 0.006, 0.012, 0, 0.04]], { cell: 'bone', tint: BONE, section: SECTION.edge });
+    });
   },
-  shooty(f) {
-    const body = new THREE.Group(); body.position.y = 1.15; f.root.add(body);
-    f.add(body, 'cube', 'purple', [0, -0.15, 0], [0.62, 0.7, 0.45]);
-    f.add(body, 'cube', 'steel', [0, -0.42, 0], [0.7, 0.14, 0.52]);
-    f.add(body, 'ball', 'purple', [0, 0.5, 0], [0.4, 0.42, 0.4]);
-    f.eyes(body, 0.66, 0.26, 0.17, 0.13);
-    f.add(body, 'cube', 'dark', [-0.17, 0.84, 0.3], [0.24, 0.07, 0.1], [0, 0, -0.4]);
-    f.add(body, 'cube', 'dark', [0.17, 0.84, 0.3], [0.24, 0.07, 0.1], [0, 0, 0.4]);
-    f.add(body, 'tube', 'steel', [0, 0.4, 0.55], [0.15, 0.6, 0.15], [Math.PI / 2, 0, 0]); // its mouth is a gun
-    f.add(body, 'tube', 'dark', [0, 0.4, 0.86], [0.2, 0.12, 0.2], [Math.PI / 2, 0, 0]);
-    const charge = f.add(body, 'ball', 'hot', [0, 0.4, 0.95], [0.12, 0.12, 0.12]);
-    f.add(body, 'tube', 'red', [0, 0.95, 0], [0.24, 0.14, 0.24]);
-    f.add(body, 'cube', 'steel', [0, 0, -0.32], [0.4, 0.5, 0.22]);
-    return { body, charge, legs: [f.limb(-0.18, 0.7, 'dark', 'purple', 0.7), f.limb(0.18, 0.7, 'dark', 'purple', 0.7)], pace: 13 };
+  // A gaunt gunner whose whole face is the cannon. Its jaws open before it fires.
+  shooty(s) {
+    const loud = LOUD.shooty;
+    s.joint('hips', null, [0, 0, 0]);
+    const hipsAt = houndLegs(s, { hip: [0.14, 0, 0], size: [0.38, 0.4, 0.28], thick: 0.15, loud, lean: [-0.6, 1.1, -0.95] });
+    s.joints[0].at = [0, hipsAt, -0.04];
+    s.loft([[0.12, 0.24, 0.2], [0, 0.36, 0.27], [-0.1, 0.2, 0.2]], { tint: DARK, cell: 'ribbed' });
+    s.joint('body', 'hips', [0, 0.05, 0]);
+    s.loft([[0, 0.17, 0.15], [0.14, 0.14, 0.13], [0.3, 0.22, 0.18]], { cell: 'sinew', tint: FLESH });
+    s.loft([[0.16, 0.2, 0.2, 0, 0.02], [0.3, 0.46, 0.34, 0, 0.02], [0.44, 0.52, 0.34], [0.5, 0.26, 0.24]], { tint: IRON, section: SECTION.keel });
+    s.both((side) => {
+      s.slab([[0, -0.1], [0.2, -0.02], [0.2, 0.17], [0.05, 0.3], [-0.02, 0.1]], 0.04, { at: [0.1, 0.47, -0.05], turn: [-0.35, 0.9, 0], tint: loud }); // the high collar
+      for (let i = 0; i < 3; i++) s.limb([0.02, 0.24 + i * 0.06, 0.175 + i * 0.012], [0.16 + i * 0.015, 0.27 + i * 0.06, 0.1], [[0, 0.03, 0.03], [1, 0.02, 0.02]], { tint: DARK, cell: 'plain' });
+    });
+    // Ammunition drum on its back, with the belt running up into its head.
+    s.limb([-0.17, 0.34, -0.24], [0.17, 0.34, -0.24], [[0, 0.26, 0.26], [0.06, 0.32, 0.32], [0.94, 0.32, 0.32], [1, 0.26, 0.26]], { tint: DARK, section: SECTION.round, cell: 'armour' });
+    s.limb([-0.05, 0.34, -0.24], [0.05, 0.34, -0.24], [[0, 0.335, 0.335], [1, 0.335, 0.335]], { tint: loud, section: SECTION.round, cap: false });
+    for (let i = 0; i < 5; i++) { const a = i / 4; s.box([0.05, 0.085, 0.035], { at: [0.2 - a * 0.06, 0.42 + a * 0.22, -0.2 + a * 0.12 - Math.sin(a * 3) * 0.05], turn: [0.7 - a * 0.5, 0.2, -0.2], tint: '#d8a23a', cell: 'plain' }); }
+    s.both((side, n) => { // rags
+      s.joint('tail' + n, 'hips', [0.1 * side, 0.03, -0.12], [0.18, 0, 0.06 * side]);
+      s.slab([[-0.1, 0.02], [0.11, 0.02], [0.14, -0.4], [0.07, -0.34], [0.03, -0.56], [-0.03, -0.42], [-0.08, -0.5]], 0.02, { tint: loud, cell: 'cloth', bevel: 0.02, shade: [0.8, 0.8] });
+    });
+    s.joint('head', 'body', [0, 0.52, 0.02]);
+    s.limb([0, -0.08, 0], [0, 0.1, 0.02], [[0, 0.13, 0.13], [1, 0.12, 0.12]], { cell: 'sinew', tint: FLESH });
+    s.limb([0, 0.13, -0.24], [0, 0.11, 0.2], [[0, 0.1, 0.12], [0.25, 0.27, 0.27], [0.75, 0.32, 0.3], [1, 0.26, 0.25]], { tint: loud, shade: [0.65, 1.1] });
+    s.limb([0, 0.27, -0.26], [0, 0.29, 0.13], [[0, 0.02, 0.02], [0.6, 0.06, 0.1], [1, 0.03, 0.03]], { tint: IRON, section: SECTION.edge });
+    s.limb([0, 0.11, 0.17], [0, 0.11, 0.52], [[0, 0.21, 0.21], [0.3, 0.16, 0.16], [0.75, 0.15, 0.15], [0.76, 0.2, 0.2], [1, 0.19, 0.19]], { tint: DARK, cell: 'ribbed', section: SECTION.round });
+    s.limb([0, 0.11, 0.515], [0, 0.11, 0.525], [[0, 0.12, 0.12], [1, 0.12, 0.12]], { tint: LIT.shooty, cell: 'plain', glow: 0.55, section: SECTION.round });
+    s.both(() => s.limb([0.145, 0.17, 0.02], [0.125, 0.16, 0.19], [[0, 0.03, 0.05], [1, 0.02, 0.035]], { tint: LIT.shooty, cell: 'plain', glow: 1.5 }));
+    for (let i = 0; i < 4; i++) { // four jaws round the barrel
+      const a = Math.PI / 4 + (i * Math.PI) / 2, x = Math.sin(a), y = Math.cos(a);
+      s.joint('jaw' + i, 'head', [x * 0.13, 0.11 + y * 0.13, 0.17]);
+      s.limb([0, 0, -0.02], [-x * 0.015, -y * 0.015, 0.3], [[0, 0.1, 0.1], [0.45, 0.1, 0.09], [1, 0.02, 0.02]], { tint: IRON, section: SECTION.slabbed });
+      s.limb([-x * 0.015, -y * 0.015, 0.24], [-x * 0.05, -y * 0.05, 0.35], [[0, 0.05, 0.05], [1, 0.008, 0.008]], { tint: BONE, cell: 'bone' });
+    }
+    s.joint('charge', 'head', [0, 0.11, 0.56]);
+    s.loft([[-0.8, 0.3, 0.3], [-0.45, 1.5, 1.5], [0.45, 1.5, 1.5], [0.8, 0.3, 0.3]], { tint: LIT.shooty, cell: 'plain', glow: 1.7, section: SECTION.round, matrix: new THREE.Matrix4() });
+    s.both((side, n) => { // long hanging arms
+      s.joint('arm' + n, 'body', [0.26 * side, 0.42, 0], [-0.25, 0, 0.32 * side]);
+      s.loft([[0.09, 0.1, 0.14], [0.03, 0.2, 0.22], [-0.1, 0.13, 0.16]], { tint: loud, section: SECTION.keel });
+      s.loft([[0, 0.08, 0.08], [-0.33, 0.06, 0.06]], { cell: 'sinew', tint: FLESH });
+      s.joint('blade' + n, 'arm' + n, [0, -0.33, 0], [-0.85, 0, -0.2 * side]);
+      s.loft([[0.05, 0.08, 0.09], [-0.12, 0.11, 0.11], [-0.33, 0.06, 0.06]], { tint: IRON, section: SECTION.keel });
+      for (const x of [-1, 0, 1]) s.limb([x * 0.025, -0.32, 0], [x * 0.055, -0.5, 0.04 - Math.abs(x) * 0.02], [[0, 0.028, 0.03], [0.5, 0.03, 0.035], [1, 0.006, 0.006]], { cell: 'bone', tint: BONE });
+    });
   },
-  shieldy(f) {
-    const body = new THREE.Group(); body.position.y = 1.35; f.root.add(body);
-    f.add(body, 'cube', 'steel', [0, 0, 0], [1.05, 1.15, 0.7]);
-    f.add(body, 'ball', 'steel', [-0.65, 0.42, 0], [0.32, 0.3, 0.34]);
-    f.add(body, 'ball', 'steel', [0.65, 0.42, 0], [0.32, 0.3, 0.34]);
-    f.add(body, 'cube', 'steel', [0, 0.8, 0], [0.56, 0.5, 0.52]);
-    f.add(body, 'cube', 'hot', [0, 0.84, 0.27], [0.42, 0.09, 0.04]);
-    f.add(body, 'cone', 'red', [0, 1.2, -0.05], [0.14, 0.42, 0.3]);
-    f.add(body, 'cube', 'core', [0, 0.12, -0.38], [0.5, 0.6, 0.12]); // the weak spot on its back
-    f.add(body, 'cube', 'dark', [0, 0.12, -0.42], [0.1, 0.6, 0.12]);
-    const shield = new THREE.Group(); shield.position.set(0, -0.12, 0.72); body.add(shield);
-    f.add(shield, 'cube', 'red', [0, 0, 0], [1.5, 1.75, 0.14]);
-    f.add(shield, 'cube', 'steel', [0, 0.84, 0.03], [1.6, 0.14, 0.2]); f.add(shield, 'cube', 'steel', [0, -0.84, 0.03], [1.6, 0.14, 0.2]);
-    f.add(shield, 'cube', 'steel', [0.76, 0, 0.03], [0.14, 1.8, 0.2]); f.add(shield, 'cube', 'steel', [-0.76, 0, 0.03], [0.14, 1.8, 0.2]);
-    f.eyes(shield, 0.25, 0.08, 0.32, 0.23); // the shield has a face of its own, and it isn't happy
-    f.add(shield, 'cube', 'dark', [-0.32, 0.55, 0.14], [0.45, 0.12, 0.12], [0, 0, -0.35]);
-    f.add(shield, 'cube', 'dark', [0.32, 0.55, 0.14], [0.45, 0.12, 0.12], [0, 0, 0.35]);
-    f.add(shield, 'cube', 'dark', [0, -0.4, 0.1], [0.75, 0.13, 0.1]);
-    f.add(shield, 'cube', 'dark', [-0.38, -0.47, 0.1], [0.13, 0.2, 0.1]); f.add(shield, 'cube', 'dark', [0.38, -0.47, 0.1], [0.13, 0.2, 0.1]);
-    return { body, shield, legs: [f.limb(-0.3, 0.8, 'dark', 'steel', 0.8), f.limb(0.3, 0.8, 'dark', 'steel', 0.8)], pace: 8 };
+  // A walking siege wall. The shield wears a face; everything that matters is on its back.
+  shieldy(s) {
+    const loud = LOUD.shieldy;
+    s.joint('hips', null, [0, 0.92, -0.06]);
+    s.loft([[0.14, 0.5, 0.36], [0, 0.66, 0.46], [-0.14, 0.4, 0.34]], { tint: DARK, cell: 'ribbed' });
+    s.slab([[-0.17, 0.06], [0.17, 0.06], [0.13, -0.3], [0, -0.42], [-0.13, -0.3]], 0.05, { at: [0, 0, 0.25], tint: loud, cell: 'scorched' });
+    s.both((side, n) => {
+      s.joint('thigh' + n, 'hips', [0.23 * side, -0.02, 0], [-0.3, 0, 0.1 * side]);
+      s.loft([[0.05, 0.22, 0.26], [-0.42, 0.18, 0.2]], { cell: 'sinew', tint: FLESH });
+      s.loft([[0.06, 0.24, 0.26, 0.03, 0.05], [-0.2, 0.3, 0.3, 0.03, 0.05], [-0.38, 0.2, 0.2, 0, 0.06]], { tint: IRON, section: SECTION.keel });
+      s.joint('shin' + n, 'thigh' + n, [0, -0.43, 0], [0.55, 0, 0]);
+      s.loft([[0.12, 0.12, 0.1, 0, 0.13], [0, 0.24, 0.2, 0, 0.1], [-0.1, 0.14, 0.1, 0, 0.1]], { tint: loud, section: SECTION.keel });
+      s.loft([[0.02, 0.2, 0.2], [-0.2, 0.28, 0.3], [-0.4, 0.24, 0.26]], { tint: IRON, section: SECTION.keel, cell: 'scorched' });
+      s.joint('foot' + n, 'shin' + n, [0, -0.38, 0], [-0.25, 0, 0]);
+      s.loft([[0.08, 0.26, 0.28, 0, 0], [-0.04, 0.3, 0.44, 0, 0.06], [-0.13, 0.34, 0.52, 0, 0.08]], { tint: DARK, section: SECTION.keel, cell: 'armour' });
+    });
+    s.joint('body', 'hips', [0, 0.1, 0]);
+    s.loft([[0, 0.44, 0.34], [0.2, 0.5, 0.36]], { cell: 'sinew', tint: FLESH });
+    s.loft([[0.1, 0.5, 0.42], [0.42, 0.98, 0.64, 0, -0.03], [0.68, 0.98, 0.6, 0, -0.05], [0.84, 0.5, 0.4, 0, -0.03]], { tint: IRON, cell: 'scorched' });
+    // The power cell on its back: the weak spot, so it's the brightest thing on it.
+    s.loft([[0.2, 0.3, 0.12, 0, -0.4], [0.28, 0.4, 0.2, 0, -0.4], [0.7, 0.4, 0.2, 0, -0.4], [0.78, 0.3, 0.12, 0, -0.4]], { tint: LIT.core, cell: 'plain', glow: 1.05 });
+    for (const y of [0.3, 0.49, 0.68]) s.loft([[y - 0.028, 0.46, 0.27, 0, -0.4], [y + 0.028, 0.46, 0.27, 0, -0.4]], { tint: DARK, cell: 'plain' });
+    s.both(() => {
+      s.limb([0.27, 0.16, -0.36], [0.27, 0.84, -0.36], [[0, 0.07, 0.12], [0.5, 0.09, 0.22], [1, 0.05, 0.08]], { tint: loud });
+      s.limb([0.33, 0.75, -0.3], [0.4, 1.12, -0.42], [[0, 0.13, 0.13], [0.8, 0.1, 0.1], [0.81, 0.14, 0.14], [1, 0.14, 0.14]], { cell: 'ribbed', tint: DARK, section: SECTION.round });
+    });
+    s.joint('head', 'body', [0, 0.86, 0.06]);
+    s.loft([[-0.1, 0.3, 0.3], [0.02, 0.3, 0.3]], { cell: 'sinew', tint: FLESH });
+    s.loft([[-0.08, 0.26, 0.3, 0, 0.05], [0.08, 0.4, 0.42, 0, 0.02], [0.27, 0.38, 0.4], [0.4, 0.16, 0.2, 0, -0.03]], { tint: IRON, section: SECTION.keel });
+    s.both(() => {
+      s.limb([0.012, 0.15, 0.215], [0.165, 0.2, 0.1], [[0, 0.03, 0.06], [1, 0.03, 0.03]], { tint: LIT.shieldy, cell: 'plain', glow: 1.7 });
+      s.limb([0.15, 0.24, 0], [0.36, 0.36, 0.02], [[0, 0.12, 0.12], [1, 0.08, 0.08]], { cell: 'bone', tint: BONE, shade: [0.6, 1] });
+      s.limb([0.35, 0.35, 0.02], [0.4, 0.62, 0.12], [[0, 0.085, 0.085], [1, 0.01, 0.01]], { cell: 'bone', tint: BONE });
+    });
+    s.limb([0, 0.02, 0.24], [0, 0.42, 0.1], [[0, 0.03, 0.03], [0.6, 0.05, 0.07], [1, 0.02, 0.1]], { tint: loud, section: SECTION.edge });
+    s.both((side, n) => {
+      s.joint('arm' + n, 'body', [0.55 * side, 0.6, 0], [-0.7, 0, 0.18 * side]);
+      for (let i = 0; i < 3; i++) s.loft([[0.24 - i * 0.12, 0.2 + i * 0.03, 0.26 + i * 0.03, 0.03 + i * 0.03], [0.12 - i * 0.12, 0.36, 0.46 - i * 0.04, 0.05 + i * 0.03]], { tint: i === 1 ? loud : IRON, cell: 'scorched' });
+      s.limb([0.12, 0.2, 0], [0.24, 0.42, -0.03], [[0, 0.09, 0.09], [1, 0.01, 0.01]], { cell: 'bone', tint: BONE });
+      s.loft([[0, 0.17, 0.17], [-0.36, 0.14, 0.14]], { cell: 'sinew', tint: FLESH });
+      s.joint('blade' + n, 'arm' + n, [0, -0.36, 0], [-0.75, 0, -0.35 * side]);
+      s.loft([[0.06, 0.18, 0.2], [-0.16, 0.26, 0.26], [-0.34, 0.2, 0.2]], { tint: IRON });
+      s.loft([[-0.33, 0.2, 0.2], [-0.48, 0.18, 0.18]], { cell: 'ribbed', tint: DARK });
+    });
+    s.joint('shield', 'body', [0, 0.02, 0.72]);
+    const slope = { bend: 0.16 }; // curved round it, like a riot shield
+    s.slab([[-0.56, 0.98], [0, 0.86], [0.56, 0.98], [0.76, 0.76], [0.72, -0.5], [0.42, -0.86], [0, -1], [-0.42, -0.86], [-0.72, -0.5], [-0.76, 0.76]], 0.1, { ...slope, tint: DARK, cell: 'scorched', bevel: 0.06 });
+    s.slab([[-0.46, 0.8], [0, 0.72], [0.46, 0.8], [0.62, 0.62], [0.58, -0.44], [0.34, -0.72], [0, -0.84], [-0.34, -0.72], [-0.58, -0.44], [-0.62, 0.62]], 0.1, { ...slope, at: [0, 0, 0.06], tint: loud, cell: 'scorched', bevel: 0.05, peak: 0.07 });
+    s.both(() => {
+      s.slab([[0.05, -0.04], [0.42, 0.14], [0.46, 0.3], [0.3, 0.27], [0.07, 0.1]], 0.1, { at: [0, 0.2, 0.17], turn: [0, 0.12, 0], tint: IRON });          // brow
+      s.slab([[0.09, -0.02], [0.38, 0.1], [0.36, 0.0], [0.2, -0.08]], 0.05, { at: [0, 0.17, 0.17], turn: [0, 0.12, 0], tint: LIT.shieldy, cell: 'plain', glow: 1.7, bevel: 0.05 }); // eye
+      s.slab([[0.03, 0.02], [0.4, 0.13], [0.46, -0.1], [0.3, -0.32], [0.03, -0.4]], 0.04, { at: [0, -0.26, 0.155], turn: [0, 0.12, 0], tint: '#120d16', cell: 'ribbed', bevel: 0.03 }); // mouth
+      for (let i = 0; i < 4; i++) {
+        const x = 0.06 + i * 0.1;
+        s.limb([x, -0.22 + i * 0.03, 0.2 - i * 0.012], [x + 0.01, -0.42 + i * 0.045, 0.23 - i * 0.012], [[0, 0.085, 0.06], [1, 0.012, 0.012]], { cell: 'bone', tint: BONE });
+        if (i < 3) s.limb([x + 0.05, -0.66 + i * 0.07, 0.19 - i * 0.012], [x + 0.05, -0.49 + i * 0.05, 0.22 - i * 0.012], [[0, 0.08, 0.06], [1, 0.012, 0.012]], { cell: 'bone', tint: BONE });
+      }
+      s.limb([0.6, 0.8, 0], [0.84, 1.1, 0.08], [[0, 0.16, 0.12], [1, 0.012, 0.012]], { cell: 'bone', tint: BONE, shade: [0.7, 1] });
+      for (const y of [0.45, 0.05, -0.35]) s.limb([0.67, y, -0.02], [0.68, y, 0.06], [[0, 0.09, 0.09], [1, 0.06, 0.06]], { tint: IRON, cell: 'plain', section: SECTION.round });
+    });
+    s.slab([[-0.09, 0.16], [0.09, 0.16], [0.13, -0.12], [0, -0.2], [-0.13, -0.12]], 0.08, { at: [0, 0.08, 0.2], tint: IRON, peak: 0.05 }); // nose
   },
-  explody(f) {
-    const body = new THREE.Group(); body.position.y = 1.05; f.root.add(body);
-    f.add(body, 'ball', 'bomb', [0, 0, 0], [0.66, 0.66, 0.66]);
-    f.add(body, 'tube', 'steel', [0, 0.66, 0], [0.2, 0.2, 0.2]);
-    f.add(body, 'cube', 'white', [0.05, 0.88, 0], [0.07, 0.34, 0.07], [0, 0, -0.3]);
-    const spark = f.add(body, 'ball', 'hot', [0.11, 1.08, 0], [0.13, 0.13, 0.13]);
-    f.add(body, 'ball', 'white', [-0.23, 0.16, 0.5], [0.23, 0.23, 0.17]); f.add(body, 'cube', 'eye', [-0.17, 0.12, 0.66], [0.1, 0.1, 0.08]);
-    f.add(body, 'ball', 'white', [0.24, 0.2, 0.5], [0.16, 0.16, 0.14]); f.add(body, 'cube', 'eye', [0.28, 0.24, 0.62], [0.09, 0.09, 0.08]);
-    f.add(body, 'cube', 'dark', [0, -0.2, 0.58], [0.6, 0.26, 0.12]);
-    for (let i = -2; i <= 2; i++) f.add(body, 'cube', 'white', [i * 0.115, -0.13, 0.65], [0.09, 0.1, 0.05]);
-    return { body, spark, legs: [f.limb(-0.25, 0.5, 'dark', 'yellow', 0.5), f.limb(0.25, 0.5, 'dark', 'yellow', 0.5)], pace: 18 };
+  // A headless runner with its ribs torn open round a reactor that is about to go.
+  explody(s) {
+    const loud = LOUD.explody;
+    s.joint('hips', null, [0, 0, 0]);
+    const hipsAt = houndLegs(s, { hip: [0.15, 0, 0], size: [0.27, 0.27, 0.18], thick: 0.16, loud, lean: [-0.65, 1.2, -1] });
+    s.joints[0].at = [0, hipsAt, 0];
+    s.loft([[0.1, 0.26, 0.24], [0, 0.36, 0.28], [-0.08, 0.22, 0.2]], { tint: DARK, cell: 'ribbed' });
+    s.joint('body', 'hips', [0, 0.06, 0]);
+    s.loft([[0, 0.2, 0.18, 0, -0.02], [0.14, 0.24, 0.2, 0, -0.06]], { cell: 'sinew', tint: FLESH });
+    s.limb([0, 0.06, -0.2], [0, 0.86, -0.18], [[0, 0.2, 0.14], [0.3, 0.42, 0.24], [0.75, 0.56, 0.26], [1, 0.34, 0.24]], { tint: IRON, cell: 'scorched' });
+    for (let i = 0; i < 4; i++) s.limb([0, 0.18 + i * 0.17, -0.28], [0, 0.25 + i * 0.17, -0.44], [[0, 0.08, 0.12], [1, 0.015, 0.02]], { cell: 'bone', tint: BONE });
+    s.loft([[0.8, 0.62, 0.4, 0, -0.02], [0.88, 0.7, 0.48], [0.95, 0.4, 0.34]], { cell: 'hazard', tint: '#f2b51e' });
+    s.loft([[0.94, 0.2, 0.2], [1.02, 0.17, 0.17], [1.03, 0.26, 0.26], [1.08, 0.24, 0.24]], { cell: 'ribbed', tint: DARK, section: SECTION.round });
+    s.loft([[1.06, 0.17, 0.17], [1.085, 0.15, 0.15]], { cell: 'plain', tint: LIT.explody, glow: 1.4, section: SECTION.round });
+    s.both((side) => s.limb([0.2, 0.9, -0.1], [0.26, 0.2, -0.3], [[0, 0.05, 0.05], [0.5, 0.06, 0.06], [1, 0.04, 0.04]], { cell: 'ribbed', tint: loud, section: SECTION.round }));
+    s.joint('core', 'body', [0, 0.47, 0.08]);
+    s.loft([[-0.27, 0.16, 0.16], [-0.16, 0.42, 0.4], [0.04, 0.5, 0.46], [0.2, 0.38, 0.36], [0.28, 0.14, 0.14]], { cell: 'plain', tint: LIT.explody, glow: 0.85, shade: [0.45, 1], section: SECTION.round });
+    const burnt = { tint: '#1c1016', cell: 'plain', bevel: 0.02 }; // a howling face burnt into it
+    s.both(() => {
+      s.slab([[0.0, 0.02], [0.05, 0.06], [0.1, 0.045], [0.115, -0.03], [0.05, -0.05], [0.0, -0.03]], 0.05, { ...burnt, at: [0.035, 0.075, 0.2], turn: [-0.15, 0.35, 0] });
+      s.slab([[-0.02, 0.1], [0.05, 0.13], [0.07, -0.12], [-0.03, -0.06]], 0.05, { tint: '#3a2830', cell: 'scorched', at: [0.2, 0.02, 0.06], turn: [0, 1.3, 0] });
+    });
+    s.slab([[-0.05, 0.06], [0.05, 0.06], [0.085, -0.03], [0.05, -0.13], [-0.05, -0.13], [-0.085, -0.03]], 0.06, { ...burnt, at: [0, -0.08, 0.215], turn: [0.12, 0, 0] });
+    s.slab([[-0.14, 0.02], [0, 0.07], [0.14, 0.02], [0.09, -0.07], [-0.07, -0.06]], 0.06, { tint: '#3a2830', cell: 'scorched', at: [0, 0.2, 0.13], turn: [-0.85, 0, 0] });
+    s.both((side, n) => { // the ribs hinge at the spine, so they can burst open
+      s.joint('rib' + n, 'body', [0.17 * side, 0.44, -0.14]);
+      for (let i = 0; i < 4; i++) {
+        const y = 0.3 - i * 0.19, w = [0.22, 0.3, 0.27, 0.17][i];
+        s.limb([0, y, 0], [w, y - 0.03, 0.17], [[0, 0.1, 0.07], [1, 0.1, 0.07]], { tint: IRON });
+        s.limb([w, y - 0.03, 0.15], [w - 0.03, y - 0.04, 0.36], [[0, 0.1, 0.075], [1, 0.08, 0.06]], { tint: loud });
+        s.limb([w - 0.03, y - 0.04, 0.34], [w - 0.2, y - 0.02 - (1.5 - i) * 0.03, 0.47], [[0, 0.08, 0.06], [1, 0.012, 0.012]], { cell: 'bone', tint: BONE });
+      }
+    });
+    s.both((side, n) => {
+      s.joint('arm' + n, 'body', [0.34 * side, 0.82, -0.06], [-0.5, 0, 0.9 * side]);
+      s.loft([[0.1, 0.1, 0.12], [0.02, 0.22, 0.24], [-0.1, 0.14, 0.15]], { tint: loud });
+      s.loft([[0, 0.09, 0.09], [-0.27, 0.07, 0.07]], { cell: 'sinew', tint: FLESH });
+      s.joint('blade' + n, 'arm' + n, [0, -0.27, 0], [-1.2, 0, -0.5 * side]);
+      s.loft([[0.04, 0.09, 0.09], [-0.1, 0.12, 0.12], [-0.25, 0.07, 0.07]], { tint: IRON });
+      for (const x of [-1, 0, 1]) s.limb([x * 0.03, -0.24, 0], [x * 0.09, -0.4, 0.05], [[0, 0.035, 0.04], [1, 0.008, 0.008]], { cell: 'bone', tint: BONE });
+    });
   },
 };
+// How each one runs. pace: steps; swing: how far the thighs go; bob: metres.
+const GAIT = {
+  zoomy: { pace: 22, swing: 0.85, bob: 0.05, lean: 0.16 }, shooty: { pace: 11, swing: 0.5, bob: 0.04, lean: 0.1 },
+  shieldy: { pace: 7.5, swing: 0.42, bob: 0.05, lean: 0.06 }, explody: { pace: 16, swing: 0.75, bob: 0.06, lean: 0.12 },
+};
+const RIM = { zoomy: '#8a6a30', shooty: '#7a3aa0', shieldy: '#80405a', explody: '#a04a20' };
 
-function buildEnemy(kind, lava) {
-  const f = figure(lava);
-  return { ...BUILD[kind](f), root: f.root, skins: f.skins };
+const moulds = {};
+function mould(kind) {
+  if (moulds[kind]) return moulds[kind];
+  const s = new Sculpt(kind === 'shieldy' ? 34 : 44);
+  SHAPE[kind](s);
+  return (moulds[kind] = s.finish());
+}
+/** A figure of one kind: { root, joints, material, stride }. */
+export function buildEnemy(kind, lava = false) {
+  const look = { ...mould(kind)(skin({ lava, rim: RIM[kind] })), kind, stride: 0, lean: 0, air: 0, turn: 0 };
+  look.root.rotation.order = 'YXZ';
+  return look;
+}
+
+/** Puts a figure in the pose for what its enemy is doing. */
+export function poseEnemy(m, e, dt, time) {
+  const { joints: j, kind } = m, b = e.body, gait = GAIT[kind];
+  const ease = 1 - Math.exp(-14 * dt);
+  const speed = Math.hypot(b.vx, b.vz), go = Math.min(1, speed / 5);
+  const ahead = b.vx * Math.sin(e.facing) + b.vz * Math.cos(e.facing), aside = b.vx * Math.cos(e.facing) - b.vz * Math.sin(e.facing);
+  m.stride += dt * gait.pace * go * (ahead < -1 ? -1 : 1);
+  m.air += ((b.grounded ? 0 : 1) - m.air) * ease;
+  m.lean += ((speed > 0.5 ? ahead / speed : 0) * go - m.lean) * ease;
+  m.turn += (Math.max(-1, Math.min(1, aside / 8)) - m.turn) * ease;
+  const breath = Math.sin(time * 2.6 + e.phase), jolt = e.flash * 5;
+  const step = Math.sin(m.stride), run = go * (1 - m.air);
+  const low = e.act === 'crouch' ? Math.min(1, e.clock / 0.16) : 0;
+
+  j.hips.position.y = j.hips.userData.at[1] + Math.abs(Math.cos(m.stride)) * gait.bob * run - gait.bob * 0.5 * run - low * 0.16;
+  for (const [n, side] of [['L', 1], ['R', -1]]) {
+    const swing = step * side, lift = Math.max(0, Math.cos(m.stride) * side);
+    const tuck = n === 'L' ? 1 : 0.45;
+    bend(j['thigh' + n], -swing * gait.swing * run - m.air * 0.7 * tuck - low * 0.55, 0, 0);
+    bend(j['shin' + n], lift * gait.swing * 1.1 * run + m.air * 0.8 * tuck + low * 0.95, 0, 0);
+    bend(j['foot' + n], (swing * 0.4 - lift * 0.5) * gait.swing * run + m.air * 0.5 - low * 0.4, 0, 0);
+  }
+  bend(j.body, m.lean * gait.lean + breath * 0.015 - jolt * 0.5 + low * 0.3, step * 0.1 * run, step * 0.05 * run - m.turn * 0.22);
+  if (j.head) bend(j.head, -m.lean * gait.lean * 0.8 + breath * 0.02 - jolt * 0.4 - low * 0.2, -step * 0.1 * run, m.turn * 0.15);
+  m.material.userData.pulse.value = 1 + breath * 0.12;
+  let white = Math.min(0.75, e.flash * 7);
+
+  if (kind === 'zoomy') { // blades trail behind when it runs and come forward when it jumps at you
+    const strike = e.act === 'pounce' ? 1 : 0;
+    for (const [n, side] of [['L', 1], ['R', -1]]) {
+      bend(j['arm' + n], 0.5 * run - step * side * 0.25 * run - low * 0.6 - strike * 2.1, 0, side * (low * 0.5 + strike * 0.3));
+      bend(j['blade' + n], run * 0.5 + low * 0.5 + strike * 1.1, 0, 0);
+    }
+    if (low) m.material.userData.pulse.value = 1.8;
+  }
+  if (kind === 'shooty') {
+    const open = e.act === 'aim' ? Math.min(1, e.clock / 0.3) : e.act === 'burst' ? 1 : 0;
+    m.open = (m.open ?? 0) + (open - (m.open ?? 0)) * ease;
+    for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2; bend(j['jaw' + i], -Math.cos(a) * 0.95 * m.open, Math.sin(a) * 0.95 * m.open, 0); }
+    j.charge.scale.setScalar(e.act === 'aim' ? 0.05 + e.clock * 0.3 : e.act === 'burst' ? 0.2 - Math.min(0.1, e.clock) : 0.001);
+    if (e.act === 'burst') j.head.rotation.x -= Math.max(0, 0.1 - e.clock) * 2.5;
+    for (const [n, side] of [['L', 1], ['R', -1]]) {
+      bend(j['arm' + n], step * side * 0.35 * run - m.open * 0.35, 0, side * (m.open * 0.35 + m.air * 0.5));
+      bend(j['blade' + n], -m.open * 0.5, 0, 0);
+      bend(j['tail' + n], Math.max(0, m.lean) * 0.5 + m.air * 0.6 + Math.sin(time * 6 + side) * 0.07 * (0.4 + go), 0, 0);
+    }
+  }
+  if (kind === 'shieldy') {
+    const bash = e.act !== 'bash' ? 0 : e.clock < 0.5 ? -0.25 * (e.clock / 0.5) : Math.max(0, 1.1 - (e.clock - 0.5) * 3);
+    j.shield.position.z = j.shield.userData.at[2] + bash;
+    j.shield.position.y = j.shield.userData.at[1] + breath * 0.012;
+    bend(j.shield, bash < 0 ? bash * 0.5 : bash * 0.12, 0, 0);
+    for (const [n, side] of [['L', 1], ['R', -1]]) { bend(j['arm' + n], -bash * 0.8, 0, 0); bend(j['blade' + n], bash * 0.6, 0, 0); }
+    if (bash < 0) m.material.userData.pulse.value = 1.7;
+    j.body.rotation.x += bash * 0.22;
+  }
+  if (kind === 'explody') {
+    const k = e.act === 'fuse' ? Math.min(1, e.clock / FUSE) : 0;
+    j.core.scale.setScalar(1 + k * 0.75 + Math.sin(time * 9 + e.phase) * 0.035);
+    j.core.rotation.y = Math.sin(time * 3) * 0.08;
+    for (const [n, side] of [['L', 1], ['R', -1]]) {
+      bend(j['rib' + n], 0, side * (k * 0.95 + breath * 0.04), 0);
+      bend(j['arm' + n], Math.sin(m.stride * 0.5 + side) * 0.5 * run - k * 1.2, 0, side * (0.25 * Math.sin(time * 11 + side) * run + k * 0.7));
+    }
+    m.material.userData.pulse.value = 1 + Math.sin(time * 9 + e.phase) * 0.25 + k * 0.8;
+    if (k) white = Math.max(white, Math.sin(k * k * 40) > 0 ? 0.7 : 0);
+  }
+  m.material.userData.flash.value = white;
 }
 
 /** Draws a Horde. Figures are kept and reused, so new arrivals never cause a stutter. */
@@ -124,15 +311,16 @@ export class HordeView {
   constructor(scene) {
     this.scene = scene;
     this.spare = {}; this.used = new Map();
-    this.shots = new THREE.InstancedMesh(G.shot, new THREE.MeshBasicMaterial({ color: '#ff7a2a' }), 160);
+    this.shots = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.24).scale(0.8, 0.8, 1.9), new THREE.MeshBasicMaterial({ color: '#ff7a2a' }), 160);
     this.shots.frustumCulled = false; this.shots.count = 0;
-    this.matrix = new THREE.Matrix4();
+    this.dummy = new THREE.Object3D();
     scene.add(this.shots);
+    for (const kind of Object.keys(SHAPE)) mould(kind); // made up front, so the first wave doesn't stutter
   }
   take(e) {
     const key = e.kind + e.lava;
     const look = (this.spare[key] ??= []).pop() ?? buildEnemy(e.kind, e.lava);
-    look.key = key; look.stride = 0;
+    Object.assign(look, { key, stride: e.phase, lean: 0, air: 0, turn: 0, open: 0 });
     this.scene.add(look.root);
     this.used.set(e, look);
     return look;
@@ -146,27 +334,21 @@ export class HordeView {
       this.used.delete(e);
     }
     for (const e of horde.list) {
-      const m = this.used.get(e) ?? this.take(e), b = e.body, speed = Math.hypot(b.vx, b.vz);
+      const m = this.used.get(e) ?? this.take(e), b = e.body;
       const grown = Math.min(1, Math.max(0.02, 1 - e.appear * 2));
       m.root.position.set(b.x, b.y, b.z);
       m.root.rotation.y = e.facing;
       m.root.scale.set(grown, grown * (2 - grown), grown);
-      m.stride += dt * m.pace * Math.min(1, speed / 5);
-      const swing = b.grounded ? Math.sin(m.stride) * Math.min(0.9, speed / 6) : 0.7;
-      m.legs[0].rotation.x = swing; m.legs[1].rotation.x = -swing;
-      m.body.rotation.set(Math.min(0.35, speed * 0.02) - e.flash * 3, 0, b.grounded ? Math.sin(m.stride) * 0.08 : Math.sin(time * 14 + e.phase) * 0.25);
-      if (e.act === 'crouch') m.body.scale.setScalar(0.8); else m.body.scale.setScalar(1);
-      let white = e.flash * 6;
-      if (m.shield) m.shield.position.z = 0.72 + (e.act === 'bash' ? (e.clock < 0.5 ? -0.25 * (e.clock / 0.5) : Math.max(0, 1.1 - (e.clock - 0.5) * 3)) : 0);
-      if (m.charge) m.charge.scale.setScalar(e.act === 'aim' ? 0.12 + e.clock * 0.35 : e.act === 'burst' ? 0.26 : 0.09);
-      if (m.spark) {
-        m.spark.scale.setScalar(0.11 + Math.random() * 0.1);
-        if (e.act === 'fuse') { const k = e.clock / FUSE; m.body.scale.setScalar(1 + k * 0.45); white = Math.max(white, Math.sin(k * k * 40) > 0 ? 0.8 : 0); }
-      }
-      for (const s of m.skins) s.emissive.copy(s.userData.glow).addScalar(white);
+      poseEnemy(m, e, dt, time);
     }
     this.shots.count = Math.min(160, horde.shots.length);
-    for (let i = 0; i < this.shots.count; i++) { const s = horde.shots[i]; this.shots.setMatrixAt(i, this.matrix.makeRotationY(time * 9 + i).setPosition(s.x, s.y, s.z)); }
+    for (let i = 0; i < this.shots.count; i++) { // darts that point where they fly
+      const s = horde.shots[i], d = this.dummy;
+      d.position.set(s.x, s.y, s.z);
+      d.lookAt(s.x + s.vx, s.y + s.vy, s.z + s.vz);
+      d.rotateZ(time * 12 + i); d.updateMatrix();
+      this.shots.setMatrixAt(i, d.matrix);
+    }
     this.shots.instanceMatrix.needsUpdate = true;
   }
 }
