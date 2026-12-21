@@ -11,6 +11,7 @@ export const WAVE_HEIGHT = 1.1; // clear this and the shockwave passes under you
 export const SWEEP_HEIGHT = 0.9;  // and this, for the arm
 export const BEAM = { warn: 1.2, fire: 3, reach: 90, width: 1.5 }; // seconds of warning, seconds of firing, metres
 const BEAM_TURN = 0.5;           // radians per second: slower than a player who keeps moving
+const TOUCH = { damage: 40, out: 17, up: 10 }; // for touching its body: health lost, launch speed
 const HEALTH = 4200;
 
 // Positions on its body: x to its left/right, y above the lava, z forward.
@@ -350,13 +351,23 @@ export class Demolisher {
     this.enter('dying');
     return true;
   }
-  /** Throws back anyone who flies into its body. */
-  bump(player) {
-    if (this.up < 0.3) return null;
-    for (const b of BODY.balls) {
-      const c = this.place(b), dx = player.x - c.x, dy = player.y + 0.9 - c.y, dz = player.z - c.z, len = Math.hypot(dx, dy, dz);
-      if (len < b.r * SCALE + 0.5) return { x: dx / (len || 1), y: Math.max(0.3, dy / (len || 1)), z: dz / (len || 1) };
-    }
-    return null;
+  /** Touching its body hurts a lot and launches you well away, so ramming it is never worth it. */
+  bump(dt, player) {
+    this.touchWait = Math.max(0, (this.touchWait ?? 0) - dt);
+    if (!this.alive || this.up < 0.3) return;
+    const touched = [BODY.head, ...BODY.balls].some((b) => {
+      const c = this.place(b);
+      return Math.hypot(player.x - c.x, player.y + 0.9 - c.y, player.z - c.z) < b.r * SCALE + 0.8;
+    });
+    if (!touched) return;
+    let dx = player.x - this.x, dz = player.z - this.z, len = Math.hypot(dx, dz);
+    if (len < 1) { dx = Math.sin(this.yaw); dz = Math.cos(this.yaw); len = 1; } // dead centre: off the front
+    // Replaces the player's speed, so arriving fast doesn't carry you through.
+    Object.assign(player, { vx: (dx / len) * TOUCH.out, vy: TOUCH.up, vz: (dz / len) * TOUCH.out, grounded: false, sliding: false, support: null, jumped: true });
+    if (this.touchWait > 0) return;
+    this.touchWait = 0.7;
+    this.api.hurt(TOUCH.damage * this.power, this, {});
+    this.api.sound('bash');
+    this.api.shake(0.6);
   }
 }
