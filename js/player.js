@@ -2,18 +2,20 @@
 // world, so AI opponents and online players can use exactly the same movement.
 import { GRAVITY, topAt, slopeOf } from './world.js';
 
+// There is no top speed: every gain below adds up for as long as you keep it going.
 export const TUNING = {
   runSpeed: 9.5,
   crouchSpeed: 4.5,
   groundAccel: 95,
   groundFriction: 9,
   airAccel: 32,
+  airGain: 1,        // extra speed per second for holding a direction in the air
+  hopGain: 0.6,      // extra speed for jumping again right after landing
   jumpSpeed: 8.2,
-  slideBoost: 5,
-  slideBoostMax: 17,
-  slideDrag: 4,
+  slideBoost: 3.5,
+  slideDrag: 2,
+  overspeedDrag: 1,  // how gently speed above running pace fades on the ground
   slideCooldown: 1.1,
-  maxSpeed: 30,
 };
 
 const RADIUS = 0.4;
@@ -30,7 +32,7 @@ export function createPlayer(spawn) {
     height: STAND,
     grounded: true, support: null,
     sliding: false, boostWait: 0,
-    airTime: 0, jumpBuffer: 0, jumped: false,
+    airTime: 0, groundTime: 1, jumpBuffer: 0, jumped: false,
     stepUp: 0,
     events: [],
   };
@@ -93,7 +95,12 @@ export function stepPlayer(p, input, dt, map) {
   p.jumpBuffer = input.jump ? 0.1 : p.jumpBuffer - dt;
   const canJump = p.grounded || (p.airTime < COYOTE && !p.jumped);
   if (p.jumpBuffer > 0 && canJump) {
-    p.vy = T.jumpSpeed;
+    // Off an upward blast or ramp, a jump adds to the climb instead of replacing it.
+    p.vy = Math.max(p.vy, 0) + T.jumpSpeed;
+    const pace = Math.hypot(p.vx, p.vz);
+    if (pace > 5 && p.groundTime < 0.2) {
+      p.vx *= 1 + T.hopGain / pace; p.vz *= 1 + T.hopGain / pace;
+    }
     p.grounded = false;
     p.jumped = true;
     p.jumpBuffer = 0;
@@ -106,8 +113,8 @@ export function stepPlayer(p, input, dt, map) {
     if (!input.slide || speed < 4.5) p.sliding = false;
     else if (!p.sliding && speed > 6) {
       p.sliding = true;
-      if (p.boostWait <= 0 && speed < T.slideBoostMax) {
-        const boosted = Math.min(T.slideBoostMax, speed + T.slideBoost);
+      if (p.boostWait <= 0) {
+        const boosted = speed + T.slideBoost;
         p.vx *= boosted / speed; p.vz *= boosted / speed;
         p.boostWait = T.slideCooldown;
       }
@@ -133,22 +140,21 @@ export function stepPlayer(p, input, dt, map) {
     } else {
       const target = (p.height < STAND ? T.crouchSpeed : T.runSpeed);
       // Carried-over speed bleeds off gently instead of stopping dead.
-      const friction = wants && speed > target ? T.groundFriction * 0.35 : T.groundFriction;
+      const friction = wants && speed > target ? T.overspeedDrag : T.groundFriction;
       const slowed = Math.max(0, speed - Math.max(speed, 3) * friction * dt);
       if (speed > 0) { p.vx *= slowed / speed; p.vz *= slowed / speed; }
       if (wants) accelerate(p, wx, wz, T.groundAccel * dt, Math.max(target, slowed));
     }
   } else if (wants) {
-    accelerate(p, wx, wz, T.airAccel * dt, Math.max(T.runSpeed, speed));
+    // Steering grips harder the faster you go, so high speed stays controllable.
+    const gain = p.vx * wx + p.vz * wz > 0 ? T.airGain * dt : 0;
+    accelerate(p, wx, wz, T.airAccel * dt * Math.max(1, speed / T.runSpeed), Math.max(T.runSpeed, speed + gain));
   }
-
-  speed = Math.hypot(p.vx, p.vz);
-  if (speed > T.maxSpeed) { p.vx *= T.maxSpeed / speed; p.vz *= T.maxSpeed / speed; }
 
   // Move in short hops so fast players never pass through walls.
   const onRamp = p.grounded && p.support?.ramp ? p.support : null;
   const climb = onRamp ? slopeOf(onRamp) * (onRamp.ramp.axis === 'x' ? p.vx : p.vz) : 0;
-  const hops = Math.max(1, Math.ceil((Math.hypot(p.vx, p.vz) * dt) / 0.2));
+  const hops = Math.max(1, Math.ceil((Math.hypot(p.vx, p.vz) * dt) / 0.4));
   for (let i = 0; i < hops; i++) {
     moveAxis(p, solids, 'x', (p.vx * dt) / hops);
     moveAxis(p, solids, 'z', (p.vz * dt) / hops);
@@ -158,24 +164,24 @@ export function stepPlayer(p, input, dt, map) {
     const ground = findGround(p, solids, p.y + STEP, p.y - STEP);
     if (p.sliding && climb > 3 && !ground?.solid.ramp) {
       p.grounded = false; // sliding over the top of a ramp launches you
-      p.vy = Math.min(climb, 9);
+      p.vy = climb;
     } else if (ground && ground.top <= p.y + EPS) {
       p.y = ground.top; p.support = ground.solid; p.vy = 0;
     } else {
       p.grounded = false; p.vy = 0;
     }
-    p.airTime = 0;
+    p.airTime = 0; p.groundTime += dt;
   } else {
     p.airTime += dt;
     p.support = null;
-    p.vy = Math.max(-45, p.vy - GRAVITY * dt);
+    p.vy -= GRAVITY * dt;
     const ny = p.y + p.vy * dt;
     if (p.vy <= 0) {
       const ground = findGround(p, solids, p.y, ny);
       if (ground) {
         if (p.airTime > 0.15) p.events.push(p.vy < -14 ? 'landHard' : 'land');
         p.y = ground.top; p.vy = 0;
-        p.grounded = true; p.jumped = false; p.airTime = 0; p.support = ground.solid;
+        p.grounded = true; p.jumped = false; p.airTime = 0; p.groundTime = 0; p.support = ground.solid;
       } else p.y = ny;
     } else {
       let ceiling = Infinity;
@@ -186,7 +192,9 @@ export function stepPlayer(p, input, dt, map) {
 
   for (const pad of pads) {
     if (Math.hypot(p.x - pad.x, p.z - pad.z) < pad.radius && p.y > pad.y - 0.1 && p.y < pad.y + 0.35 && p.vy <= 0.01) {
-      p.vx = pad.velocity.x; p.vy = pad.velocity.y; p.vz = pad.velocity.z;
+      p.vy = pad.velocity.y;
+      // Pads aim you at their landing spot, unless you arrive fast: then you keep your speed.
+      if (Math.hypot(p.vx, p.vz) < 14) { p.vx = pad.velocity.x; p.vz = pad.velocity.z; }
       p.grounded = false; p.sliding = false; p.jumped = true; p.support = null; p.airTime = 1;
       p.events.push('pad');
     }
@@ -201,10 +209,17 @@ function accelerate(p, wx, wz, amount, limit) {
   if (speed > limit) { p.vx *= limit / speed; p.vz *= limit / speed; }
 }
 
-/** Explosions and shotgun kicks. */
+/** Gun knockback. It simply adds up, so aiming down slows a fall or lifts you. */
 export function pushPlayer(p, x, y, z) {
-  p.vx += x; p.vy = Math.max(p.vy, 0) + y; p.vz += z;
+  p.vx += x; p.vy += y; p.vz += z;
   if (y > 0.5) { p.grounded = false; p.sliding = false; p.support = null; p.jumped = true; }
+}
+
+/** The air blaster: first cancels any movement against the push, then adds the push. */
+export function boostPlayer(p, dir, amount) {
+  const against = Math.min(0, p.vx * dir.x + p.vy * dir.y + p.vz * dir.z);
+  const total = amount - against;
+  pushPlayer(p, dir.x * total, dir.y * total, dir.z * total);
 }
 
 export const eyeHeight = (p) => (p.height < STAND ? 0.85 : 1.6);

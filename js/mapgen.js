@@ -5,11 +5,12 @@ import { launchVelocity } from './world.js';
 
 const GRID = 4;
 const HALF = SECTION_SIZE / 2;
+const THEMES = ['steel', 'concrete', 'ruin', 'wild', 'plates'];
 
 /** Lets a section draw itself in its own coordinates, then turns and moves it. */
 export class SectionBuilder {
-  constructor(map, turns, ox, oz) {
-    Object.assign(this, { map, turns, ox, oz });
+  constructor(map, turns, ox, oz, theme = 'steel') {
+    Object.assign(this, { map, turns, ox, oz, theme });
   }
   point(x, z) {
     for (let i = 0; i < this.turns; i++) [x, z] = [-z, x];
@@ -22,8 +23,8 @@ export class SectionBuilder {
     this.map.solids.push(solid);
     return solid;
   }
-  floor(x, z, w, d) { this.box(x, z, w, d, -3, 0, 'grass'); }
-  jam(x, z, w, d, top) { this.box(x, z, w, d, -3, top, 'jam', { hazard: true }); }
+  floor(x, z, w, d) { this.box(x, z, w, d, -3, 0, 'floor', { theme: this.theme }); }
+  lava(x, z, w, d, top) { this.box(x, z, w, d, -3, top, 'lava', { hazard: true }); }
   ramp(x, z, w, d, low, high, uphill, kind) {
     let dx = uphill[1] === 'x' ? 1 : 0, dz = 1 - dx;
     if (uphill[0] === '-') { dx = -dx; dz = -dz; }
@@ -72,7 +73,7 @@ export function generateMap(seed) {
 
   // Use every section once before any repeats.
   let deck = [];
-  const map = { seed, cells, solids: [], pads: [], spots: [], spawns: [], flowers: [] };
+  const map = { seed, cells, solids: [], pads: [], spots: [], spawns: [] };
   for (const cell of cells) {
     if (!deck.length) deck = rng.shuffle(SECTIONS);
     const section = deck.pop();
@@ -80,21 +81,45 @@ export function generateMap(seed) {
     cell.turns = rng.int(4);
     cell.x = (cell.gx - (GRID - 1) / 2) * SECTION_SIZE;
     cell.z = (cell.gz - (GRID - 1) / 2) * SECTION_SIZE;
-    const b = new SectionBuilder(map, cell.turns, cell.x, cell.z);
+    const b = new SectionBuilder(map, cell.turns, cell.x, cell.z, rng.pick(THEMES));
     section.build(b);
     const [sx, sz] = b.point(0, HALF - 1.2); // always clear ground, see sections.js
     map.spawns.push({ x: sx, y: 0, z: sz, yaw: Math.atan2(sx - cell.x, sz - cell.z) });
   }
 
-  for (const s of map.solids.filter((s) => s.kind === 'grass')) {
-    const count = Math.round(((s.x1 - s.x0) * (s.z1 - s.z0)) / 14);
-    for (let i = 0; i < count; i++) {
-      const x = rng.range(s.x0 + 0.4, s.x1 - 0.4), z = rng.range(s.z0 + 0.4, s.z1 - 0.4);
-      const covered = map.solids.some((o) => o !== s && o.y1 > 0 && o.y0 < 0.6 &&
-        x > o.x0 - 0.3 && x < o.x1 + 0.3 && z > o.z0 - 0.3 && z < o.z1 + 0.3);
-      const onPad = map.pads.some((p) => p.y === 0 && Math.hypot(p.x - x, p.z - z) < 1.8);
-      if (!covered && !onPad) map.flowers.push({ x, z, size: rng.range(0.7, 1.3), hue: rng.next(), turn: rng.range(0, 6.28) });
+  addProps(map, rng);
+  return map;
+}
+
+const PROPS = {
+  crate: { size: 1.3, height: 1.3 },
+  barrel: { size: 0.9, height: 1.25 },
+  pylon: { size: 1.1, height: 3.8 },
+};
+
+function distanceToLine(px, pz, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const t = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(px - a.x - dx * t, pz - a.z - dz * t);
+}
+
+/** Scatters crates, barrels and light pylons where they can't block anything important. */
+function addProps(map, rng) {
+  for (const cell of map.cells) {
+    let left = 4;
+    for (let tries = 0; tries < 40 && left; tries++) {
+      const lx = rng.range(-13, 13), lz = rng.range(-13, 13);
+      const kind = rng.pick(['crate', 'crate', 'barrel', 'barrel', 'pylon']);
+      const { size, height } = PROPS[kind];
+      if (Math.abs(lx) < 5 || Math.abs(lz) < 5) continue; // keep the entrances open
+      const x = cell.x + lx, z = cell.z + lz, r = size / 2;
+      const inside = (s, gap) => x > s.x0 - gap && x < s.x1 + gap && z > s.z0 - gap && z < s.z1 + gap;
+      if (!map.solids.some((s) => s.kind === 'floor' && inside(s, -r - 0.3))) continue;
+      if (map.solids.some((s) => s.kind !== 'floor' && inside(s, r + 1.2))) continue;
+      if (map.spots.some((s) => Math.hypot(s.x - x, s.z - z) < 2.5)) continue;
+      if (map.pads.some((p) => distanceToLine(x, z, p, p.to) < 2.5)) continue;
+      map.solids.push({ x0: x - r, x1: x + r, y0: 0, y1: height, z0: z - r, z1: z + r, kind, ramp: null });
+      left--;
     }
   }
-  return map;
 }

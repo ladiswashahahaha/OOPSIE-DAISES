@@ -40,16 +40,20 @@ function hiss(cutoff, length, gain, type = 'lowpass') {
 }
 
 const SOUNDS = {
-  bean: () => { tone('square', 520 + Math.random() * 60, 140, 0.07, 0.13); hiss(3500, 0.05, 0.2); },
-  popper: () => { tone('sawtooth', 200, 45, 0.18, 0.35); hiss(1800, 0.25, 0.7); },
-  bulb: () => { tone('sine', 120, 420, 0.16, 0.5); hiss(900, 0.12, 0.3); },
-  boom: () => { tone('sine', 130, 32, 0.5, 0.9); hiss(700, 0.5, 0.9); },
+  rifle: () => { tone('square', 210 + Math.random() * 30, 55, 0.08, 0.28); hiss(4200, 0.07, 0.5); hiss(700, 0.12, 0.4); },
+  shotgun: () => {
+    tone('sawtooth', 150, 32, 0.3, 0.6); hiss(2400, 0.35, 1); hiss(500, 0.45, 0.8);
+    setTimeout(() => hiss(2600, 0.05, 0.35, 'bandpass'), 380); // pump back
+    setTimeout(() => hiss(3600, 0.05, 0.4, 'bandpass'), 540); // and forward
+  },
+  air: () => { tone('sine', 340, 45, 0.3, 0.7); hiss(1500, 0.38, 0.9, 'bandpass'); hiss(5000, 0.15, 0.3, 'highpass'); },
+  shoved: () => tone('sine', 180, 90, 0.18, 0.5),
   empty: () => tone('square', 900, 700, 0.03, 0.08),
   reload: () => { tone('triangle', 300, 620, 0.09, 0.25); },
   ready: () => { tone('triangle', 620, 900, 0.08, 0.28); },
   hit: () => tone('triangle', 950, 750, 0.05, 0.28),
   crit: () => tone('triangle', 1400, 1100, 0.07, 0.32),
-  pop: () => { tone('sine', 300, 1300, 0.13, 0.5); hiss(2500, 0.12, 0.3, 'highpass'); },
+  pop: () => { hiss(900, 0.2, 0.8); tone('square', 240, 50, 0.16, 0.35); tone('sine', 700, 1500, 0.1, 0.25); },
   jump: () => tone('sine', 260, 430, 0.1, 0.16),
   land: () => hiss(500, 0.09, 0.3),
   landHard: () => { hiss(400, 0.18, 0.6); tone('sine', 110, 50, 0.15, 0.4); },
