@@ -27,6 +27,7 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; align-items:
 dt { white-space: nowrap; }
 .tip { margin-top: 14px; color: var(--quiet); }
 #minimap { width: 100%; aspect-ratio: 1; display: block; border: 2px solid var(--line); background: #4a0f12; }
+#portrait { width: 100%; display: block; border: 2px solid var(--line); image-rendering: pixelated; }
 #seedform { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 #seed { flex: 1 1 100%; min-width: 0; font: inherit; color: var(--text); padding: 5px 8px; border: 2px solid var(--line); background: var(--panel); }
 label { display: block; margin-bottom: 14px; }

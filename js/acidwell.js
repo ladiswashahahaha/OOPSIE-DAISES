@@ -25,8 +25,8 @@ export function buildAcidWell() {
     const y = SIDES[turn], corner = CORNERS[turn], nextCorner = CORNERS[(turn + 1) % 4];
     const island = (x, z, w, d, top) => {
       b.box(x, z, w, d, top - 3, top, 'floor', { theme: themes[turn] });
-      b.box(x, z, w * 0.7, d * 0.7, top - 6, top - 3, 'brick');
-      b.box(x, z, w * 0.36, d * 0.36, top - 9, top - 6, 'brick');
+      b.box(x, z, w * 0.74, d * 0.74, top - 6, top - 3, 'rock');
+      b.box(x, z, w * 0.4, d * 0.4, top - 9, top - 6, 'rock');
     };
     /** A sloping bridge along x; low is the height at the island end nearest the middle. */
     const bridge = (x, z, w, from, to) => {
@@ -40,7 +40,7 @@ export function buildAcidWell() {
     for (const s of [1, -1]) {
       slab(map, () => {
         island(3.5 * s, 32.5, 7, 11, y);
-        b.box(5 * s, 35.5, 2.6, 1.2, y, y + 1.3, 'brick');
+        b.box(5 * s, 35.5, 2.6, 1.2, y, y + 1.3, 'low');
         const height = s > 0 ? corner : nextCorner; // the corner on this side
         if (height < 6) bridge(13 * s, 29, 12, y, height);
         else b.pad([5 * s, y, 32], [24 * s, height, 25]);
@@ -49,7 +49,7 @@ export function buildAcidWell() {
     }
     slab(map, () => {
       island(25, 25, 12, 12, corner);
-      b.box(28, 28, 3, 3, corner, corner + 1.4, 'brick');
+      b.box(28, 28, 3, 3, corner, corner + 1.4, 'low');
       if (corner > 6) b.pad([21.5, corner, 21.5], [3.5, SPIRE.top, 3.5]); // the short way up the spire
       b.spot(24, corner, 26);
     });
@@ -69,7 +69,7 @@ export function buildAcidWell() {
   // The wall of the well.
   for (let i = 0; i < 26; i++) {
     const a = (i / 26) * Math.PI * 2, r = 76 + (i % 3) * 5, w = 13 + (i % 4) * 3;
-    hub.box(Math.cos(a) * r, Math.sin(a) * r, w, w, -20, 4 + ((i * 7) % 5) * 5, 'brick');
+    hub.box(Math.cos(a) * r, Math.sin(a) * r, w, w, -20, 4 + ((i * 7) % 5) * 5, 'rock');
   }
   map.spawns.push({ x: 0, y: 0, z: 34.5, yaw: 0 }); // facing the stairs
   return map;

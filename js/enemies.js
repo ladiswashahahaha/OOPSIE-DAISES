@@ -67,6 +67,8 @@ export class Horde {
       if (!e.alive) continue;
       const b = e.body;
       if (e.leap) { // a leap keeps its aim, so bumping a ledge on the way up doesn't spoil it
+        const { to } = e.leap;
+        if (to && (to.x - b.x) * e.leap.x + (to.z - b.z) * e.leap.z <= 0) { e.leap.x = 0; e.leap.z = 0; } // far enough: fall straight down
         b.vx = e.leap.x; b.vz = e.leap.z; e.leap.time -= dt;
       }
       stepPlayer(b, e.leap ? still : e.input, dt, this.map);
@@ -81,7 +83,7 @@ export class Horde {
 
   // ---------- Getting around ----------
   /** Is there floor a little way off in this direction? */
-  floorAhead(b, dx, dz, far = 1.6) { return this.nav.ground(b.x + dx * far, b.z + dz * far, b.y) > b.y - 1.6; }
+  floorAhead(b, dx, dz, far = 1.6) { return this.nav.ground(b.x + dx * far, b.z + dz * far, b.y) > b.y - Math.max(1.6, far * 0.9); }
   /** Floor all the way to that distance? */
   floorAlong(b, dx, dz, far) {
     for (let d = 1.5; d < far; d += 1.5) if (!this.floorAhead(b, dx, dz, d)) return false;
@@ -104,13 +106,19 @@ export class Horde {
       else if (!nav.canWalk(b, to) && flat(b, link.from) > 0.25) to = link.from;
       return { x: to.x - b.x, z: to.z - b.z, slow: to === link.from };
     }
-    if (link.kind === 'drop') return { x: link.to.x * 2 - link.from.x - b.x, z: link.to.z * 2 - link.from.z - b.z, slow: true }; // well past the edge
+    if (link.kind === 'drop' && b.y - link.to.y < 2.5) return { x: link.to.x * 2 - link.from.x - b.x, z: link.to.z * 2 - link.from.z - b.z, slow: true }; // well past the edge
     if (link.kind === 'pad') return { x: link.at.x - b.x, z: link.at.z - b.z };
     const dx = link.from.x - b.x, dz = link.from.z - b.z;
     if (Math.hypot(dx, dz) > 0.35) return { x: dx, z: dz, slow: true };
-    const v = launchVelocity(b, link.to, 1.2);
+    const v = launchVelocity(b, link.to, 1.2), deep = b.y - link.to.y > 2.5;
+    if (deep) { // off a high ledge: get clear of the edge first, then drop
+      const far = flat(b, link.to) || 1;
+      v.x = ((link.to.x - b.x) / far) * 6; v.z = ((link.to.z - b.z) / far) * 6; v.y = 4;
+    }
     Object.assign(b, { vx: v.x, vy: v.y, vz: v.z, grounded: false, jumped: true });
-    e.leap = { x: v.x, z: v.z, time: 2.5 };
+    // A drop starts right beside the edge, so aim a little past the landing place to clear it.
+    const past = link.kind === 'drop' ? 0.5 : 0;
+    e.leap = { x: v.x, z: v.z, time: 2.5, to: deep ? { x: link.to.x + (link.to.x - link.from.x) * past, z: link.to.z + (link.to.z - link.from.z) * past } : null };
     return { x: 0, z: 0 };
   }
 
@@ -124,7 +132,10 @@ export class Horde {
       if (e.act === 'pounce') this.bite(e, player);
       return;
     }
-    if (e.act === 'pounce') e.act = 'chase';
+    if (e.act === 'pounce') {
+      e.act = 'chase';
+      if (e.careful) { b.vx *= 0.1; b.vz *= 0.1; } // dig in instead of sliding off the edge
+    }
     this[e.kind](e, dt, player, dist, rise);
     this.unstick(e, dt, dist);
   }
@@ -160,6 +171,7 @@ export class Horde {
       if (e.clock < 0.24) { this.steer(e, -b.vx, -b.vz, 0.5); return; } // skids to a stop
       const lead = 0.25, dx = player.x + player.vx * lead - b.x, dz = player.z + player.vz * lead - b.z, len = Math.hypot(dx, dz) || 1;
       const safe = this.floorAlong(b, dx / len, dz / len, 12);
+      e.careful = !safe;
       const pace = safe ? Math.min(19, len / 0.4) : Math.min(12, dist / 0.55); // near an edge it lands on you, not past you
       pushPlayer(b, (dx / len) * pace - b.vx, 5.5 + Math.max(0, Math.min(4, rise * 2)), (dz / len) * pace - b.vz);
       e.act = 'pounce'; e.wait = 0.9 + Math.random() * 0.5; e.bitten = false;
@@ -175,7 +187,7 @@ export class Horde {
       const wx = dx - dz * e.weave, wz = dz + dx * e.weave, wl = Math.hypot(wx, wz) || 1;
       if (this.floorAhead(b, wx / wl, wz / wl, 2.2)) {
         dx = wx / wl; dz = wz / wl;
-        if (Math.random() < dt * 1.1 && pace > 3 && this.floorAlong(b, dx, dz, 11) && this.floorAlong(b, b.vx / pace, b.vz / pace, 11)) b.jumpBuffer = 0.1;
+        if (Math.random() < dt * 1.1 && pace > 4 && this.floorAlong(b, b.vx / pace, b.vz / pace, pace * 0.75 + 4)) b.jumpBuffer = 0.1; // it can't steer in the air
       }
     }
     this.go(e, { x: dx, z: dz, slow: way.slow }, dt);
@@ -207,7 +219,14 @@ export class Horde {
       const dx = (player.x - b.x) / (dist || 1), dz = (player.z - b.z) / (dist || 1);
       const away = dist < 13 ? -1.4 : dist > 26 ? 0.8 : 0;
       const mx = dx * away - dz * e.weave, mz = dz * away + dx * e.weave, ml = Math.hypot(mx, mz) || 1;
-      if (this.floorAhead(b, mx / ml, mz / ml, 1.8)) this.steer(e, mx, mz); else e.weaveWait = 0;
+      if (e.lookWait === 0.2) { // just looked: would going that way lose sight of the player? Then hold this spot
+        const eye = this.eye(e);
+        eye.x += (mx / ml) * 1.8; eye.z += (mz / ml) * 1.8;
+        e.hold = !this.canSee(eye, player);
+        if (e.hold) e.weave = -e.weave; // try the other side at the next look
+      }
+      if (!this.floorAhead(b, mx / ml, mz / ml, 1.8)) e.weaveWait = 0;
+      else if (!e.hold) this.steer(e, mx, mz);
       this.facePlayer(e, player, dt);
       return;
     }

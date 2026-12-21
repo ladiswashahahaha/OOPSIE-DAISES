@@ -19,7 +19,7 @@ const FADE = 0.45;       // seconds to go dark before moving to another arena
 const BLAST_ON_ENEMIES = 75;
 const GORE = {
   zoomy: ['#f2c230', '#d0303a', '#f4efe4'], shooty: ['#8458c8', '#8d8aa0', '#1a1522'],
-  shieldy: ['#8d8aa0', '#d0303a', '#4fd0ff'], explody: ['#ff7a2a', '#ffd23f', '#1a1522'],
+  shieldy: ['#8d8aa0', '#d0303a', '#7dff3a'], explody: ['#ff7a2a', '#ffd23f', '#1a1522'],
 };
 const EMBERS = ['#ff5a1f', '#ffd23f', '#3a1a1c'];
 const ACID = ['#7dff2a', '#d8ff5a', '#1c3a12'];
@@ -143,8 +143,7 @@ export class Battle {
     this.horde.step(dt, player, floor);
     if (this.boss) {
       this.boss.step(dt, player, this.footing);
-      const away = this.boss?.bump(player);
-      if (away) { boostPlayer(player, away, 16); this.game.hurt(8, this.boss, {}); }
+      this.boss?.bump(dt, player);
     }
   }
   arriveAt(spot) { this.effects.burst({ x: spot.x, y: spot.y + 0.8, z: spot.z }, ['#ff2e2e', '#ffb13d', '#ffffff'], 16, 6, 1.2); this.game.play('arrive', spot); }

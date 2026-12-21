@@ -1,44 +1,31 @@
 // Turns a generated map into something to look at: pixel tiles over a sea of lava.
 import * as THREE from 'three';
-import { topAt } from './world.js';
+import { buildSurfaces } from './build.js';
 
-export const LAVA_LEVEL = -46;
+export const LAVA_LEVEL = -60;
 const HAZE = '#54151d';
 const MOODS = {
-  lava: { haze: HAZE, middle: '#5f1d3c', sunTop: '#ffbc62', sunLow: '#e13831', glow: '#a03f27', below: '#ff7a50', sun: '#ffd9b8' },
-  acid: { haze: '#23481a', middle: '#123a2c', sunTop: '#f0ffb0', sunLow: '#6fae2a', glow: '#3f6a22', below: '#8dff4a', sun: '#e6ffc8' },
+  lava: { haze: HAZE, middle: '#5f1d3c', sunTop: '#ffbc62', sunLow: '#e13831', glow: '#a03f27', below: '#ff6a3c', sun: '#ffc591', ember: '#ffad59' },
+  acid: { haze: '#23481a', middle: '#123a2c', sunTop: '#f0ffb0', sunLow: '#6fae2a', glow: '#3f6a22', below: '#8dff4a', sun: '#e6ffc8', ember: '#a8ff59' },
 };
 
-const FLOORS = { // top tile, side tile
-  steel: ['rivets', 'panel'],
-  concrete: ['concrete', 'rock'],
-  ruin: ['cracked', 'brick'],
-  wild: ['grass', 'dirt'],
-  plates: ['plates', 'rock'],
-};
-const STEEL_WALL = ['panel', 'panel', 'panel', 'vent', 'neon', 'neon', 'red', 'plates'];
-const MAP_COLOURS = { floor: '#3b3849', plate: '#8d86a8', brick: '#6d5580', steel: '#a9a7b8', lava: '#ff5a1f', crate: '#5d5a70', barrel: '#c9303a', pylon: '#35b6ff' };
+const EMBERS = 260;
 
-class FaceBatch {
-  positions = []; normals = []; uvs = []; index = [];
-  /** corners: four [x,y,z] anticlockwise; uvs: four [u,v] */
-  quad(corners, uvs) {
-    const [a, b, c, d] = corners.map((p) => new THREE.Vector3(...p));
-    const n = new THREE.Vector3().subVectors(c, a).cross(new THREE.Vector3().subVectors(d, b));
-    if (n.lengthSq() < 1e-8) return;
-    n.normalize();
-    const base = this.positions.length / 3;
-    corners.forEach((p, i) => { this.positions.push(...p); this.normals.push(n.x, n.y, n.z); this.uvs.push(...uvs[i]); });
-    this.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+/** Other ruins of the fortress, too far away to reach. Same shape as a map, so it is drawn the same way. */
+function farIslands() {
+  const map = { solids: [], pads: [], cells: [], scenery: [] };
+  const box = (x, z, w, y0, y1, kind, d = w) => map.solids.push({ x0: x - w / 2, x1: x + w / 2, y0, y1, z0: z - d / 2, z1: z + d / 2, kind, ramp: null });
+  for (let i = 0; i < 15; i++) {
+    const a = (i / 15) * Math.PI * 2 + Math.random() * 0.25, r = 135 + (i % 3) * 45 + Math.random() * 20;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r, top = -22 + Math.random() * 34, wide = 16 + Math.random() * 16;
+    let y = top;
+    for (const [k, h] of [[1, 4], [0.82, 5], [0.6, 7], [0.36, 8], [0.16, 7]]) { box(x + k * 3, z - k * 2, wide * k, y - h, y, 'rock'); y -= h; }
+    const tall = 8 + Math.random() * 16, side = (Math.random() - 0.5) * wide * 0.4;
+    box(x, z, wide * 0.62, top, top + 5, 'wall');
+    box(x + side, z - side, 5, top + 5, top + 5 + tall, 'turret');
+    if (i % 2) { box(x - side - 4, z + 4, 2.5, top + 5, top + 14, 'column'); box(x - side + 4, z + 4, 2.5, top + 5, top + 14, 'column'); box(x - side, z + 4, 13, top + 14, top + 16, 'slab', 4); }
   }
-  geometry() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2));
-    g.setIndex(this.index);
-    return g;
-  }
+  return map;
 }
 
 /** Sky, light, lava sea and far-off towers: the parts that stay the same on every map. */
@@ -75,9 +62,9 @@ export function createBackdrop(scene, tiles) {
   );
   scene.add(sky);
 
-  const ambient = new THREE.HemisphereLight('#c9bcff', '#ff7a50', 3.2);
+  const ambient = new THREE.HemisphereLight('#a9a6e6', '#ff6a3c', 2.5);
   scene.add(ambient);
-  const sun = new THREE.DirectionalLight('#ffd9b8', 3.1);
+  const sun = new THREE.DirectionalLight('#ffc591', 5.2);
   sun.position.set(75, 95, -60);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -94,13 +81,33 @@ export function createBackdrop(scene, tiles) {
   sea.position.y = LAVA_LEVEL;
   scene.add(sea);
 
-  const far = new FaceBatch();
-  for (let i = 0; i < 46; i++) {
-    const a = (i / 46) * Math.PI * 2 + Math.random() * 0.1, r = 130 + Math.random() * 190;
-    const w = 8 + Math.random() * 20, top = -20 + Math.random() ** 2 * 130;
-    blockSides(far, Math.cos(a) * r - w / 2, Math.cos(a) * r + w / 2, LAVA_LEVEL, top, Math.sin(a) * r - w / 2, Math.sin(a) * r + w / 2, 6);
+  const far = buildSurfaces(farIslands());
+  for (const [tile, geometry] of Object.entries(far)) {
+    const material = tile === 'glow' ? new THREE.MeshBasicMaterial({ color: '#ffa040' }) : tiles[tile].clone();
+    material.vertexColors = tile !== 'glow';
+    scene.add(new THREE.Mesh(geometry, material));
   }
-  scene.add(new THREE.Mesh(far.geometry(), tiles.brick));
+
+  // Embers drifting up from the lava, all around you.
+  const embers = new THREE.BufferGeometry(), spots = new Float32Array(EMBERS * 3);
+  for (let i = 0; i < spots.length; i++) spots[i] = Math.random() * 90;
+  embers.setAttribute('position', new THREE.BufferAttribute(spots, 3));
+  const drift = { time: { value: 0 }, eye: { value: new THREE.Vector3() }, colour: { value: new THREE.Color() } };
+  const sparks = new THREE.Points(embers, new THREE.ShaderMaterial({
+    uniforms: drift, transparent: true, depthWrite: false,
+    vertexShader: `uniform float time; uniform vec3 eye; varying float glow;
+      void main(){
+        vec3 p = position + vec3(sin(time * .5 + position.y) * 2., time * (1.5 + fract(position.x) * 2.), cos(time * .4 + position.x) * 2.);
+        p = mod(p - eye + 45., 90.) - 45.;
+        float far = length(p);
+        glow = smoothstep(45., 25., far) * smoothstep(2., 5., far) * (.5 + .5 * sin(time * 4. + position.z * 9.));
+        gl_Position = projectionMatrix * viewMatrix * vec4(p + eye, 1.);
+        gl_PointSize = clamp(26. / far, 1., 3.);
+      }`,
+    fragmentShader: 'uniform vec3 colour; varying float glow; void main(){ gl_FragColor = vec4(colour, glow); }',
+  }));
+  sparks.frustumCulled = false;
+  scene.add(sparks);
   return {
     sky, sun,
     /** kind: 'lava' or 'acid'. Changes the light and the sky along with it. */
@@ -109,82 +116,28 @@ export function createBackdrop(scene, tiles) {
       sea.position.y = y;
       sea.material.map = seas[kind];
       for (const name of Object.keys(light)) light[name].value.set(mood[name]);
-      scene.fog.color.set(mood.haze); ambient.groundColor.set(mood.below); sun.color.set(mood.sun);
+      scene.fog.color.set(mood.haze); ambient.groundColor.set(mood.below); sun.color.set(mood.sun); drift.colour.value.set(mood.ember);
     },
-    update(time) { sea.material.map.offset.set(Math.floor(time * 6) / 512, Math.floor(Math.sin(time * 0.3) * 40) / 512); },
+    update(time, eye) {
+      drift.time.value = time; drift.eye.value.copy(eye);
+      sea.material.map.offset.set(Math.floor(time * 6) / 512, Math.floor(Math.sin(time * 0.3) * 40) / 512);
+    },
   };
-}
-
-function blockSides(batch, x0, x1, y0, y1, z0, z1, size) {
-  const v = (y1 - y0) / size, ux = (x1 - x0) / size, uz = (z1 - z0) / size;
-  const uv = (u) => [[0, 0], [u, 0], [u, v], [0, v]];
-  batch.quad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], uv(ux));
-  batch.quad([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], uv(ux));
-  batch.quad([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], uv(uz));
-  batch.quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], uv(uz));
-}
-
-/** Which tiles a solid wears: [top, side]. A side can be a list to mix from. */
-function dress(s) {
-  if (s.kind === 'floor') return FLOORS[s.theme];
-  if (s.kind === 'lava') return ['lava', 'rock'];
-  if (s.kind === 'crate') return ['crate', 'crate'];
-  if (s.kind === 'pylon') return ['rivets', 'panel'];
-  const top = { plate: 'striped', brick: 'cracked', steel: 'rivets' }[s.kind];
-  if (s.ramp) return ['striped', 'plates'];
-  if (s.y0 > 0 && s.y1 - s.y0 <= 1.1) return [top, 'hazard'];
-  if (s.y1 <= 1.4 && Math.max(s.x1 - s.x0, s.z1 - s.z0) <= 7) return [top, 'crate'];
-  return [top, { plate: 'plates', brick: 'brick', steel: STEEL_WALL }[s.kind]];
 }
 
 /** Builds the arena. Returns { group, update(time), dispose() }. */
 export function buildArena(map, tiles) {
   const group = new THREE.Group();
-  const batches = {};
-  const into = (tile) => (batches[tile] ??= new FaceBatch());
-  let n = 0;
-  const pickTile = (list) => (Array.isArray(list) ? list[Math.floor(Math.abs(Math.sin(++n * 12.9898) * 43758.5453) % 1 * list.length)] : list);
-
-  for (const s of map.solids) {
-    if (s.kind === 'barrel' || s.slab) continue;
-    const [top, side] = dress(s);
-    const { x0, x1, z0, z1, y0 } = s;
-    const h = (x, z) => topAt(s, x, z);
-    const size = s.kind === 'crate' ? 1.3 : s.kind === 'floor' ? 2.5 : 2;
-    const own = s.kind === 'floor' ? [0, 0] : [x0, z0];
-    const flat = (x, z) => [(x - own[0]) / size, (z - own[1]) / size];
-    into(top).quad([[x0, h(x0, z0), z0], [x0, h(x0, z1), z1], [x1, h(x1, z1), z1], [x1, h(x1, z0), z0]], [flat(x0, z0), flat(x0, z1), flat(x1, z1), flat(x1, z0)]);
-    into(s.kind === 'floor' ? 'rock' : top).quad([[x0, y0, z1], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1]], [flat(x0, z1), flat(x0, z0), flat(x1, z0), flat(x1, z1)]);
-
-    // Four walls, each from corner a to corner b (left to right, seen from outside).
-    for (const [ax, az, bx, bz] of [[x0, z1, x1, z1], [x1, z0, x0, z0], [x1, z1, x1, z0], [x0, z0, x0, z1]]) {
-      const width = Math.hypot(bx - ax, bz - az);
-      if (s.ramp) {
-        const ha = h(ax, az), hb = h(bx, bz);
-        into(side).quad([[ax, y0, az], [bx, y0, bz], [bx, hb, bz], [ax, ha, az]], [[0, 0], [width / 2, 0], [width / 2, (hb - y0) / 2], [0, (ha - y0) / 2]]);
-        continue;
-      }
-      const tall = s.y1 - y0;
-      const tileSize = s.kind === 'floor' ? tall : side === 'hazard' ? 1.2 : 2;
-      const cols = Math.max(1, Math.round(width / tileSize));
-      const rows = side === 'hazard' ? tall / tileSize : Math.max(1, Math.round(tall / tileSize));
-      const wall = (tile, u0, u1, v0, v1, uvs) => {
-        const px = (u) => ax + (bx - ax) * u, pz = (u) => az + (bz - az) * u, py = (v) => y0 + tall * v;
-        into(tile).quad([[px(u0), py(v0), pz(u0)], [px(u1), py(v0), pz(u1)], [px(u1), py(v1), pz(u1)], [px(u0), py(v1), pz(u0)]], uvs);
-      };
-      if (Array.isArray(side)) {
-        for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) wall(pickTile(side), c / cols, (c + 1) / cols, r / rows, (r + 1) / rows, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-      } else wall(side, 0, 1, 0, 1, [[0, 0], [cols, 0], [cols, rows], [0, rows]]);
-    }
-  }
-  for (const [tile, batch] of Object.entries(batches)) {
-    const mesh = new THREE.Mesh(batch.geometry(), tiles[tile]);
-    mesh.castShadow = tile !== 'lava'; mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-
   const own = []; // things made just for this map, thrown away with it
   const keep = (thing) => { own.push(thing); return thing; };
+  const glowAmber = keep(new THREE.MeshBasicMaterial({ color: '#ffa040' }));
+  for (const [tile, geometry] of Object.entries(buildSurfaces(map.slabs ? { ...map, solids: map.solids.filter((s) => !s.slab), pads: [] } : map))) {
+    let material = glowAmber;
+    if (tile !== 'glow') { material = keep(tiles[tile].clone()); material.vertexColors = true; }
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow = tile !== 'lava' && tile !== 'glow'; mesh.receiveShadow = true;
+    group.add(mesh);
+  }
   const m = new THREE.Matrix4();
   const copies = (geometry, material, places) => {
     if (!places.length) return null;
@@ -198,11 +151,11 @@ export function buildArena(map, tiles) {
   const glowBlue = keep(new THREE.MeshBasicMaterial({ color: '#4fd0ff' }));
   const dark = keep(new THREE.MeshLambertMaterial({ color: '#5b586e', flatShading: true }));
   const red = keep(new THREE.MeshLambertMaterial({ color: '#d0303a', flatShading: true }));
-  const middles = (kind) => map.solids.filter((s) => s.kind === kind).map((s) => [(s.x0 + s.x1) / 2, 0, (s.z0 + s.z1) / 2]);
+  const middles = (kind) => map.solids.filter((s) => s.kind === kind).map((s) => [(s.x0 + s.x1) / 2, s.y0, (s.z0 + s.z1) / 2]);
   copies(keep(new THREE.CylinderGeometry(0.45, 0.45, 1.25, 8).translate(0, 0.625, 0)), dark, middles('barrel'));
   copies(keep(new THREE.CylinderGeometry(0.48, 0.48, 0.4, 8).translate(0, 0.62, 0)), red, middles('barrel'));
-  copies(keep(new THREE.BoxGeometry(1.16, 2, 0.26).translate(0, 2.2, 0)), glowBlue, middles('pylon'));
-  copies(keep(new THREE.BoxGeometry(0.26, 2, 1.16).translate(0, 2.2, 0)), glowBlue, middles('pylon'));
+  copies(keep(new THREE.BoxGeometry(1.16, 2, 0.26).translate(0, 2.2, 0)), glowAmber, middles('pylon'));
+  copies(keep(new THREE.BoxGeometry(0.26, 2, 1.16).translate(0, 2.2, 0)), glowAmber, middles('pylon'));
   copies(keep(new THREE.BoxGeometry(1.6, 0.4, 1.6).translate(0, 0.2, 0)), dark, middles('pylon'));
 
   // Jump pads: a dark slab with a blue light strip and a rising square.
@@ -221,10 +174,23 @@ export function buildArena(map, tiles) {
 
   // Slabs that can be eaten are little arenas of their own, moved up and down as a whole.
   const slabs = (map.slabs ?? []).map((s) => {
-    const part = buildArena({ solids: s.solids.map((o) => ({ ...o, slab: null })), pads: s.pads.map((p) => ({ ...p, slab: null })) }, tiles);
+    const part = buildArena({ boss: map.boss, sea: map.sea, cells: [], solids: s.solids.map((o) => ({ ...o, slab: null })), pads: s.pads.map((p) => ({ ...p, slab: null })) }, tiles);
     group.add(part.group);
     return { s, part, was: 0 };
   });
+  // Lava pouring off the islands into the sea below.
+  const falling = keep(tiles.lava.map.clone());
+  const fallMaterial = keep(new THREE.MeshBasicMaterial({ map: falling, side: THREE.DoubleSide }));
+  for (const f of map.falls ?? []) {
+    const tall = f.y - LAVA_LEVEL;
+    const sheet = new THREE.PlaneGeometry(f.width, tall).translate(0, -tall / 2, 0);
+    const uv = sheet.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * f.width / 5, uv.getY(i) * tall / 9);
+    const mesh = new THREE.Mesh(sheet, fallMaterial);
+    mesh.position.set(f.x + f.dx * 0.25, f.y + 0.05, f.z + f.dz * 0.25);
+    mesh.rotation.y = Math.atan2(f.dx, f.dz);
+    group.add(mesh);
+  }
 
   return {
     group,
@@ -237,6 +203,7 @@ export function buildArena(map, tiles) {
         b.part.group.position.y = b.s.drop;
         moved ||= b.was !== b.s.drop; b.was = b.s.drop;
       }
+      falling.offset.y = Math.floor(time * 26) / 32 % 1;
       for (const r of rings) {
         const k = (time * 1.1 + r.userData.phase) % 1;
         r.position.y = r.userData.y + 0.2 + k * 1.5;
@@ -253,17 +220,17 @@ export function buildArena(map, tiles) {
   };
 }
 
-/** Draws the map from above for the menu. */
+/** Draws the map from above for the menu. Higher is brighter. */
 export function drawMinimap(canvas, map) {
   const g = canvas.getContext('2d');
-  const scale = canvas.width / 124, at = (v) => canvas.width / 2 + v * scale;
+  const solids = map.solids.filter((s) => s.kind !== 'rock').sort((a, b) => a.y1 - b.y1);
+  const reach = Math.max(...solids.map((s) => Math.max(Math.abs(s.x0), s.x1, Math.abs(s.z0), s.z1))) + 2;
+  const scale = canvas.width / 2 / reach, at = (v) => canvas.width / 2 + v * scale;
   g.clearRect(0, 0, canvas.width, canvas.height);
-  for (const s of map.solids.slice().sort((a, b) => a.y1 - b.y1)) {
-    g.fillStyle = MAP_COLOURS[s.kind];
+  for (const s of solids) {
+    const k = Math.max(0, Math.min(1, (s.y1 + 8) / 26));
+    g.fillStyle = s.kind === 'lava' ? '#ff5a1f' : s.kind === 'spire' || s.kind === 'pylon' ? '#ffa040' : `hsl(${262 + k * 60} ${18 + k * 14}% ${20 + k * 58}%)`;
     g.fillRect(at(s.x0), at(s.z0), (s.x1 - s.x0) * scale, (s.z1 - s.z0) * scale);
-    if (s.kind === 'floor' || s.kind === 'lava') continue;
-    g.strokeStyle = '#0b0a10';
-    g.strokeRect(at(s.x0), at(s.z0), (s.x1 - s.x0) * scale, (s.z1 - s.z0) * scale);
   }
   g.fillStyle = '#4fd0ff';
   for (const p of map.pads) { g.beginPath(); g.arc(at(p.x), at(p.z), 1.6 * scale, 0, 7); g.fill(); }

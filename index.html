@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="9e431587">
+<meta name="version" content="36aa8bc6">
 <title>OOPSIE DAISIES</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌼</text></svg>">
-<link rel="stylesheet" href="style.css?v=9e431587">
-<script type="importmap">{"imports":{"three":"./vendor/three.min.js?v=9e431587","./js/acidwell.js":"./js/acidwell.js?v=9e431587","./js/art.js":"./js/art.js?v=9e431587","./js/audio.js":"./js/audio.js?v=9e431587","./js/battle.js":"./js/battle.js?v=9e431587","./js/bossmodel.js":"./js/bossmodel.js?v=9e431587","./js/demolisher.js":"./js/demolisher.js?v=9e431587","./js/devourer.js":"./js/devourer.js?v=9e431587","./js/devourermodel.js":"./js/devourermodel.js?v=9e431587","./js/effects.js":"./js/effects.js?v=9e431587","./js/enemies.js":"./js/enemies.js?v=9e431587","./js/enemymodels.js":"./js/enemymodels.js?v=9e431587","./js/gunmodels.js":"./js/gunmodels.js?v=9e431587","./js/guns.js":"./js/guns.js?v=9e431587","./js/lavapit.js":"./js/lavapit.js?v=9e431587","./js/main.js":"./js/main.js?v=9e4315879e431587","./js/mapgen.js":"./js/mapgen.js?v=9e431587","./js/nav.js":"./js/nav.js?v=9e431587","./js/player.js":"./js/player.js?v=9e431587","./js/retro.js":"./js/retro.js?v=9e431587","./js/rng.js":"./js/rng.js?v=9e431587","./js/scene.js":"./js/scene.js?v=9e431587","./js/sections.js":"./js/sections.js?v=9e431587","./js/targets.js":"./js/targets.js?v=9e431587","./js/update.js":"./js/update.js?v=9e431587","./js/waves.js":"./js/waves.js?v=9e431587","./js/world.js":"./js/world.js?v=9e431587"}}</script>
-<script type="module" src="js/main.js?v=9e431587"></script>
+<link rel="stylesheet" href="style.css?v=36aa8bc6">
+<script type="importmap">{"imports":{"three":"./vendor/three.min.js?v=36aa8bc6","./js/acidwell.js":"./js/acidwell.js?v=36aa8bc6","./js/arms.js":"./js/arms.js?v=36aa8bc6","./js/art.js":"./js/art.js?v=36aa8bc6","./js/audio.js":"./js/audio.js?v=36aa8bc6","./js/battle.js":"./js/battle.js?v=36aa8bc6","./js/bossmodel.js":"./js/bossmodel.js?v=36aa8bc6","./js/build.js":"./js/build.js?v=36aa8bc6","./js/demolisher.js":"./js/demolisher.js?v=36aa8bc6","./js/devourer.js":"./js/devourer.js?v=36aa8bc6","./js/devourermodel.js":"./js/devourermodel.js?v=36aa8bc6","./js/effects.js":"./js/effects.js?v=36aa8bc6","./js/enemies.js":"./js/enemies.js?v=36aa8bc6","./js/enemymodels.js":"./js/enemymodels.js?v=36aa8bc6","./js/gunmodels.js":"./js/gunmodels.js?v=36aa8bc6","./js/guns.js":"./js/guns.js?v=36aa8bc6","./js/lavapit.js":"./js/lavapit.js?v=36aa8bc6","./js/main.js":"./js/main.js?v=36aa8bc636aa8bc6","./js/mapgen.js":"./js/mapgen.js?v=36aa8bc6","./js/nav.js":"./js/nav.js?v=36aa8bc6","./js/player.js":"./js/player.js?v=36aa8bc6","./js/playermodel.js":"./js/playermodel.js?v=36aa8bc6","./js/reload.js":"./js/reload.js?v=36aa8bc6","./js/retro.js":"./js/retro.js?v=36aa8bc6","./js/rng.js":"./js/rng.js?v=36aa8bc6","./js/scene.js":"./js/scene.js?v=36aa8bc6","./js/sculpt.js":"./js/sculpt.js?v=36aa8bc6","./js/sections.js":"./js/sections.js?v=36aa8bc6","./js/targets.js":"./js/targets.js?v=36aa8bc6","./js/update.js":"./js/update.js?v=36aa8bc6","./js/viewmodel.js":"./js/viewmodel.js?v=36aa8bc6","./js/waves.js":"./js/waves.js?v=36aa8bc6","./js/world.js":"./js/world.js?v=36aa8bc6"}}</script>
+<script type="module" src="js/main.js?v=36aa8bc6"></script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -60,7 +60,7 @@
           <dt><kbd>R</kbd></dt><dd>Reload</dd>
         </dl>
         <p class="tip">Survive as many waves as you can. Every 10th wave is a boss, and they take turns. Shieldy can only be hurt from behind.</p>
-        <p class="tip">Guns push you the other way. Falling? Aim the Air Blaster at the ground and fire.</p>
+        <p class="tip">Guns push you the other way. Falling? Aim the Air Blaster at the ground and fire. It also does wonders for a big open mouth.</p>
       </section>
       <section>
         <h2>Map</h2>
@@ -77,6 +77,7 @@
         <label>Field of view <input type="range" id="fov" min="70" max="115" step="1"></label>
         <label>Pixel size <input type="range" id="pixels" min="2.5" max="5" step="0.5"></label>
         <label>Volume <input type="range" id="volume" min="0" max="1" step="0.05"></label>
+        <canvas id="portrait" width="132" height="76" role="img" aria-label="Your character"></canvas>
       </section>
     </div>
     <p id="version"></p>

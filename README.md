@@ -17,10 +17,11 @@ JavaScript modules in files opened that way.
 
 | File | What it holds |
 | --- | --- |
-| `js/sections.js` | The 12 handcrafted arena pieces, and the one rule for adding more |
-| `js/mapgen.js` | How pieces are picked, turned and joined |
+| `js/sections.js` | The 16 handcrafted islands (centrepieces, sides, corners) and 4 kinds of bridge, with the one rule for adding more |
+| `js/mapgen.js` | The plan every map follows: landmark in the middle, matching halves, and how high each island hangs |
 | `js/player.js` | Movement. Speeds, jump height and slide are in `TUNING` at the top |
 | `js/guns.js` | Damage, fire rate, clip size and knockback for each gun, and air blaster recharge times |
+| `js/reload.js` | How each gun and your hands move while reloading. Follows the reload times in `js/guns.js` |
 | `js/waves.js` | Waves mode: which enemies come when, and how fast it gets harder |
 | `js/enemies.js` | The four regular enemies: health, speed, damage and how they think |
 | `js/demolisher.js` | The first boss, the Demolisher: its health, attacks and timing |
@@ -29,10 +30,13 @@ JavaScript modules in files opened that way.
 | `js/acidwell.js` | The Devourer's arena, and the platforms it can eat |
 | `js/battle.js` | Runs a game of waves mode: arrivals, explosions, moving between arenas |
 | `js/nav.js` | How enemies find their way around any map |
-| `js/enemymodels.js`, `js/bossmodel.js`, `js/devourermodel.js` | What the enemies and the bosses look like |
+| `js/bossmodel.js`, `js/devourermodel.js` | What the bosses look like |
 | `js/targets.js` | The practice daisies |
 | `assets/tiles.png`, `assets/guns.png` | The pixel art. Guns are turned into 3D from their pictures |
-| `js/scene.js`, `js/art.js`, `js/gunmodels.js`, `js/retro.js` | How the arena, guns and pixel look are drawn |
+| `js/build.js` | Turns a map into walls, steps, trims, rock and light |
+| `js/scene.js`, `js/art.js`, `js/gunmodels.js`, `js/viewmodel.js`, `js/retro.js` | How the arena, guns, hands and pixel look are drawn |
+| `js/sculpt.js` | The kit all characters are made with: angular parts on joints, and their pixel paint |
+| `js/enemymodels.js`, `js/playermodel.js`, `js/arms.js` | How the enemies, your character and your own hands look and move |
 | `js/effects.js`, `js/audio.js` | Debris, blasts and sounds |
 | `js/main.js` | Input, the game loop and the on-screen display |
 

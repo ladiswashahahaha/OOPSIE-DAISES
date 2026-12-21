@@ -49,9 +49,12 @@ for (const kind of Object.keys(KINDS)) {
       for (const s of rng.shuffle(map.spots).filter((p) => Math.hypot(p.x - a.player.x, p.z - a.player.z) > 15).slice(0, 4)) a.horde.add(kind, s, one);
       const start = a.horde.list.length;
       tries += start;
-      for (let t = 0; t < 45; t += DT) a.horde.step(DT, a.player, -44);
-      const near = a.horde.list.filter((e) => e.sees || Math.hypot(e.body.x - a.player.x, e.body.z - a.player.z) < 5).length;
-      reached += kind === 'explody' ? a.log.blasts : near;
+      const near = new Set(); // everyone in reach or sight during the last 10 seconds; they dodge in and out of view
+      for (let t = 0; t < 45; t += DT) {
+        a.horde.step(DT, a.player, -58);
+        if (t > 35) for (const e of a.horde.list) if (e.sees || Math.hypot(e.body.x - a.player.x, e.body.z - a.player.z) < 5) near.add(e);
+      }
+      reached += kind === 'explody' ? a.log.blasts : near.size;
       lost += a.log.lost;
       if (kind !== 'explody') assert.ok(a.log.hurt > 0, `map ${i}: never hurt the player`);
     }
@@ -162,4 +165,20 @@ test('magma keeps coming while his enemies are alive, and stops when they are go
   a.log.minions = 0;
   boss.step(DT, a.player, footing);
   assert.equal(boss.state, 'rise');
+});
+
+test('ramming the Demolisher costs a lot of health and throws you clear', () => {
+  for (const from of [{ x: 0, y: 9, z: 24 }, { x: 24, y: 12, z: 0 }, { x: 0, y: 34, z: 0 }]) {
+    const a = arena(buildLavaPit()), boss = new Demolisher(1, a.map, a.nav, a.api, a.player), p = a.player;
+    boss.up = 1; boss.enter('idle');
+    Object.assign(p, { x: boss.x + from.x, y: from.y, z: boss.z + from.z, grounded: false });
+    const dx = boss.x - p.x, dz = boss.z - p.z, len = Math.hypot(dx, dz) || 1;
+    Object.assign(p, { vx: (dx / len) * (len > 1 ? 30 : 0), vz: (dz / len) * (len > 1 ? 30 : 0), vy: 0 });
+    let t = 0;
+    for (; t < 3 && !a.log.hits.length; t += DT) { stepPlayer(p, idle, DT, a.map); boss.bump(DT, p); }
+    assert.equal(a.log.hurt, 40);
+    for (let u = 0; u < 0.8; u += DT) { stepPlayer(p, idle, DT, a.map); boss.bump(DT, p); }
+    assert.equal(a.log.hits.length, 1, 'one touch is one hit');
+    assert.ok(Math.hypot(p.x - boss.x, p.z - boss.z) > 13, 'thrown clear');
+  }
 });

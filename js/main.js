@@ -7,7 +7,8 @@ import { createPlayer, stepPlayer, pushPlayer, boostPlayer, eyeHeight } from './
 import { createBackdrop, buildArena, drawMinimap, LAVA_LEVEL } from './scene.js';
 import { GUNS } from './guns.js';
 import { BOSS_EVERY } from './waves.js';
-import { buildGunModels } from './gunmodels.js';
+import { ViewModel } from './viewmodel.js';
+import { PlayerFigure } from './playermodel.js';
 import { loadArt } from './art.js';
 import { RetroScreen } from './retro.js';
 import { Targets } from './targets.js';
@@ -79,14 +80,25 @@ const handCamera = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
 const handSun = new THREE.DirectionalLight('#fff3d6', 2.2);
 handSun.position.set(1, 2, 1.5);
 handScene.add(new THREE.HemisphereLight('#e6e0ff', '#ff8a60', 2.4), handSun);
-const hand = new THREE.Group();
-const gunModels = buildGunModels(art.guns);
-hand.add(...gunModels);
+const viewModel = new ViewModel(handScene, art.guns, play);
+const { hand } = viewModel;
 const MUZZLE_HEIGHT = [0.08, 0.12, 0.08];
 const muzzleFlash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.055, 0), new THREE.MeshBasicMaterial({ color: '#fff3a0' }));
 hand.add(muzzleFlash);
-hand.scale.setScalar(0.55);
-handScene.add(hand);
+
+// Your character: seen lying there when you're knocked out, and on show in the menu.
+const figure = new PlayerFigure(art.guns);
+figure.root.visible = false;
+scene.add(figure.root);
+const portrait = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(30, 1, 0.1, 20), figure: new PlayerFigure(art.guns), canvas: $('portrait'), body: createPlayer({ x: 0, y: 0, z: 0 }) };
+{
+  const light = new THREE.DirectionalLight('#ffe2c4', 3.6);
+  light.position.set(-2, 3, 3);
+  portrait.scene.background = new THREE.Color('#2a0b12');
+  portrait.scene.add(new THREE.HemisphereLight('#c9bcff', '#ff5a30', 2.4), light, portrait.figure.root);
+  portrait.camera.position.set(0, 1.5, 2.05);
+  portrait.camera.lookAt(0, 1.4, 0);
+}
 
 let speedView = 0; // the view widens as you go faster
 function applyView() {
@@ -115,7 +127,7 @@ let popped = 0, oopsies = 0;
 let mode = 'practice', started = false, wanted = null; // wanted: what to start once the mouse is ours
 let burning = 0, burnWait = 0, shake = 0;
 let foes = targets; // what the guns can hit: practice daisies, or the battle
-let gun = 0, reloadTime = 0, swapTime = 0;
+let gun = 0, reloadTime = 0, reloadRounds = 0, swapTime = 0;
 let recoil = 0, stepSmooth = 0, bob = 0, tilt = 0, eye = 1.6;
 const ammo = GUNS.map((g) => g.clip);
 const fireWait = GUNS.map(() => 0); // each gun waits for its own next shot, so swapping never slows you down
@@ -295,7 +307,7 @@ function swapGun(index) {
 function reload() {
   if (GUNS[gun].air || reloadTime > 0 || ammo[gun] === GUNS[gun].clip) return;
   reloadTime = GUNS[gun].reload;
-  play('reload');
+  reloadRounds = GUNS[gun].clip - ammo[gun];
 }
 const aim = new THREE.Vector3(), from = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
 
@@ -498,17 +510,42 @@ function placeCamera(dt) {
   speedView += (widen - speedView) * ease(6);
   applyView();
 
-  // Gun sway, recoil, reload and swap.
+  // Gun sway, recoil and swap. The view model does the reload on top.
   recoil -= recoil * ease(13);
   const g = GUNS[gun];
-  const reloading = reloadTime > 0 ? Math.sin(Math.PI * (1 - reloadTime / g.reload)) : 0;
   const pump = g.pellets > 1 && fireWait[gun] > 0.3 && fireWait[gun] < 0.7 ? Math.sin((Math.PI * (fireWait[gun] - 0.3)) / 0.4) : 0;
-  hand.position.set(0.15 + Math.cos(bob) * 0.008 * running, -0.13 + Math.abs(Math.sin(bob)) * 0.01 * running - reloading * 0.16 - swapTime * 1.4 + Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)), -0.62 + recoil * 0.08 + pump * 0.07);
-  hand.rotation.set(recoil * 0.13 - reloading * 0.9 - pump * 0.12, 0.04, (player.sliding ? 0.35 : 0) + reloading * 0.4);
-  gunModels.forEach((m, i) => { m.visible = i === gun; });
+  hand.position.set(0.15 + Math.cos(bob) * 0.008 * running, -0.13 + Math.abs(Math.sin(bob)) * 0.01 * running - swapTime * 1.4 + Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)), -0.62 + recoil * 0.08 + pump * 0.07);
+  hand.rotation.set(recoil * 0.13 - pump * 0.12, 0.04, (player.sliding ? 0.35 : 0));
+  viewModel.update(dt, {
+    gun, reload: reloadTime > 0 ? 1 - reloadTime / g.reload : null, rounds: reloadRounds, pump,
+    charges: ammo[2], full: GUNS[2].clip,
+  });
   flashTime -= dt;
   muzzleFlash.visible = flashTime > 0;
   muzzleFlash.position.set(0, MUZZLE_HEIGHT[gun], -0.05);
+}
+
+const back = new THREE.Vector3();
+let fallen = null; // where the body lies, once you're knocked out
+/** Knocked out: step back out of your own eyes and watch yourself drop. */
+function watchFall(dt) {
+  if (outTime <= 0 || player.y < fallLimit) { fallen = null; figure.root.visible = false; return; }
+  if (!fallen) {
+    const ground = raycast(map.solids, { x: player.x, y: player.y + 0.1, z: player.z }, { x: 0, y: -1, z: 0 }, 60);
+    fallen = { body: { ...player, vx: 0, vy: 0, vz: 0, grounded: true, sliding: false, height: 1.8 }, time: 0, drop: 0, floor: ground ? player.y + 0.1 - ground.t : -Infinity };
+  }
+  const { body } = fallen;
+  fallen.time += dt;
+  if (body.y > fallen.floor) { fallen.drop += 22 * dt; body.y = Math.max(fallen.floor, body.y - fallen.drop * dt); }
+  figure.root.visible = true;
+  const k = Math.min(1, fallen.time / 0.5);
+  figure.update(body, { yaw, gun, down: k * k }, dt, time);
+  const chest = { x: body.x, y: body.y + 1, z: body.z }, out = Math.min(1, fallen.time / 0.7);
+  back.set(Math.sin(yaw) * 0.8 + Math.cos(yaw) * 0.5, 0.55, Math.cos(yaw) * 0.8 - Math.sin(yaw) * 0.5).normalize();
+  const room = raycast(map.solids, chest, back, 4.2)?.t ?? 4.2;
+  camera.position.copy(chest).addScaledVector(back, Math.max(0.4, Math.min(room - 0.25, 1 + 2.2 * out)));
+  camera.lookAt(chest.x, chest.y - 0.45, chest.z);
+  backdrop.sky.position.copy(camera.position);
 }
 
 const shown = {};
@@ -566,20 +603,36 @@ function advance(dt) {
     while (leftover >= STEP && playing) { simulate(STEP); leftover -= STEP; }
     if (!playing) { leftover = 0; return; } // the run just ended
     placeCamera(dt);
+    watchFall(dt);
     if (outTime <= 0) updateGun(dt);
     if (mode === 'waves') battle.update(dt, time); else targets.update(dt, time, player);
     updateHud();
   } else { // slow fly-around behind the menu
     camera.position.set(Math.sin(time * 0.08) * 78, 34, Math.cos(time * 0.08) * 78);
     camera.lookAt(0, 0, 0);
+    figure.root.visible = false;
+    portrait.figure.update(portrait.body, { yaw: Math.PI + 0.25 + Math.sin(time * 0.5) * 0.5, gun }, dt, time);
     backdrop.sky.position.copy(camera.position);
     if (mode === 'practice') targets.update(dt, time, camera.position);
   }
   if (playing || mode === 'practice') effects.update(dt); // a paused run stands still
   if (arena.update(time)) backdrop.sun.shadow.needsUpdate = true;
-  backdrop.update(time);
+  backdrop.update(time, camera.position);
+}
+/** Draws your character into the menu, with the same pixels as the game. */
+function drawPortrait() {
+  const { canvas } = portrait, w = canvas.width, h = canvas.height, size = renderer.getSize(new THREE.Vector2());
+  if (w > size.x || h > size.y) return;
+  portrait.camera.aspect = w / h; portrait.camera.updateProjectionMatrix();
+  screen.target.viewport.set(0, 0, w, h); screen.target.scissor.set(0, 0, w, h); screen.target.scissorTest = true;
+  screen.begin();
+  renderer.render(portrait.scene, portrait.camera);
+  screen.end();
+  screen.target.viewport.set(0, 0, size.x, size.y); screen.target.scissor.copy(screen.target.viewport); screen.target.scissorTest = false;
+  canvas.getContext('2d').drawImage(renderer.domElement, 0, size.y - h, w, h, 0, 0, w, h);
 }
 function render() {
+  if (!playing) drawPortrait();
   screen.begin();
   renderer.render(scene, camera);
   if (playing && outTime <= 0) { renderer.clearDepth(); renderer.render(handScene, handCamera); }
@@ -611,7 +664,8 @@ window.oopsie = {
   setHealth(v) { health = v; },
   hold(...codes) { keys.clear(); codes.forEach((c) => keys.add(c)); },
   trigger(on) { firing = firePressed = on; },
-  swapGun,
+  swapGun, reload,
+  setAmmo(v) { ammo[gun] = v; },
   stopLoop() { renderer.setAnimationLoop(null); },
   advance, render,
 };
