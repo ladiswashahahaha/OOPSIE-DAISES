@@ -12,7 +12,7 @@ const NAMES = [
   ['panel', 'neon', 'red', 'vent', 'crate', 'brick', 'cracked'],
   ['dirt', 'mossrock', 'edge', 'edgehazard', 'edgeribs', 'water', 'lava'],
 ];
-const GLOWING = { neon: 1.6, red: 1.2, lava: 1, acid: 0.8 };
+const GLOWING = { neon: 1.6, ember: 1.5, red: 1.2, lava: 1, acid: 0.8 };
 
 async function loadPixels(url) {
   const img = new Image();
@@ -41,8 +41,7 @@ function texture(pixels) {
 export async function loadArt() {
   const [sheet, guns] = await Promise.all([loadPixels(TILE_SHEET), loadPixels(GUN_SHEET)]);
   const tiles = {};
-  NAMES.forEach((row, y) => row.forEach((name, x) => {
-    const pixels = sheet.getImageData(x * SIZE, y * SIZE, SIZE, SIZE);
+  const add = (name, pixels) => {
     const material = new THREE.MeshLambertMaterial({ map: texture(pixels) });
     if (GLOWING[name]) { // only the bright, colourful pixels light up
       const glow = new ImageData(new Uint8ClampedArray(pixels.data), SIZE, SIZE);
@@ -55,6 +54,17 @@ export async function loadArt() {
       material.emissiveIntensity = GLOWING[name];
     }
     tiles[name] = material;
+  };
+  NAMES.forEach((row, y) => row.forEach((name, x) => {
+    const pixels = sheet.getImageData(x * SIZE, y * SIZE, SIZE, SIZE);
+    add(name, pixels);
+    if (name !== 'neon') return;
+    // The same light in orange. Blue is kept for things that launch you.
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const [r, , b] = pixels.data.slice(i, i + 3);
+      if (b - r > 50) { pixels.data[i] = b; pixels.data[i + 1] *= 0.62; pixels.data[i + 2] = r * 0.6; }
+    }
+    add('ember', pixels);
   }));
   return { tiles, guns: guns.getImageData(0, 0, guns.canvas.width, guns.canvas.height) };
 }
