@@ -23,6 +23,7 @@ const STAND = 1.8;
 const LOW = 1.05;
 const STEP = 0.5;
 const EPS = 1e-4;
+const CALM = { x: 0, y: 0, z: 0 };
 const COYOTE = 0.1; // you can still jump this long after leaving an edge
 
 export function createPlayer(spawn) {
@@ -159,10 +160,11 @@ export function stepPlayer(p, input, dt, map) {
   // Move in short hops so fast players never pass through walls.
   const onRamp = p.grounded && p.support?.ramp ? p.support : null;
   const climb = onRamp ? slopeOf(onRamp) * (onRamp.ramp.axis === 'x' ? p.vx : p.vz) : 0;
-  const hops = Math.max(1, Math.ceil((Math.hypot(p.vx, p.vz) * dt) / 0.4));
+  const wind = p.wind ?? CALM; // carries you along without changing your own speed
+  const hops = Math.max(1, Math.ceil((Math.hypot(p.vx + wind.x, p.vz + wind.z) * dt) / 0.4));
   for (let i = 0; i < hops; i++) {
-    moveAxis(p, solids, 'x', (p.vx * dt) / hops);
-    moveAxis(p, solids, 'z', (p.vz * dt) / hops);
+    moveAxis(p, solids, 'x', ((p.vx + wind.x) * dt) / hops);
+    moveAxis(p, solids, 'z', ((p.vz + wind.z) * dt) / hops);
   }
 
   if (p.grounded) {
@@ -180,7 +182,7 @@ export function stepPlayer(p, input, dt, map) {
     p.airTime += dt;
     p.support = null;
     p.vy -= GRAVITY * dt;
-    const ny = p.y + p.vy * dt;
+    const ny = p.y + (p.vy + wind.y) * dt;
     if (p.vy <= 0) {
       const ground = findGround(p, solids, p.y, ny);
       if (ground) {

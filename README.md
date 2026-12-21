@@ -23,11 +23,13 @@ JavaScript modules in files opened that way.
 | `js/guns.js` | Damage, fire rate, clip size and knockback for each gun, and air blaster recharge times |
 | `js/waves.js` | Waves mode: which enemies come when, and how fast it gets harder |
 | `js/enemies.js` | The four regular enemies: health, speed, damage and how they think |
-| `js/demolisher.js` | The boss: its health, attacks and timing |
-| `js/lavapit.js` | The boss arena |
+| `js/demolisher.js` | The first boss, the Demolisher: its health, attacks and timing |
+| `js/lavapit.js` | The Demolisher's arena |
+| `js/devourer.js` | The second boss, the Devourer: its health, attacks and timing |
+| `js/acidwell.js` | The Devourer's arena, and the platforms it can eat |
 | `js/battle.js` | Runs a game of waves mode: arrivals, explosions, moving between arenas |
 | `js/nav.js` | How enemies find their way around any map |
-| `js/enemymodels.js`, `js/bossmodel.js` | What the enemies and the boss look like |
+| `js/enemymodels.js`, `js/bossmodel.js`, `js/devourermodel.js` | What the enemies and the bosses look like |
 | `js/targets.js` | The practice daisies |
 | `assets/tiles.png`, `assets/guns.png` | The pixel art. Guns are turned into 3D from their pictures |
 | `js/scene.js`, `js/art.js`, `js/gunmodels.js`, `js/retro.js` | How the arena, guns and pixel look are drawn |

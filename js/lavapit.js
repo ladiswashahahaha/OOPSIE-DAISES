@@ -3,7 +3,7 @@
 import { SectionBuilder } from './mapgen.js';
 
 export function buildLavaPit() {
-  const map = { seed: 'THE LAVA PIT', boss: true, lavaLevel: -5, cells: [], solids: [], pads: [], spots: [], spawns: [], berths: [] };
+  const map = { seed: 'THE LAVA PIT', boss: 'demolisher', lavaLevel: -5, cells: [], solids: [], pads: [], spots: [], spawns: [], berths: [] };
   const themes = ['plates', 'steel', 'plates', 'concrete'];
   for (let turn = 0; turn < 4; turn++) {
     const b = new SectionBuilder(map, turn, 0, 0, themes[turn]);
