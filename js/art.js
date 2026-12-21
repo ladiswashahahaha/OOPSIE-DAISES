@@ -1,0 +1,58 @@
+// Loads the pixel art and turns it into textures.
+import * as THREE from 'three';
+
+const TILE_SHEET = 'assets/tiles.png';
+const GUN_SHEET = 'assets/guns.png';
+const SIZE = 32;
+// Where each tile sits in the sheet, left to right, top to bottom.
+const NAMES = [
+  ['concrete', 'striped', 'plates', 'rivets', 'rock', 'hazard', 'acid', 'grass'],
+  ['panel', 'neon', 'red', 'vent', 'crate', 'brick', 'cracked'],
+  ['dirt', 'mossrock', 'edge', 'edgehazard', 'edgeribs', 'water', 'lava'],
+];
+const GLOWING = { neon: 1.6, red: 1.2, lava: 1, acid: 0.8 };
+
+async function loadPixels(url) {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  return g;
+}
+
+function texture(pixels) {
+  const c = document.createElement('canvas');
+  c.width = c.height = SIZE;
+  c.getContext('2d').putImageData(pixels, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestMipmapLinearFilter;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Returns { tiles: { name: material }, guns: ImageData } */
+export async function loadArt() {
+  const [sheet, guns] = await Promise.all([loadPixels(TILE_SHEET), loadPixels(GUN_SHEET)]);
+  const tiles = {};
+  NAMES.forEach((row, y) => row.forEach((name, x) => {
+    const pixels = sheet.getImageData(x * SIZE, y * SIZE, SIZE, SIZE);
+    const material = new THREE.MeshLambertMaterial({ map: texture(pixels) });
+    if (GLOWING[name]) { // only the bright, colourful pixels light up
+      const glow = new ImageData(new Uint8ClampedArray(pixels.data), SIZE, SIZE);
+      for (let i = 0; i < glow.data.length; i += 4) {
+        const rgb = glow.data.slice(i, i + 3), hi = Math.max(...rgb), lo = Math.min(...rgb);
+        if (hi - lo < 90) glow.data.fill(0, i, i + 3);
+      }
+      material.emissiveMap = texture(glow);
+      material.emissive = new THREE.Color('#fff');
+      material.emissiveIntensity = GLOWING[name];
+    }
+    tiles[name] = material;
+  }));
+  return { tiles, guns: guns.getImageData(0, 0, guns.canvas.width, guns.canvas.height) };
+}

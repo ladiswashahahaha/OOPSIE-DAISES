@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { generateMap, SectionBuilder } from '../js/mapgen.js';
 import { SECTIONS } from '../js/sections.js';
 import { raycast, topAt } from '../js/world.js';
-import { createPlayer, stepPlayer, TUNING } from '../js/player.js';
+import { createPlayer, stepPlayer, pushPlayer, boostPlayer, TUNING } from '../js/player.js';
+import { GUNS } from '../js/guns.js';
 import { makeRng } from '../js/rng.js';
 
 const DT = 1 / 120;
@@ -88,7 +89,7 @@ test('sliding is faster than running, and hopping keeps the speed', () => {
   assert.ok(Math.abs(Math.hypot(p.vx, p.vz) - TUNING.runSpeed) < 0.1);
   run(p, { ...idle, forward: 1, slide: true }, flat, 0.1);
   const slide = Math.hypot(p.vx, p.vz);
-  assert.ok(slide > 13);
+  assert.ok(slide > TUNING.runSpeed + 3);
   run(p, { ...idle, forward: 1, jump: true }, flat, 2);
   assert.ok(Math.hypot(p.vx, p.vz) > slide - 1);
 });
@@ -107,7 +108,8 @@ test('random play never gets stuck inside anything', () => {
       const stuck = map.solids.find((s) => p.x > s.x0 + 0.01 && p.x < s.x1 - 0.01 && p.z > s.z0 + 0.01 && p.z < s.z1 - 0.01 &&
         topAt(s, p.x, p.z) > p.y + 0.02 && s.y0 < p.y + p.height - 0.02);
       assert.ok(!stuck, `seed ${i} step ${n}: at ${p.x},${p.y},${p.z} inside ${JSON.stringify(stuck)}`);
-      if (p.y < -14) p = createPlayer(rng.pick(map.spawns));
+      if (n % 97 === 0) boostPlayer(p, { x: 0.6, y: 0.8, z: 0 }, rng.range(0, 40));
+      if (p.y < -44) p = createPlayer(rng.pick(map.spawns));
     }
   }
 });
@@ -118,4 +120,53 @@ test('shots hit walls and ramps', () => {
   assert.equal(raycast([box], { x: 0, y: 1, z: 0 }, { x: 1, y: 0, z: 0 }).t, 5);
   assert.equal(raycast([box], { x: 0, y: 3, z: 0 }, { x: 1, y: 0, z: 0 }), null);
   assert.ok(Math.abs(raycast([ramp], { x: 1, y: 5, z: 0 }, { x: 0, y: -1, z: 0 }).t - 4) < 1e-6);
+});
+
+test('speed keeps climbing for as long as you keep hopping', () => {
+  const p = createPlayer({ x: 0, y: 0, z: 0 });
+  const huge = { solids: [{ ...flat.solids[0], x0: -1e6, x1: 1e6, z0: -1e6, z1: 1e6 }], pads: [] };
+  let last = 0;
+  for (let i = 0; i < 12; i++) {
+    run(p, { ...idle, forward: 1, jump: true }, huge, 5);
+    const speed = Math.hypot(p.vx, p.vz);
+    assert.ok(speed > last + 4, `stalled at ${speed}`);
+    last = speed;
+  }
+  assert.ok(last > 90);
+});
+
+// Hold a gun pointing straight down from high up and see what happens.
+const fallWith = (gun, seconds) => {
+  const p = createPlayer({ x: 0, y: 500, z: 0 });
+  p.grounded = false;
+  let wait = 0;
+  for (let t = 0; t < seconds; t += DT) {
+    wait -= DT;
+    if (gun && wait <= 0) { wait = gun.delay; if (gun.air) boostPlayer(p, { x: 0, y: 1, z: 0 }, gun.push); else pushPlayer(p, 0, gun.push, 0); }
+    stepPlayer(p, idle, DT, flat);
+  }
+  return p;
+};
+test('gun knockback: rifle slows a fall a little, shotgun lifts you but cannot hold you up', () => {
+  const [rifle, shotgun] = GUNS;
+  const free = 500 - fallWith(null, 2).y, slowed = 500 - fallWith(rifle, 2).y;
+  assert.ok(slowed < free * 0.9 && slowed > free * 0.65, `${slowed} of ${free}`);
+  assert.ok(fallWith(shotgun, 0.4).y > 502);
+  assert.ok(fallWith(shotgun, 4).y < 490);
+});
+
+test('three air blasts bring you back from far below the map, but not forever', () => {
+  const air = GUNS[2];
+  const p = createPlayer({ x: 0, y: 0, z: 0 });
+  p.grounded = false;
+  const space = { solids: [], pads: [] };
+  while (p.y > -22) stepPlayer(p, idle, DT, space);
+  let best = -Infinity;
+  for (let i = 0; i < 3; i++) { boostPlayer(p, { x: 0, y: 1, z: 0 }, air.push); run(p, idle, space, air.delay); }
+  for (let t = 0; t < 2; t += DT) { stepPlayer(p, idle, DT, space); best = Math.max(best, p.y); }
+  assert.ok(best > 3, `only reached ${best}`);
+  // Out of charges, waiting for each refill loses height.
+  p.y = 0; p.vy = air.push;
+  run(p, idle, space, air.air.refillAir);
+  assert.ok(p.y < 0);
 });

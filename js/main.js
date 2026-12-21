@@ -3,34 +3,37 @@ import * as THREE from 'three';
 import { generateMap } from './mapgen.js';
 import { randomSeedName } from './rng.js';
 import { raycast } from './world.js';
-import { createPlayer, stepPlayer, pushPlayer, eyeHeight } from './player.js';
-import { createBackdrop, buildArena, drawMinimap } from './scene.js';
-import { GUNS, buildGunModels } from './guns.js';
+import { createPlayer, stepPlayer, pushPlayer, boostPlayer, eyeHeight } from './player.js';
+import { createBackdrop, buildArena, drawMinimap, LAVA_LEVEL } from './scene.js';
+import { GUNS } from './guns.js';
+import { buildGunModels } from './gunmodels.js';
+import { loadArt } from './art.js';
+import { RetroScreen } from './retro.js';
 import { Targets } from './targets.js';
 import { Effects } from './effects.js';
 import { play, wakeAudio, setVolume } from './audio.js';
 
 const STEP = 1 / 120;
-const FALL_LIMIT = -14;
+const FALL_LIMIT = LAVA_LEVEL + 1.5;
 const TARGET_COUNT = 16;
 const $ = (id) => document.getElementById(id);
 
 // ---------- Settings, remembered between visits ----------
-const settings = { sensitivity: 1, fov: 95, volume: 0.5 };
-try { Object.assign(settings, JSON.parse(localStorage.getItem('oopsie-settings'))); } catch { /* storage may be blocked */ }
+const settings = { sensitivity: 1, fov: 100, volume: 0.5, pixels: 2.5 };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('oopsie-settings-2'))); } catch { /* storage may be blocked */ }
 for (const name of Object.keys(settings)) {
   $(name).value = settings[name];
   $(name).addEventListener('input', () => {
     settings[name] = Number($(name).value);
     applySettings();
-    try { localStorage.setItem('oopsie-settings', JSON.stringify(settings)); } catch { /* fine */ }
+    try { localStorage.setItem('oopsie-settings-2', JSON.stringify(settings)); } catch { /* fine */ }
   });
 }
 
 // ---------- Graphics ----------
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
 } catch (error) {
   $('play').textContent = "Can't start";
   $('notice').textContent = '3D graphics are switched off in this browser. Try Chrome, Edge or Firefox with hardware acceleration on.';
@@ -39,9 +42,15 @@ try {
 renderer.autoClear = false;
 renderer.shadowMap.enabled = true;
 const scene = new THREE.Scene();
+const screen = new RetroScreen(renderer);
 const camera = new THREE.PerspectiveCamera(95, 1, 0.08, 900);
 camera.rotation.order = 'YXZ';
-const backdrop = createBackdrop(scene);
+const art = await loadArt().catch((error) => {
+  $('play').textContent = "Can't start";
+  $('notice').textContent = "The artwork didn't load. Refresh the page to try again.";
+  throw error;
+});
+const backdrop = createBackdrop(scene, art.tiles);
 const effects = new Effects(scene);
 const targets = new Targets(scene, TARGET_COUNT);
 
@@ -50,28 +59,31 @@ const handScene = new THREE.Scene();
 const handCamera = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
 const handSun = new THREE.DirectionalLight('#fff3d6', 2.2);
 handSun.position.set(1, 2, 1.5);
-handScene.add(new THREE.HemisphereLight('#ffffff', '#c9a5b8', 2.2), handSun);
+handScene.add(new THREE.HemisphereLight('#e6e0ff', '#ff8a60', 2.4), handSun);
 const hand = new THREE.Group();
-const gunModels = buildGunModels();
+const gunModels = buildGunModels(art.guns);
 hand.add(...gunModels);
-const muzzleFlash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: '#fff3a0' }));
+const MUZZLE_HEIGHT = [0.08, 0.12, 0.08];
+const muzzleFlash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.055, 0), new THREE.MeshBasicMaterial({ color: '#fff3a0' }));
 hand.add(muzzleFlash);
-hand.scale.setScalar(0.62);
+hand.scale.setScalar(0.55);
 handScene.add(hand);
 
+let speedView = 0; // the view widens as you go faster
+function applyView() {
+  // The setting is side to side on a 16:9 screen; three.js wants top to bottom.
+  const wide = Math.min(140, settings.fov + speedView);
+  camera.fov = 2 * Math.atan(Math.tan((wide * Math.PI) / 360) * (9 / 16)) * (180 / Math.PI);
+  camera.updateProjectionMatrix();
+}
 function applySettings() {
   camera.aspect = handCamera.aspect = innerWidth / innerHeight;
-  // The setting is side to side on a 16:9 screen; three.js wants top to bottom.
-  camera.fov = 2 * Math.atan(Math.tan((settings.fov * Math.PI) / 360) * (9 / 16)) * (180 / Math.PI);
-  camera.updateProjectionMatrix();
+  screen.setSize(innerWidth, innerHeight, settings.pixels);
+  applyView();
   handCamera.updateProjectionMatrix();
   setVolume(settings.volume);
 }
-function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-  renderer.setSize(innerWidth, innerHeight, false);
-  applySettings();
-}
+const resize = applySettings;
 addEventListener('resize', resize);
 resize();
 
@@ -79,23 +91,21 @@ resize();
 let map, arena, player, previous;
 let playing = false, time = 0, leftover = 0;
 let yaw = 0, pitch = 0;
-let health = 100, sinceHurt = 10, jamTick = 0, outTime = 0;
+let health = 100, sinceHurt = 10, burnTick = 0, outTime = 0;
 let popped = 0, oopsies = 0;
 let gun = 0, fireWait = 0, reloadTime = 0, swapTime = 0;
 let recoil = 0, stepSmooth = 0, bob = 0, tilt = 0, eye = 1.6;
 const ammo = GUNS.map((g) => g.clip);
-const bulbs = [];
 const keys = new Set();
 let firing = false, firePressed = false;
 
 function loadMap(seed) {
   arena?.dispose();
   map = generateMap(seed);
-  arena = buildArena(map);
+  arena = buildArena(map, art.tiles);
   scene.add(arena.group);
   backdrop.sun.shadow.needsUpdate = true;
   targets.reset(map);
-  while (bulbs.length) scene.remove(bulbs.pop().mesh);
   spawn();
   for (const t of targets.list) targets.grow(t, player);
   drawMinimap($('minimap'), map);
@@ -177,7 +187,7 @@ function swapGun(index) {
   play('reload');
 }
 function reload() {
-  if (reloadTime > 0 || ammo[gun] === GUNS[gun].clip) return;
+  if (GUNS[gun].air || reloadTime > 0 || ammo[gun] === GUNS[gun].clip) return;
   reloadTime = GUNS[gun].reload;
   play('reload');
 }
@@ -189,6 +199,9 @@ function muzzlePoint() {
 
 function updateGun(dt) {
   const g = GUNS[gun];
+  GUNS.forEach((other, i) => { // charges refill even while the gun is put away
+    if (other.air) ammo[i] = Math.min(other.clip, ammo[i] + dt / (player.grounded ? other.air.refillGround : other.air.refillAir));
+  });
   fireWait -= dt;
   swapTime = Math.max(0, swapTime - dt);
   if (reloadTime > 0) {
@@ -197,7 +210,7 @@ function updateGun(dt) {
   }
   const wants = g.auto ? firing || firePressed : firePressed;
   if (wants && fireWait <= 0 && reloadTime <= 0) {
-    if (ammo[gun] > 0) fire(g); else reload();
+    if (ammo[gun] >= 1) fire(g); else if (g.air) { play('empty'); fireWait = 0.15; } else reload();
     firePressed = false;
   }
   // A click just before the gun is ready still counts; an older one doesn't.
@@ -213,7 +226,7 @@ function fire(g) {
   camera.matrixWorld.extractBasis(right, up, aim);
   aim.negate();
   from.copy(camera.position);
-  if (g.projectile) launchBulb(g.projectile);
+  if (g.air) blastAir(g.air);
   else {
     const hits = new Map();
     for (let i = 0; i < g.pellets; i++) {
@@ -224,14 +237,20 @@ function fire(g) {
       const end = from.clone().addScaledVector(dir, hit?.t ?? wall?.t ?? 200);
       effects.tracer(muzzlePoint(), end);
       if (hit) {
-        const sum = hits.get(hit.target) ?? { damage: 0, crit: false, at: end };
-        sum.damage += g.damage * (hit.crit ? 1.5 : 1); sum.crit ||= hit.crit;
+        const sum = hits.get(hit.target) ?? { damage: 0, crit: false, at: end, shots: 0 };
+        sum.damage += g.damage * (hit.crit ? 1.5 : 1); sum.crit ||= hit.crit; sum.shots++;
         hits.set(hit.target, sum);
-      } else if (wall) effects.burst(end, ['#ffffff', '#ffe07a'], 3, 3, 0.6);
+      } else if (wall) effects.burst(end, ['#ffffff', '#ffb13d', '#77748a'], 3, 3, 0.6);
     }
-    for (const [target, sum] of hits) hurtTarget(target, sum.damage, sum.crit, sum.at);
+    for (const [target, sum] of hits) {
+      const shove = g.shove * sum.shots;
+      pushPlayer(target.body, aim.x * shove, 0, aim.z * shove);
+      hurtTarget(target, sum.damage, sum.crit, sum.at);
+    }
   }
-  if (g.push) pushPlayer(player, -aim.x * g.push, Math.max(0, -aim.y * g.push * 1.4), -aim.z * g.push);
+  const back = { x: -aim.x, y: -aim.y, z: -aim.z };
+  if (g.air) boostPlayer(player, back, g.push);
+  else pushPlayer(player, back.x * g.push, back.y * g.push, back.z * g.push);
   recoil = Math.min(1.6, recoil + (g.auto ? 0.35 : 1));
   pitch = Math.min(1.55, pitch + g.kick);
   yaw += (Math.random() - 0.5) * g.kick * 0.6;
@@ -242,12 +261,13 @@ function fire(g) {
 }
 let flashTime = 0;
 
+const GORE = ['#c1121f', '#8a0a14', '#e9e0d2', '#e9e0d2', '#e0a020', '#3d7a34'];
 function hurtTarget(target, damage, crit, at) {
   const centre = targets.centre(target);
   const died = targets.damage(target, damage);
   play(died ? 'pop' : crit ? 'crit' : 'hit');
-  effects.burst(at, ['#ffffff', '#ffc928'], 5, 4);
-  if (died) { popped++; effects.burst(centre, ['#ffffff', '#ffffff', '#ffc928', '#3fa34d', '#e2743b'], 34, 8, 1.7); }
+  effects.burst(at, ['#c1121f', '#8a0a14', '#e9e0d2'], 6, 4);
+  if (died) { popped++; effects.burst(centre, GORE, 46, 10, 1.8); }
   $('hitmark').animate([{ opacity: 1, transform: `scale(${died ? 1.7 : 1})` }, { opacity: 0, transform: 'scale(.8)' }], died ? 280 : 150);
   showNumber(Math.round(damage), crit, at);
 }
@@ -263,57 +283,28 @@ function showNumber(amount, crit, at) {
   el.animate([{ transform: `translate(${x}px,${y}px)`, opacity: 1 }, { transform: `translate(${x + 12}px,${y - 55}px)`, opacity: 0 }], { duration: 650, easing: 'ease-out' }).onfinish = () => el.remove();
 }
 
-const bulbGeometry = new THREE.SphereGeometry(0.2, 14, 10), bulbMaterial = new THREE.MeshLambertMaterial({ color: '#ff6b9d', emissive: '#ff6b9d', emissiveIntensity: 0.4 });
-function launchBulb(spec) {
-  const mesh = new THREE.Mesh(bulbGeometry, bulbMaterial);
-  // Start at your eye so it flies exactly where you aim, even up against a wall.
-  mesh.position.copy(from);
-  mesh.visible = false;
-  scene.add(mesh);
-  bulbs.push({ mesh, spec, velocity: aim.clone().multiplyScalar(spec.speed), age: 0 });
-}
-function updateBulbs(dt) {
-  for (let i = bulbs.length - 1; i >= 0; i--) {
-    const b = bulbs[i];
-    b.age += dt;
-    b.velocity.y -= b.spec.gravity * dt;
-    const dir = b.velocity.clone().normalize(), dist = b.velocity.length() * dt;
-    const at = b.mesh.position;
-    const wall = raycast(map.solids, at, dir, dist);
-    const hit = targets.hit(at, dir, wall?.t ?? dist);
-    const t = hit?.t ?? wall?.t;
-    if (t === undefined && b.age < 6) {
-      at.addScaledVector(dir, dist);
-      b.mesh.visible = b.age > 0.04;
-      continue;
-    }
-    if (t !== undefined) { at.addScaledVector(dir, Math.max(0, t - 0.05)); explode(at, b.spec, hit?.target); }
-    scene.remove(b.mesh);
-    bulbs.splice(i, 1);
-  }
-}
-function explode(at, spec, direct) {
-  effects.blast(at, spec.radius);
-  play('boom');
-  const strength = (point) => {
-    const d = Math.hypot(point.x - at.x, point.y - at.y, point.z - at.z);
-    if (d > spec.radius) return 0;
-    const toward = { x: (point.x - at.x) / (d || 1), y: (point.y - at.y) / (d || 1), z: (point.z - at.z) / (d || 1) };
-    if (d > 0.3 && raycast(map.solids, at, toward, d - 0.1)) return 0; // behind a wall
-    return 1 - 0.65 * (d / spec.radius);
-  };
+function blastAir(spec) {
+  effects.airBlast(muzzlePoint(), aim, spec.range);
   for (const t of targets.list) {
     if (!t.alive) continue;
-    const s = t === direct ? 1 : strength(targets.centre(t));
-    if (s) hurtTarget(t, spec.damage * s, t === direct, targets.centre(t));
+    const c = targets.centre(t);
+    const to = new THREE.Vector3(c.x - from.x, c.y - 0.6 - from.y, c.z - from.z), dist = to.length();
+    to.normalize();
+    if (dist > spec.range || (dist > 1.5 && to.dot(aim) < spec.width)) continue;
+    if (raycast(map.solids, from, to, dist - 0.3)) continue; // behind a wall
+    const force = spec.force * (1 - 0.5 * (dist / spec.range));
+    boostPlayer(t.body, aim, force);
+    pushPlayer(t.body, 0, 6, 0);
+    t.flashTime = 0.12;
+    play('shoved');
   }
-  // Bulb jumping: your own blast throws you but doesn't hurt.
-  const middle = { x: player.x, y: player.y + player.height * 0.6, z: player.z };
-  const s = strength(middle);
-  if (s) {
-    const dx = middle.x - at.x, dy = middle.y - at.y, dz = middle.z - at.z, l = Math.hypot(dx, dy, dz) || 1;
-    pushPlayer(player, (dx / l) * spec.push * s, Math.max(0.35, dy / l) * spec.push * s, (dz / l) * spec.push * s);
-  }
+}
+function lostTarget(t) { // fell or was blown into the lava
+  const at = targets.centre(t);
+  targets.damage(t, Infinity);
+  popped++;
+  play('pop');
+  effects.burst(at, GORE, 30, 9, 1.8);
 }
 
 // ---------- Main loop ----------
@@ -329,6 +320,7 @@ function readInput() {
 }
 
 function simulate(dt) {
+  targets.step(dt, map, FALL_LIMIT, lostTarget);
   if (outTime > 0) {
     outTime -= dt;
     if (outTime <= 0) spawn();
@@ -338,22 +330,22 @@ function simulate(dt) {
   stepPlayer(player, readInput(), dt, map);
   for (const e of player.events) {
     play(e);
-    if (e === 'pad') effects.burst(player, ['#7dffea', '#ffffff', '#b18cff'], 16, 6);
-    if (e === 'landHard') { stepSmooth -= 0.35; effects.burst(player, ['#ffffff', '#d9f7c5'], 10, 4); }
+    if (e === 'pad') effects.burst(player, ['#4fd0ff', '#ffffff'], 16, 6);
+    if (e === 'landHard') { stepSmooth -= 0.35; effects.burst(player, ['#8d8aa0', '#5b586e'], 10, 4); }
   }
   player.events.length = 0;
   stepSmooth -= player.stepUp; player.stepUp = 0;
 
   sinceHurt += dt;
-  jamTick -= dt;
-  if (player.grounded && player.support?.hazard && jamTick <= 0) {
-    jamTick = 0.4; sinceHurt = 0; health -= 15;
+  burnTick -= dt;
+  if (player.grounded && player.support?.hazard && burnTick <= 0) {
+    burnTick = 0.4; sinceHurt = 0; health -= 15;
     play('burn');
-    effects.burst(player, ['#ff3355', '#ff8fa3'], 12, 5);
+    effects.burst(player, ['#ff5a1f', '#ffd23f'], 12, 5);
     $('hurt').animate([{ opacity: 0.9 }, { opacity: 0 }], 380);
   }
   if (sinceHurt > 3) health = Math.min(100, health + 15 * dt);
-  if (health <= 0) knockOut('JAMMED!');
+  if (health <= 0) knockOut('MELTED!');
   else if (player.y < FALL_LIMIT) knockOut('OOPSIE!');
 }
 
@@ -375,16 +367,21 @@ function placeCamera(dt) {
   camera.rotation.set(pitch, yaw, tilt);
   backdrop.sky.position.copy(camera.position);
 
+  const widen = Math.min(28, Math.max(0, Math.hypot(speed, player.vy * 0.5) - 11) * 0.7);
+  speedView += (widen - speedView) * ease(6);
+  applyView();
+
   // Gun sway, recoil, reload and swap.
   recoil -= recoil * ease(13);
   const g = GUNS[gun];
   const reloading = reloadTime > 0 ? Math.sin(Math.PI * (1 - reloadTime / g.reload)) : 0;
-  hand.position.set(0.2 + Math.cos(bob) * 0.008 * running, -0.17 + Math.abs(Math.sin(bob)) * 0.01 * running - reloading * 0.16 - swapTime * 1.4 + Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)), -0.5 + recoil * 0.07);
-  hand.rotation.set(recoil * 0.13 - reloading * 0.9, 0.06, (player.sliding ? 0.35 : 0) + reloading * 0.4);
+  const pump = g.pellets > 1 && fireWait > 0.3 && fireWait < 0.7 ? Math.sin((Math.PI * (fireWait - 0.3)) / 0.4) : 0;
+  hand.position.set(0.12 + Math.cos(bob) * 0.008 * running, -0.13 + Math.abs(Math.sin(bob)) * 0.01 * running - reloading * 0.16 - swapTime * 1.4 + Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)), -0.62 + recoil * 0.08 + pump * 0.07);
+  hand.rotation.set(recoil * 0.13 - reloading * 0.9 - pump * 0.12, 0.34, (player.sliding ? 0.35 : 0) + reloading * 0.4);
   gunModels.forEach((m, i) => { m.visible = i === gun; });
   flashTime -= dt;
   muzzleFlash.visible = flashTime > 0;
-  muzzleFlash.position.set(0, 0.02, -gunModels[gun].userData.muzzle);
+  muzzleFlash.position.set(0, MUZZLE_HEIGHT[gun], -0.05);
 }
 
 const shown = {};
@@ -400,13 +397,13 @@ function updateHud() {
     $('health').classList.toggle('low', v < 35);
   });
   show('speed', Math.round(speed * 3.6), (v) => { $('speed').textContent = `${v} km/h`; });
-  show('ammo', reloadTime > 0 ? 'Reloading' : `${ammo[gun]}/${GUNS[gun].clip}`, (v) => {
+  show('ammo', reloadTime > 0 ? 'RELOADING' : `${Math.floor(ammo[gun])}/${GUNS[gun].clip}`, (v) => {
     const [now, clip] = v.split('/');
     $('ammo').replaceChildren(clip ? now : Object.assign(document.createElement('small'), { textContent: now }), clip ? Object.assign(document.createElement('small'), { textContent: ` / ${clip}` }) : '');
   });
   show('gun', gun, (v) => [...$('guns').children].forEach((li, i) => li.classList.toggle('on', i === v)));
-  show('gap', Math.round(4 + GUNS[gun].spread * 260 + recoil * 7), (v) => $('crosshair').style.setProperty('--gap', `${v}px`));
-  show('lines', Math.round(Math.max(0, Math.min(1, (speed - 12) / 10)) * 20) / 40, (v) => { $('speedlines').style.opacity = v; });
+  show('gap', Math.round(4 + (GUNS[gun].spread ?? 0.05) * 260 + recoil * 7), (v) => $('crosshair').style.setProperty('--gap', `${v}px`));
+  show('lines', Math.round(Math.max(0, Math.min(1, (speed - 13) / 18)) * 20) / 40, (v) => { $('speedlines').style.opacity = v; });
 }
 
 function advance(dt) {
@@ -416,22 +413,23 @@ function advance(dt) {
     while (leftover >= STEP) { simulate(STEP); leftover -= STEP; }
     placeCamera(dt);
     if (outTime <= 0) updateGun(dt);
-    updateBulbs(dt);
     targets.update(dt, time, player);
     updateHud();
   } else { // slow fly-around behind the menu
-    camera.position.set(Math.sin(time * 0.08) * 72, 40, Math.cos(time * 0.08) * 72);
+    camera.position.set(Math.sin(time * 0.08) * 78, 34, Math.cos(time * 0.08) * 78);
     camera.lookAt(0, 0, 0);
     backdrop.sky.position.copy(camera.position);
     targets.update(dt, time, camera.position);
   }
   effects.update(dt);
   arena.update(time);
+  backdrop.update(time);
 }
 function render() {
-  renderer.clear();
+  screen.begin();
   renderer.render(scene, camera);
   if (playing && outTime <= 0) { renderer.clearDepth(); renderer.render(handScene, handCamera); }
+  screen.end();
 }
 
 let last = performance.now();

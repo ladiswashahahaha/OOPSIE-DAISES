@@ -1,25 +1,25 @@
-// Petals, tracers and explosions. All reused from fixed pools, so firing never stutters.
+// Debris, tracers and air blasts. All reused from fixed pools, so firing never stutters.
 import * as THREE from 'three';
 
-const BITS = 500, TRACERS = 48, BLASTS = 8;
+const BITS = 500, TRACERS = 48, BLASTS = 12;
 
 export class Effects {
   constructor(scene) {
     this.bits = Array.from({ length: BITS }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), spin: new THREE.Euler(), size: 1 }));
-    this.bitMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 6, 5).scale(1, 0.35, 0.65), new THREE.MeshLambertMaterial(), BITS);
+    this.bitMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 0.13, 0.13), new THREE.MeshLambertMaterial({ emissive: '#442222' }), BITS);
     this.bitMesh.frustumCulled = false;
     for (let i = 0; i < BITS; i++) this.bitMesh.setColorAt(i, new THREE.Color('#fff'));
     this.nextBit = 0;
     this.tracers = Array.from({ length: TRACERS }, () => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 1), new THREE.MeshBasicMaterial({ color: '#fff6b0', transparent: true }));
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 1), new THREE.MeshBasicMaterial({ color: '#ffc04a', transparent: true }));
       mesh.visible = false; scene.add(mesh);
       return { mesh, life: 0 };
     });
     this.nextTracer = 0;
     this.blasts = Array.from({ length: BLASTS }, () => {
-      const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, depthWrite: false }));
+      const mesh = new THREE.Mesh(new THREE.TorusGeometry(1, 0.09, 4, 14), new THREE.MeshBasicMaterial({ color: '#8fe6ff', transparent: true, depthWrite: false }));
       mesh.visible = false; scene.add(mesh);
-      return { mesh, life: 0, radius: 1 };
+      return { mesh, life: 0, range: 1, from: new THREE.Vector3(), dir: new THREE.Vector3() };
     });
     this.nextBlast = 0;
     scene.add(this.bitMesh);
@@ -45,10 +45,21 @@ export class Effects {
     t.mesh.scale.set(1, 1, from.distanceTo(to));
     t.mesh.visible = true; t.life = 0.07;
   }
-  blast(at, radius) {
-    const b = this.blasts[this.nextBlast]; this.nextBlast = (this.nextBlast + 1) % BLASTS;
-    b.mesh.position.copy(at); b.mesh.visible = true; b.life = 0.28; b.radius = radius;
-    this.burst(at, ['#ff6b9d', '#ffd23f', '#ffffff', '#ff8c42'], 45, 12, 1.8);
+  /** Three rings that fly out and widen, showing the reach of an air blast. */
+  airBlast(from, dir, range) {
+    for (let i = 0; i < 3; i++) {
+      const b = this.blasts[this.nextBlast]; this.nextBlast = (this.nextBlast + 1) % BLASTS;
+      b.from.copy(from); b.dir.copy(dir); b.range = range * (0.45 + i * 0.275);
+      b.mesh.position.copy(from);
+      b.mesh.lookAt(b.mesh.position.clone().add(dir));
+      b.life = 0.3;
+    }
+    for (let i = 0; i < 26; i++) {
+      const n = this.nextBit;
+      this.burst(from, ['#ffffff', '#8fe6ff', '#c8c6d8'], 1, 3, 0.8);
+      this.bits[n].v.addScaledVector(dir, 14 + Math.random() * 16);
+      this.bits[n].life *= 0.5;
+    }
   }
   update(dt) {
     this.bits.forEach((b, i) => {
@@ -67,11 +78,13 @@ export class Effects {
       t.life -= dt; t.mesh.material.opacity = Math.max(0, t.life / 0.07); t.mesh.visible = t.life > 0;
     }
     for (const b of this.blasts) {
-      if (!b.mesh.visible) continue;
       b.life -= dt;
-      const k = 1 - Math.max(0, b.life / 0.28);
-      b.mesh.scale.setScalar(b.radius * (0.25 + 0.75 * Math.sqrt(k)));
-      b.mesh.material.opacity = 0.75 * (1 - k); b.mesh.visible = b.life > 0;
+      b.mesh.visible = b.life > 0;
+      if (b.life <= 0) continue;
+      const k = 1 - b.life / 0.3, out = Math.sqrt(k) * b.range;
+      b.mesh.position.copy(b.from).addScaledVector(b.dir, 0.8 + out);
+      b.mesh.scale.setScalar(0.3 + out * 0.42);
+      b.mesh.material.opacity = 0.9 * (1 - k);
     }
   }
 }
