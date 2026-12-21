@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateMap, SectionBuilder } from '../js/mapgen.js';
-import { SECTIONS } from '../js/sections.js';
+import { CENTRES, SIDES, CORNER_PIECES, CONNECTORS } from '../js/sections.js';
+import { Nav } from '../js/nav.js';
 import { raycast, topAt } from '../js/world.js';
 import { createPlayer, stepPlayer, pushPlayer, boostPlayer, TUNING } from '../js/player.js';
 import { GUNS } from '../js/guns.js';
@@ -14,53 +15,32 @@ const idle = { forward: 0, right: 0, jump: false, slide: false, yaw: 0 };
 const flat = { solids: [{ x0: -500, x1: 500, y0: -3, y1: 0, z0: -500, z1: 500, ramp: null }], pads: [] };
 const run = (p, input, map, seconds) => { for (let t = 0; t < seconds; t += DT) stepPlayer(p, input, DT, map); };
 
+const SECTIONS = [...CENTRES, ...SIDES, ...CORNER_PIECES];
 const buildSection = (section, turns) => {
   const map = { solids: [], pads: [], spots: [] };
   section.build(new SectionBuilder(map, turns, 0, 0));
   return map;
 };
-const surfaceAt = (map, x, z) => {
-  const tops = [];
-  for (const s of map.solids) {
-    if (s.hazard || x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue;
-    const y = topAt(s, x, z);
-    const blocked = map.solids.some((o) => o !== s && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 &&
-      topAt(o, x, z) > y + 0.01 && o.y0 < y + 1.8);
-    if (!blocked) tops.push(y);
-  }
-  return tops;
-};
-// Every place you can get to on foot, by short jumps, or by jump pad.
-const reachable = (map) => {
-  const nodes = [];
-  for (let x = -14.5; x < 15; x++) for (let z = -14.5; z < 15; z++) for (const y of surfaceAt(map, x, z)) nodes.push({ x, y, z });
-  const near = (p, r) => nodes.filter((n) => !n.seen && Math.hypot(n.x - p.x, n.z - p.z) <= r);
-  const queue = near({ x: 0.5, z: 14.5 }, 0.1).filter((n) => n.y === 0);
-  queue.forEach((n) => { n.seen = true; });
-  const visit = (n) => { n.seen = true; queue.push(n); };
-  while (queue.length) {
-    const c = queue.pop();
-    near(c, 3.6).filter((n) => n.y <= c.y + 1.31).forEach(visit);
-    for (const pad of map.pads) {
-      if (Math.hypot(pad.x - c.x, pad.z - c.z) < 1.3 && Math.abs(pad.y - c.y) < 0.1) {
-        near(pad.to, 1).filter((n) => Math.abs(n.y - pad.to.y) < 0.1).forEach(visit);
-      }
-    }
-  }
-  return nodes.filter((n) => n.seen);
-};
-
 for (const section of SECTIONS) {
-  test(`section "${section.name}" fits next to any other`, () => {
+  test(`"${section.name}" joins its neighbours, and every spot on it can be reached and left`, () => {
+    const doors = CENTRES.includes(section) ? [[0, 1], [0, -1], [1, 0], [-1, 0]] : SIDES.includes(section) ? [[0, -1], [1, 0], [-1, 0]] : [[0, -1], [-1, 0]];
+    const starts = SIDES.includes(section) ? [[0, -10]] : CORNER_PIECES.includes(section) ? [[-12.5, -12.5]] : [];
     for (let turns = 0; turns < 4; turns++) {
-      const map = buildSection(section, turns);
-      const seen = reachable(map);
-      for (let i = -3.5; i <= 3.5; i++) for (const [x, z] of [[i, 14.5], [i, -14.5], [14.5, i], [-14.5, i]]) {
-        assert.ok(seen.some((n) => n.x === x && n.z === z && n.y === 0), `entrance closed at ${x},${z}`);
+      const map = buildSection(section, turns), nav = new Nav(map), turned = new SectionBuilder(map, turns, 0, 0);
+      const places = map.spots.map((s) => [s.x, s.y, s.z]);
+      for (const [dx, dz] of doors) for (const t of [-6.5, -3, 0, 3, 6.5]) {
+        const [x, z] = turned.point(dx * 16.7 + dz * t, dz * 16.7 + dx * t);
+        places.push([x, 0, z]);
       }
-      for (const s of map.spots) {
-        assert.ok(surfaceAt(map, s.x, s.z).some((y) => Math.abs(y - s.y) < 0.01), `spot ${JSON.stringify(s)} is not on a surface`);
-        assert.ok(seen.some((n) => Math.hypot(n.x - s.x, n.z - s.z) < 1.1 && Math.abs(n.y - s.y) < 0.6), `spot ${JSON.stringify(s)} unreachable`);
+      for (const s of starts) { const [x, z] = turned.point(...s); places.push([x, 0, z]); }
+      const nodes = places.map(([x, y, z]) => {
+        const n = nav.locate(x, y, z);
+        assert.ok(n && Math.abs(n.y - y) < 0.6 && Math.hypot(n.x - x, n.z - z) < 1.6, `nowhere to stand at ${x},${y},${z}`);
+        return n;
+      });
+      for (const goal of nodes) {
+        nav.aimAt(goal);
+        nodes.forEach((n, i) => assert.ok(nav.dist[n.id] < Infinity, `no way from ${places[i]} to ${goal.x},${goal.y},${goal.z}`));
       }
     }
   });
@@ -79,6 +59,31 @@ for (const section of SECTIONS) {
     }
   });
 }
+
+test('every bridge can be walked both ways, level or sloped', () => {
+  for (const bridge of CONNECTORS) for (const rise of [0, 5, -5]) for (const way of [1, -1]) {
+    const map = { solids: [{ x0: -20, x1: 20, y0: -3, y1: Math.max(0, -rise), z0: -30, z1: -5, kind: 'floor', ramp: null }, { x0: -20, x1: 20, y0: -3, y1: Math.max(0, rise), z0: 5, z1: 30, kind: 'floor', ramp: null }], pads: [], spots: [] };
+    bridge.build(new SectionBuilder(map, 0, 0, 0), rise);
+    const p = createPlayer({ x: 4, y: way > 0 ? Math.max(0, -rise) : Math.max(0, rise), z: -9 * way });
+    run(p, { ...idle, forward: 1, yaw: way > 0 ? Math.PI : 0 }, map, 2.5);
+    assert.ok(p.z * way > 8 && Math.abs(p.y - (way > 0 ? Math.max(0, rise) : Math.max(0, -rise))) < 0.1, `${bridge.name}, rise ${rise}: ended at ${p.y},${p.z}`);
+  }
+});
+
+test('maps are never flat, and every start looks at the landmark', () => {
+  for (let i = 0; i < 40; i++) {
+    const map = generateMap(`depth-${i}`), heights = map.cells.map((c) => c.y);
+    assert.ok(Math.max(...heights) - Math.min(...heights) >= 5);
+    const peak = map.solids.reduce((a, b) => (b.y1 > a.y1 ? b : a));
+    assert.ok(peak.kind === 'spire' && Math.abs(peak.x0 + peak.x1) < 0.1 && Math.abs(peak.z0 + peak.z1) < 0.1);
+    for (const s of map.spawns) {
+      const d = Math.hypot(s.x, s.z);
+      assert.ok((-Math.sin(s.yaw) * -s.x - Math.cos(s.yaw) * -s.z) / d > 0.99);
+      const wall = raycast(map.solids, { x: s.x, y: s.y + 1.6, z: s.z }, { x: -Math.sin(s.yaw), y: 0, z: -Math.cos(s.yaw) }, 4);
+      assert.ok(!wall, `${map.seed}: a start faces a wall`);
+    }
+  }
+});
 
 test('the same seed gives the same map and different seeds differ', () => {
   assert.deepEqual(generateMap('goose'), generateMap('goose'));
@@ -111,7 +116,7 @@ test('random play never gets stuck inside anything', () => {
         topAt(s, p.x, p.z) > p.y + 0.02 && s.y0 < p.y + p.height - 0.02);
       assert.ok(!stuck, `seed ${i} step ${n}: at ${p.x},${p.y},${p.z} inside ${JSON.stringify(stuck)}`);
       if (n % 97 === 0) boostPlayer(p, { x: 0.6, y: 0.8, z: 0 }, rng.range(0, 40));
-      if (p.y < -44) p = createPlayer(rng.pick(map.spawns));
+      if (p.y < -58) p = createPlayer(rng.pick(map.spawns));
     }
   }
 });

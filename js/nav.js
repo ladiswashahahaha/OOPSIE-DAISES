@@ -38,7 +38,7 @@ export class Nav {
   ground(x, z, y) {
     let best = -Infinity, hazard = false;
     for (const s of this.solidsIn(this.cx(x), this.cz(z)) ?? []) {
-      if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue;
+      if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1 || s.kind === 'rock') continue; // the ragged rim is no place to run
       const top = topAt(s, x, z);
       if (top <= y + STEP && top > best) { best = top; hazard = !!s.hazard; }
     }
@@ -55,7 +55,7 @@ export class Nav {
       const x = this.x0 + (cx + 0.5) * CELL, z = this.z0 + (cz + 0.5) * CELL;
       const tops = new Set();
       for (const s of this.solidsIn(cx, cz)) {
-        if (!s.hazard && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) tops.add(topAt(s, x, z));
+        if (!s.hazard && s.kind !== 'rock' && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) tops.add(topAt(s, x, z));
       }
       for (const y of tops) {
         if (this.ground(x, z, y) !== y && this.ground(x, z, y - STEP) !== y) continue; // buried under something
@@ -84,7 +84,9 @@ export class Nav {
     const top = Math.max(a.y, b.y) + 1.3;
     if (!this.fits(a.x, a.z, a.y) || raycast(this.map.solids, { x: a.x, y: a.y + 0.1, z: a.z }, { x: 0, y: 1, z: 0 }, top + TALL - a.y)) return false;
     const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
-    return ![0.2, 1.6].some((h) => raycast(this.map.solids, { x: a.x, y: top + h, z: a.z }, { x: dx / len, y: 0, z: dz / len }, len));
+    if ([0.2, 1.6].some((h) => raycast(this.map.solids, { x: a.x, y: top + h, z: a.z }, { x: dx / len, y: 0, z: dz / len }, len))) return false;
+    const under = raycast(this.map.solids, { x: b.x, y: top + 0.2, z: b.z }, { x: 0, y: -1, z: 0 }, top - b.y + 1);
+    return !!under && Math.abs(top + 0.2 - under.t - b.y) < 0.6; // nothing in the way on the way down
   }
 
   addLinks() {
@@ -97,12 +99,13 @@ export class Nav {
           const rise = b.y - a.y;
           if (this.canWalk(a, b)) { this.link(a, b, 'walk', long); open = true; }
           else if (dx && dz) continue;
-          else if (rise < -STEP && this.fits(b.x, b.z, a.y) && this.ground(b.x, b.z, a.y) === b.y) { this.link(a, b, 'drop', long + 1); open = true; }
+          else if (rise < -STEP && this.fits(b.x, b.z, a.y) && this.ground(b.x, b.z, a.y) === b.y) { this.link(a, b, 'drop', long + 1); }
           else if (rise > 0 && rise <= LEAP_UP && this.canLeap(a, b)) this.link(a, b, 'leap', 3 + rise);
         }
         if (open || (dx && dz)) continue;
-        for (let far = 2; far <= LEAP_GAP; far++) { // nothing to stand on next door: look across the gap
-          const b = this.nodesIn(a.cx + dx * far, a.cz + dz * far).find((n) => n.y - a.y <= 2 && n.y - a.y > -7);
+        for (let far = 2; far <= LEAP_GAP; far++) { // a gap or a drop next door: look across it
+          const b = this.nodesIn(a.cx + dx * far, a.cz + dz * far).find((n) => n.y - a.y <= 2 && n.y - a.y > -2.5)
+            ?? (this.nodesIn(a.cx + dx, a.cz + dz).length ? null : this.nodesIn(a.cx + dx * far, a.cz + dz * far).find((n) => n.y < a.y && n.y - a.y > -14));
           if (!b) continue;
           if (this.canLeap(a, b)) this.link(a, b, 'leap', far + 3);
           break;
@@ -117,14 +120,17 @@ export class Nav {
 
   /** The standing place closest to (or under) a point, or null. */
   locate(x, y, z, reach = 3) {
+    return this.closest(x, y, z, reach, 0.8) ?? this.closest(x, y, z, reach, 6); // down on the rim: the edge above
+  }
+  closest(x, y, z, reach, above) {
     const cx = this.cx(x), cz = this.cz(z);
     let best = null, bestScore = Infinity;
     for (let r = 0; r <= reach; r++) {
       for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
         for (const n of this.nodesIn(cx + dx, cz + dz)) {
-          if (n.y > y + 0.8) continue;
-          const score = Math.hypot(n.x - x, n.z - z) + (y - n.y) * 0.7;
+          if (n.y > y + above) continue;
+          const score = Math.hypot(n.x - x, n.z - z) + Math.abs(y - n.y) * 0.7;
           if (score < bestScore) { best = n; bestScore = score; }
         }
       }
