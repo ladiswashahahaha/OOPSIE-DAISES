@@ -1,5 +1,6 @@
 // What each wave holds and how the difficulty climbs. Change numbers here to retune the mode.
 export const BOSS_EVERY = 10;
+export const BOSS_ORDER = ['demolisher', 'devourer']; // they take turns: waves 10, 20, 30, 40...
 
 // weight: how common it is. cost: how much of the wave it uses up. from: first wave it appears in.
 const ROSTER = [
@@ -14,6 +15,7 @@ export function waveSpec(n) {
   return {
     n,
     boss: n % BOSS_EVERY === 0,
+    bossKind: n % BOSS_EVERY ? null : BOSS_ORDER[(n / BOSS_EVERY - 1) % BOSS_ORDER.length],
     bossLevel: Math.ceil(n / BOSS_EVERY),
     budget: 4 + n * 1.8,
     health: 1 + (n - 1) * 0.05,

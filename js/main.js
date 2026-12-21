@@ -13,7 +13,7 @@ import { loadArt } from './art.js';
 import { RetroScreen } from './retro.js';
 import { Targets } from './targets.js';
 import { Effects } from './effects.js';
-import { Battle } from './battle.js';
+import { Battle, BOSSES } from './battle.js';
 import { checkForUpdate } from './update.js';
 import { play, wakeAudio, setVolume } from './audio.js';
 
@@ -139,7 +139,7 @@ function enterMap(next) {
   effects.clearWarnings();
   map = next;
   fallLimit = map.boss ? map.lavaLevel + 0.3 : LAVA_LEVEL + 1.5;
-  backdrop.setLava(map.lavaLevel ?? LAVA_LEVEL);
+  backdrop.setSea(map.lavaLevel ?? LAVA_LEVEL, map.sea);
   arena = buildArena(map, art.tiles);
   scene.add(arena.group);
   backdrop.sun.shadow.needsUpdate = true;
@@ -172,6 +172,7 @@ function startWaves(wave) {
 const begin = {
   waves: () => startWaves(1),
   boss: () => startWaves(BOSS_EVERY),
+  boss2: () => startWaves(BOSS_EVERY * 2),
   practice() { popped = oopsies = 0; loadMap(map.boss ? randomSeedName() : map.seed); started = true; },
 };
 /** The run is over: hand the mouse back and show how it went. */
@@ -282,7 +283,7 @@ async function lockMouse() {
     $('notice').textContent = "The browser wouldn't hand over the mouse. Wait a second and try again. You need a computer with a mouse or trackpad.";
   }
 }
-for (const [id, what] of [['resume', null], ['play', 'waves'], ['playboss', 'boss'], ['practice', 'practice']]) {
+for (const [id, what] of [['resume', null], ['play', 'waves'], ['playboss', 'boss'], ['playboss2', 'boss2'], ['practice', 'practice']]) {
   $(id).addEventListener('click', () => { wanted = what; lockMouse(); });
 }
 document.addEventListener('pointerlockchange', () => {
@@ -405,6 +406,7 @@ function showNumber(amount, crit, at) {
 
 function blastAir(spec) {
   effects.airBlast(muzzlePoint(), aim, spec.range);
+  if (foes === battle) battle.airBlast(from, aim);
   for (const t of foes.list) {
     if (!t.alive) continue;
     const c = foes.centre(t);
@@ -473,7 +475,7 @@ function simulate(dt) {
       hurtPlayer(LAVA_DAMAGE, player);
       player.vy = LAVA_BOUNCE; player.y = fallLimit; player.grounded = false; player.jumped = true;
       play('burn');
-      effects.burst(player, ['#ff5a1f', '#ffd23f'], 24, 9, 1.4);
+      effects.burst(player, map.sea === 'acid' ? ['#7dff2a', '#d8ff5a'] : ['#ff5a1f', '#ffd23f'], 24, 9, 1.4);
     } else if (mode === 'waves' && health > FALL_DAMAGE) {
       hurtPlayer(FALL_DAMAGE, player);
       announce('OOPSIE!'); play('oopsie');
@@ -576,6 +578,7 @@ function showBattle() {
   show('left', battle.phase === 'fight' ? `${battle.left} left` : battle.phase === 'calm' ? 'Get ready' : battle.left && battle.phase === 'boss' ? `${battle.left} left` : '', (v) => { $('left').textContent = v; });
   const { boss } = battle;
   show('boss', !!boss && boss.state !== 'gone' && (boss.state !== 'intro' || boss.clock > 5.8), (v) => { $('boss').hidden = !v; });
+  show('bosskind', boss ? map.boss : null, (v) => { if (v) { $('bossname').textContent = BOSSES[v].name; $('bossline').textContent = BOSSES[v].line; } $('boss').dataset.kind = v; });
   if (boss) show('bosshealth', boss.health / boss.maxHealth, (v) => { $('bosshealth').style.transform = `scaleX(${v})`; });
   // Point out the last few, so nobody has to search the map for them.
   const last = battle.queue.length || battle.list.length > 3 ? [] : battle.list;
@@ -613,7 +616,7 @@ function advance(dt) {
     if (mode === 'practice') targets.update(dt, time, camera.position);
   }
   if (playing || mode === 'practice') effects.update(dt); // a paused run stands still
-  arena.update(time);
+  if (arena.update(time)) backdrop.sun.shadow.needsUpdate = true;
   backdrop.update(time, camera.position);
 }
 /** Draws your character into the menu, with the same pixels as the game. */

@@ -6,6 +6,9 @@ import { Demolisher } from './demolisher.js';
 import { DemolisherView } from './bossmodel.js';
 import { waveSpec, waveEnemies } from './waves.js';
 import { buildLavaPit } from './lavapit.js';
+import { Devourer } from './devourer.js';
+import { DevourerView } from './devourermodel.js';
+import { buildAcidWell } from './acidwell.js';
 import { generateMap } from './mapgen.js';
 import { randomSeedName } from './rng.js';
 import { pushPlayer, boostPlayer } from './player.js';
@@ -19,12 +22,20 @@ const GORE = {
   shieldy: ['#8d8aa0', '#d0303a', '#7dff3a'], explody: ['#ff7a2a', '#ffd23f', '#1a1522'],
 };
 const EMBERS = ['#ff5a1f', '#ffd23f', '#3a1a1c'];
+const ACID = ['#7dff2a', '#d8ff5a', '#1c3a12'];
+const RUBBLE = ['#77748a', '#5b586e', '#3b3849', '#8d86a8'];
+const PLATES = ['#8d8aa0', '#5b586e', '#ffb13d'];
+// Everything that differs between the bosses. Which one comes when is in waves.js.
+export const BOSSES = {
+  demolisher: { name: 'THE DEMOLISHER', line: 'An unfortunate amount of machinery.', sign: 'Something is down there', beaten: 'DEMOLISHED', Fight: Demolisher, View: DemolisherView, arena: buildLavaPit },
+  devourer: { name: 'THE DEVOURER', line: 'It has already eaten the stairs.', sign: 'Something is hungry', beaten: 'INDIGESTION', Fight: Devourer, View: DevourerView, arena: buildAcidWell },
+};
 
 export class Battle {
   /** game: { player, hurt, heal, shake, play, announce, title, fade, enter } */
   constructor(scene, tiles, effects, game) {
     this.effects = effects; this.game = game;
-    this.view = new HordeView(scene); this.bossView = new DemolisherView(scene, tiles);
+    this.view = new HordeView(scene); this.bossViews = Object.fromEntries(Object.entries(BOSSES).map(([kind, b]) => [kind, new b.View(scene, tiles)]));
     this.on = false; this.horde = null; this.boss = null;
     this.api = {
       hurt: (...a) => game.hurt(...a),
@@ -32,12 +43,20 @@ export class Battle {
       announce: (text) => game.announce(text),
       sound: (name, at) => game.play(name, at),
       warn: (at, radius, seconds) => effects.warn(at, radius, seconds),
-      splash: (at) => effects.burst(at, EMBERS, 5, 4),
+      splash: (at) => effects.burst(at, this.sparks, 5, 4),
       explosion: (...a) => this.explosion(...a),
       killed: (e) => this.kill(e),
       lost: (e) => { effects.burst(this.horde.centre(e), EMBERS, 20, 9, 1.6); this.kill(e, true); },
       relocate: (e) => { const s = this.pickSpot(); if (s) { Object.assign(e.body, { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0 }); e.appear = 0.5; e.leap = null; this.arriveAt(s); } },
-      geyser: (at) => effects.burst(at, EMBERS, 24, 20, 5),
+      geyser: (at) => effects.burst(at, this.sparks, 24, 20, 5),
+      burst: (at, count, speed, size) => effects.burst(at, this.sparks, count, speed, size),
+      pop: (at, radius) => { effects.explode(at, radius); effects.burst(at, [...this.sparks, ...PLATES], 40, 15, 3); game.play('boom', at); },
+      unplate: (at) => { effects.burst(at, PLATES, 22, 13, 4); effects.burst(at, this.sparks, 12, 9, 2); },
+      choked: () => game.play('crit'),
+      crumble: (slab) => {
+        for (let i = 0; i < 12; i++) effects.burst({ x: slab.x + (Math.random() - 0.5) * slab.w, y: slab.y - Math.random() * 3, z: slab.z + (Math.random() - 0.5) * slab.d }, RUBBLE, 9, 12, 5);
+        game.play('slam', slab);
+      },
       minionsLeft: () => this.horde.list.length,
       spit: (from) => {
         const spots = this.map.spots, to = spots[Math.floor(Math.random() * spots.length)];
@@ -58,12 +77,13 @@ export class Battle {
   }
   stop() {
     this.on = false; this.horde = null; this.boss = null; this.queue = [];
-    this.view.clear(); this.bossView.update(null, 0, 0);
+    this.view.clear(); for (const v of Object.values(this.bossViews)) v.update(null, 0, 0);
     this.game.fade(false);
   }
   /** Called for every new arena. */
   arrive(map) {
     this.map = map;
+    this.sparks = map.sea === 'acid' ? ACID : EMBERS;
     this.nav = map.nav ??= new Nav(map);
     this.horde = new Horde(map, this.nav, this.api);
     this.boss = null; this.queue = [];
@@ -74,11 +94,11 @@ export class Battle {
   calm(seconds) { this.phase = 'calm'; this.timer = seconds; }
   begin() {
     this.spec = waveSpec(this.wave);
-    if (this.spec.boss !== !!this.map.boss) { this.phase = 'dark'; this.timer = FADE; this.game.fade(true); return; }
+    if (this.spec.bossKind !== (this.map.boss ?? null)) { this.phase = 'dark'; this.timer = FADE; this.game.fade(true); return; }
     if (this.spec.boss) {
       this.phase = 'boss';
-      this.boss = new Demolisher(this.spec.bossLevel, this.map, this.nav, this.api, this.game.player());
-      this.game.title(`WAVE ${this.wave}`, 'Something is down there');
+      this.boss = new BOSSES[this.spec.bossKind].Fight(this.spec.bossLevel, this.map, this.nav, this.api, this.game.player());
+      this.game.title(`WAVE ${this.wave}`, BOSSES[this.spec.bossKind].sign);
       return;
     }
     this.phase = 'fight'; this.arrival = 0;
@@ -95,7 +115,7 @@ export class Battle {
     this.boss = null;
     this.kills++;
     this.game.heal();
-    this.game.title('DEMOLISHED', `Wave ${this.wave} survived`);
+    this.game.title(BOSSES[this.spec.bossKind].beaten, `Wave ${this.wave} survived`);
     this.waveDone();
   }
   /** Enemies still to deal with in this wave. */
@@ -107,7 +127,7 @@ export class Battle {
     this.timer -= dt;
     if (this.phase === 'calm' && this.timer <= 0) this.begin();
     if (this.phase === 'dark' && this.timer <= 0) {
-      this.game.enter(this.spec.boss ? buildLavaPit() : generateMap(randomSeedName()));
+      this.game.enter(this.spec.boss ? BOSSES[this.spec.bossKind].arena() : generateMap(randomSeedName()));
       this.game.fade(false);
       this.calm(1);
     }
@@ -142,7 +162,7 @@ export class Battle {
   explosion(at, radius, by, { damage = 0, burn = false, quiet = false } = {}) {
     const middle = { x: at.x, y: at.y + 0.6, z: at.z };
     this.effects.explode(middle, radius);
-    this.effects.burst(middle, EMBERS, 26, 12, 1.7);
+    this.effects.burst(middle, this.sparks, 26, 12, 1.7);
     if (!quiet) this.game.play('boom', at);
     this.game.shake(0.25);
     const p = this.game.player();
@@ -175,8 +195,11 @@ export class Battle {
     const a = this.horde.hit(o, d, far), b = this.boss?.hit(o, d, a?.t ?? far);
     return b ?? a;
   }
-  centre(t) { return t === this.boss ? t.place({ x: 0, y: 14, z: 7 }) : this.horde.centre(t); }
+  /** The air blaster went off: some bosses care. */
+  airBlast(from, aim) { this.boss?.airBlast?.(from, aim); }
+  centre(t) { if (t.boss) return t; return t === this.boss ? t.place({ x: 0, y: 14, z: 7 }) : this.horde.centre(t); }
   damage(t, amount) {
+    if (t.boss) return t.boss.damage(amount, t); // one part of a boss
     if (t === this.boss) return t.damage(amount);
     if (!t.alive) return false;
     t.health -= amount; t.flash = 0.12;
@@ -193,7 +216,7 @@ export class Battle {
 
   update(dt, time) {
     this.view.update(this.horde, dt, time);
-    this.bossView.update(this.boss, dt, time);
+    for (const [kind, v] of Object.entries(this.bossViews)) v.update(this.map.boss === kind ? this.boss : null, dt, time);
     if (this.boss && this.boss.up < 1 && this.boss.state !== 'hidden') { // boiling lava while it moves
       for (let i = 0; i < 3; i++) {
         const a = Math.random() * 6.28, r = 6 + Math.random() * 8;

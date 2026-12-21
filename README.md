@@ -24,11 +24,13 @@ JavaScript modules in files opened that way.
 | `js/reload.js` | How each gun and your hands move while reloading. Follows the reload times in `js/guns.js` |
 | `js/waves.js` | Waves mode: which enemies come when, and how fast it gets harder |
 | `js/enemies.js` | The four regular enemies: health, speed, damage and how they think |
-| `js/demolisher.js` | The boss: its health, attacks and timing |
-| `js/lavapit.js` | The boss arena |
+| `js/demolisher.js` | The first boss, the Demolisher: its health, attacks and timing |
+| `js/lavapit.js` | The Demolisher's arena |
+| `js/devourer.js` | The second boss, the Devourer: its health, attacks and timing |
+| `js/acidwell.js` | The Devourer's arena, and the platforms it can eat |
 | `js/battle.js` | Runs a game of waves mode: arrivals, explosions, moving between arenas |
 | `js/nav.js` | How enemies find their way around any map |
-| `js/bossmodel.js` | What the boss looks like |
+| `js/bossmodel.js`, `js/devourermodel.js` | What the bosses look like |
 | `js/targets.js` | The practice daisies |
 | `assets/tiles.png`, `assets/guns.png` | The pixel art. Guns are turned into 3D from their pictures |
 | `js/build.js` | Turns a map into walls, steps, trims, rock and light |

@@ -4,6 +4,10 @@ import { buildSurfaces } from './build.js';
 
 export const LAVA_LEVEL = -60;
 const HAZE = '#54151d';
+const MOODS = {
+  lava: { haze: HAZE, middle: '#5f1d3c', sunTop: '#ffbc62', sunLow: '#e13831', glow: '#a03f27', below: '#ff6a3c', sun: '#ffc591', ember: '#ffad59' },
+  acid: { haze: '#23481a', middle: '#123a2c', sunTop: '#f0ffb0', sunLow: '#6fae2a', glow: '#3f6a22', below: '#8dff4a', sun: '#e6ffc8', ember: '#a8ff59' },
+};
 
 const EMBERS = 260;
 
@@ -27,18 +31,19 @@ function farIslands() {
 /** Sky, light, lava sea and far-off towers: the parts that stay the same on every map. */
 export function createBackdrop(scene, tiles) {
   scene.fog = new THREE.Fog(HAZE, 70, 420);
+  const light = { haze: { value: new THREE.Color() }, middle: { value: new THREE.Color() }, sunTop: { value: new THREE.Color() }, sunLow: { value: new THREE.Color() }, glow: { value: new THREE.Color() } };
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(700, 32, 24),
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { haze: { value: new THREE.Color(HAZE) } },
+      uniforms: light,
       vertexShader: 'varying vec3 dir; void main(){ dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform vec3 haze; varying vec3 dir;
+      fragmentShader: `uniform vec3 haze, middle, sunTop, sunLow, glow; varying vec3 dir;
         float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         void main(){
           vec3 d = normalize(dir);
           float h = max(d.y, 0.);
-          vec3 c = mix(haze, vec3(.115, .012, .045), smoothstep(0., .22, h));
+          vec3 c = mix(haze, middle, smoothstep(0., .22, h));
           c = mix(c, vec3(.012, .006, .028), smoothstep(.15, .7, h));
           // a huge blocky red sun
           vec3 s = normalize(vec3(.62, .3, -.72));
@@ -46,8 +51,8 @@ export function createBackdrop(scene, tiles) {
           vec2 p = floor(vec2(dot(d, r), dot(d, u)) * 90.) / 90.;
           float l = length(p);
           if (dot(d, s) > 0.) {
-            if (l < .17) c = mix(vec3(1., .5, .12), vec3(.75, .04, .03), smoothstep(.1, -.16, p.y));
-            else c += vec3(.35, .05, .02) * exp(-(l - .17) * 9.);
+            if (l < .17) c = mix(sunTop, sunLow, smoothstep(.1, -.16, p.y));
+            else c += glow * exp(-(l - .17) * 9.);
           }
           vec2 cell = floor(vec2(atan(d.z, d.x) * 90., d.y * 110.));
           if (h > .15 && l > .2 && hash(cell) > .9965) c += vec3(.55, .45, .6) * smoothstep(.15, .5, h);
@@ -57,7 +62,8 @@ export function createBackdrop(scene, tiles) {
   );
   scene.add(sky);
 
-  scene.add(new THREE.HemisphereLight('#a9a6e6', '#ff6a3c', 2.5));
+  const ambient = new THREE.HemisphereLight('#a9a6e6', '#ff6a3c', 2.5);
+  scene.add(ambient);
   const sun = new THREE.DirectionalLight('#ffc591', 5.2);
   sun.position.set(75, 95, -60);
   sun.castShadow = true;
@@ -69,10 +75,9 @@ export function createBackdrop(scene, tiles) {
   sun.shadow.autoUpdate = false; // the arena never moves, so draw its shadows once
   scene.add(sun);
 
-  const lavaMap = tiles.lava.map.clone();
-  lavaMap.wrapS = lavaMap.wrapT = THREE.MirroredRepeatWrapping;
-  lavaMap.repeat.set(120, 120);
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: lavaMap }));
+  const flow = (tile) => { const m = tiles[tile].map.clone(); m.wrapS = m.wrapT = THREE.MirroredRepeatWrapping; m.repeat.set(120, 120); return m; };
+  const seas = { lava: flow('lava'), acid: flow('acid') };
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: seas.lava }));
   sea.position.y = LAVA_LEVEL;
   scene.add(sea);
 
@@ -87,7 +92,7 @@ export function createBackdrop(scene, tiles) {
   const embers = new THREE.BufferGeometry(), spots = new Float32Array(EMBERS * 3);
   for (let i = 0; i < spots.length; i++) spots[i] = Math.random() * 90;
   embers.setAttribute('position', new THREE.BufferAttribute(spots, 3));
-  const drift = { time: { value: 0 }, eye: { value: new THREE.Vector3() } };
+  const drift = { time: { value: 0 }, eye: { value: new THREE.Vector3() }, colour: { value: new THREE.Color() } };
   const sparks = new THREE.Points(embers, new THREE.ShaderMaterial({
     uniforms: drift, transparent: true, depthWrite: false,
     vertexShader: `uniform float time; uniform vec3 eye; varying float glow;
@@ -99,16 +104,23 @@ export function createBackdrop(scene, tiles) {
         gl_Position = projectionMatrix * viewMatrix * vec4(p + eye, 1.);
         gl_PointSize = clamp(26. / far, 1., 3.);
       }`,
-    fragmentShader: 'varying float glow; void main(){ gl_FragColor = vec4(1., .42, .1, glow); }',
+    fragmentShader: 'uniform vec3 colour; varying float glow; void main(){ gl_FragColor = vec4(colour, glow); }',
   }));
   sparks.frustumCulled = false;
   scene.add(sparks);
   return {
     sky, sun,
-    setLava(y) { sea.position.y = y; },
+    /** kind: 'lava' or 'acid'. Changes the light and the sky along with it. */
+    setSea(y, kind = 'lava') {
+      const mood = MOODS[kind];
+      sea.position.y = y;
+      sea.material.map = seas[kind];
+      for (const name of Object.keys(light)) light[name].value.set(mood[name]);
+      scene.fog.color.set(mood.haze); ambient.groundColor.set(mood.below); sun.color.set(mood.sun); drift.colour.value.set(mood.ember);
+    },
     update(time, eye) {
       drift.time.value = time; drift.eye.value.copy(eye);
-      lavaMap.offset.set(Math.floor(time * 6) / 512, Math.floor(Math.sin(time * 0.3) * 40) / 512);
+      sea.material.map.offset.set(Math.floor(time * 6) / 512, Math.floor(Math.sin(time * 0.3) * 40) / 512);
     },
   };
 }
@@ -119,7 +131,7 @@ export function buildArena(map, tiles) {
   const own = []; // things made just for this map, thrown away with it
   const keep = (thing) => { own.push(thing); return thing; };
   const glowAmber = keep(new THREE.MeshBasicMaterial({ color: '#ffa040' }));
-  for (const [tile, geometry] of Object.entries(buildSurfaces(map))) {
+  for (const [tile, geometry] of Object.entries(buildSurfaces(map.slabs ? { ...map, solids: map.solids.filter((s) => !s.slab), pads: [] } : map))) {
     let material = glowAmber;
     if (tile !== 'glow') { material = keep(tiles[tile].clone()); material.vertexColors = true; }
     const mesh = new THREE.Mesh(geometry, material);
@@ -147,12 +159,12 @@ export function buildArena(map, tiles) {
   copies(keep(new THREE.BoxGeometry(1.6, 0.4, 1.6).translate(0, 0.2, 0)), dark, middles('pylon'));
 
   // Jump pads: a dark slab with a blue light strip and a rising square.
-  const pads = map.pads.map((p) => [p.x, p.y, p.z]);
+  const still = map.pads.filter((p) => !p.slab), pads = still.map((p) => [p.x, p.y, p.z]);
   copies(keep(new THREE.CylinderGeometry(1.25, 1.45, 0.2, 8).translate(0, 0.1, 0)), dark, pads);
   copies(keep(new THREE.CylinderGeometry(1.4, 1.4, 0.07, 8).translate(0, 0.13, 0)), glowBlue, pads);
   copies(keep(new THREE.CylinderGeometry(0.55, 0.55, 0.04, 8).translate(0, 0.21, 0)), glowBlue, pads);
   const ringGeometry = keep(new THREE.TorusGeometry(1, 0.06, 4, 8).rotateX(Math.PI / 2));
-  const rings = map.pads.map((p, i) => {
+  const rings = still.map((p, i) => {
     const ring = new THREE.Mesh(ringGeometry, glowBlue);
     ring.position.set(p.x, p.y, p.z);
     ring.userData = { y: p.y, phase: i * 0.37 };
@@ -160,6 +172,12 @@ export function buildArena(map, tiles) {
     return ring;
   });
 
+  // Slabs that can be eaten are little arenas of their own, moved up and down as a whole.
+  const slabs = (map.slabs ?? []).map((s) => {
+    const part = buildArena({ boss: map.boss, sea: map.sea, cells: [], solids: s.solids.map((o) => ({ ...o, slab: null })), pads: s.pads.map((p) => ({ ...p, slab: null })) }, tiles);
+    group.add(part.group);
+    return { s, part, was: 0 };
+  });
   // Lava pouring off the islands into the sea below.
   const falling = keep(tiles.lava.map.clone());
   const fallMaterial = keep(new THREE.MeshBasicMaterial({ map: falling, side: THREE.DoubleSide }));
@@ -176,15 +194,25 @@ export function buildArena(map, tiles) {
 
   return {
     group,
+    /** Returns true when something moved, so its shadow has to be drawn again. */
     update(time) {
+      let moved = false;
+      for (const b of slabs) {
+        b.part.update(time);
+        b.part.group.visible = b.s.drop > -40;
+        b.part.group.position.y = b.s.drop;
+        moved ||= b.was !== b.s.drop; b.was = b.s.drop;
+      }
       falling.offset.y = Math.floor(time * 26) / 32 % 1;
       for (const r of rings) {
         const k = (time * 1.1 + r.userData.phase) % 1;
         r.position.y = r.userData.y + 0.2 + k * 1.5;
         r.scale.setScalar(1 - k * 0.5);
       }
+      return moved;
     },
     dispose() {
+      for (const b of slabs) b.part.dispose();
       group.removeFromParent();
       group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) o.geometry.dispose(); });
       for (const thing of own) thing.dispose();

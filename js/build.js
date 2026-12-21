@@ -6,6 +6,7 @@ import { topAt } from './world.js';
 const TILE = 2.5;       // size of a floor or wall tile
 const CELL = 1.25;      // surfaces are cut this small, so light can vary across them
 const AMBER = [1.5, 0.62, 0.16], LAVA = [1.9, 0.5, 0.1], BLUE = [0.15, 0.7, 1.5];
+const HOT = [1.5, 0.34, 0.05], ACID = [0.34, 1.1, 0.1]; // what the sea below throws up at undersides
 const TINT = { // a little colour per kind of thing, so shapes read from far away
   floor: [1, 0.98, 1], wall: [0.98, 0.9, 0.92], slab: [1.05, 1, 1.02], column: [1.22, 1.12, 1.06], spire: [0.8, 0.7, 0.8], turret: [0.8, 0.7, 0.8],
   low: [1.1, 1.02, 1], stairs: [1.16, 1.08, 1.05], ramp: [1.05, 1, 1.05], rock: [0.95, 0.72, 0.7], trim: [1.42, 1.3, 1.22],
@@ -93,9 +94,10 @@ export function buildSurfaces(map) {
     }
     const open = 1 - 0.8 * Math.min(1, hidden / 27);
     const c = [open * open, open * open, open * open * 1.04];
-    if (y < -3) { // the lava far below lights the undersides
+    if (y < -3) { // the sea far below lights the undersides
       const heat = Math.min(1, (-3 - y) / -bottom) ** 1.3;
-      c[0] += 1.5 * heat; c[1] += 0.34 * heat; c[2] += 0.05 * heat;
+      const below = map.sea === 'acid' ? ACID : HOT;
+      for (let i = 0; i < 3; i++) c[i] += below[i] * heat;
     }
     for (const l of near.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)) ?? []) {
       const dx = l.x - x, dy = l.y - y, dz = l.z - z, d = Math.hypot(dx, dy, dz);
