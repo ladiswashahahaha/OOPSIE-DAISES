@@ -12,6 +12,8 @@ const VIEW = {
   paint: { turn: 0.4, eye: [1.3, 3.9], at: 1.05, card: [1.5, 1.75, 1.42] }, gun: { turn: -1.15, eye: [1.3, 2], at: 1.2, card: [1.35, 1.45, 1.27] },
 };
 
+const PAGE = 12; // how many fit on a small screen without scrolling
+
 export class Wardrobe {
   /**
    * closet: from cosmetics.js. draw(scene, camera, canvas): puts a picture of a scene on a canvas, in the look of the game.
@@ -19,7 +21,7 @@ export class Wardrobe {
    */
   constructor(closet, { sheet, draw, own, changed, play, $ }) {
     Object.assign(this, { closet, sheet, draw, own, changed, play, $ });
-    this.slot = 'hat'; this.chosen = null; this.turn = 0; this.spin = 0; this.drawn = '';
+    this.slot = 'hat'; this.page = 0; this.chosen = null; this.turn = 0; this.spin = 0; this.drawn = '';
     this.racks = SLOTS.map(([slot, name]) => {
       const b = el('button');
       b.append(name, el('small'));
@@ -27,6 +29,13 @@ export class Wardrobe {
       $('racks').append(b);
       return b;
     });
+    this.pager = ['Previous page', 'Next page'].map((label, i) => {
+      const b = el('button', '', i ? '\u25b6' : '\u25c0');
+      b.setAttribute('aria-label', label);
+      b.addEventListener('click', () => { this.page = (this.page + (i ? 1 : -1) + this.pages) % this.pages; this.lay(); this.fill(); });
+      return b;
+    });
+    $('outfitpages').append(this.pager[0], el('span'), this.pager[1]);
     const picture = $('outfitpicture');
     picture.addEventListener('pointerdown', (e) => { picture.setPointerCapture(e.pointerId); this.held = true; });
     picture.addEventListener('pointermove', (e) => { if (this.held) { this.turn += e.movementX * 0.012; this.spin = 0; } });
@@ -59,19 +68,34 @@ export class Wardrobe {
   open() {
     this.stage();
     const { closet, slot } = this, list = closet.list(slot);
-    this.chosen ??= list.find((i) => i.id === closet.style[slot]);
-    if (this.shown !== slot) {
-      this.shown = slot; this.drawn = '';
-      this.cards = list.map((item) => {
-        const b = el('button'), canvas = el('canvas');
-        canvas.dataset.w = 100; canvas.dataset.h = 46;
-        b.append(canvas, el('b'), el('small'));
-        b.addEventListener('click', () => this.pick(item));
-        return b;
-      });
-      this.$('outfits').replaceChildren(...this.cards);
+    if (!this.chosen) {
+      this.chosen = list.find((i) => i.id === closet.style[slot]);
+      this.page = Math.floor(list.indexOf(this.chosen) / PAGE);
     }
-    this.fill();
+    this.lay(); this.fill();
+  }
+  get pages() { return Math.ceil(this.closet.list(this.slot).length / PAGE); }
+  /** Puts one page of the rack on the wall. */
+  lay() {
+    const { slot, page, pages } = this, shown = `${slot} ${page}`;
+    if (this.shown === shown) return;
+    this.shown = shown; this.drawn = '';
+    this.items = this.closet.list(slot).slice(page * PAGE, (page + 1) * PAGE);
+    this.cards = this.items.map((item) => {
+      const b = el('button'), canvas = el('canvas');
+      canvas.dataset.w = 100; canvas.dataset.h = 46;
+      b.append(canvas, el('b'), el('small'));
+      b.addEventListener('click', () => this.pick(item));
+      return b;
+    });
+    const empty = Array.from({ length: pages > 1 ? PAGE - this.items.length : 0 }, () => { // so that every page is as tall
+      const b = this.cards[0].cloneNode(true);
+      b.disabled = true; b.style.visibility = 'hidden'; b.children[1].textContent = b.children[2].textContent = '-';
+      return b;
+    });
+    this.$('outfits').replaceChildren(...this.cards, ...empty);
+    this.$('outfitpages').hidden = pages < 2;
+    this.$('outfitpages').children[1].textContent = `Page ${page + 1} of ${pages}`;
   }
   /** Clicking something you have puts it on. Clicking something else only shows it. */
   pick(item) {
@@ -90,7 +114,9 @@ export class Wardrobe {
       b.lastElementChild.textContent = `${list.filter((item) => closet.unlocked(item)).length}/${list.length}`;
     });
     const unseen = new Set(closet.unseen.map((i) => i.key));
-    closet.list(slot).forEach((item, i) => {
+    const elsewhere = closet.unseen.some((item) => item.slot === slot && !this.items.some((i) => i.key === item.key));
+    for (const b of this.pager) b.classList.toggle('new', elsewhere);
+    this.items.forEach((item, i) => {
       const card = this.cards[i], open = closet.unlocked(item), on = closet.style[slot] === item.id, [, name, note] = card.children;
       card.classList.toggle('locked', !open); card.classList.toggle('secret', !open && !!item.secret); card.classList.toggle('on', on);
       card.setAttribute('aria-pressed', item === chosen);
@@ -112,9 +138,9 @@ export class Wardrobe {
   update(dt, time) {
     const state = `${this.slot} ${JSON.stringify(this.closet.style)} ${this.own()} ${innerWidth} ${innerHeight}`;
     if (state !== this.drawn) { // the small pictures stand still, and are taken a few at a time
-      this.queue = [...this.closet.list(this.slot).keys()]; this.drawn = state;
+      this.queue = [...this.items.keys()]; this.drawn = state;
     }
-    for (const i of this.queue.splice(0, 2)) this.shoot(this.closet.list(this.slot)[i], this.cards[i].firstElementChild, 0, 0, 1);
+    for (const i of this.queue.splice(0, 2)) this.shoot(this.items[i], this.cards[i].firstElementChild, 0, 0, 1);
     this.spin = Math.min(1, this.spin + dt * 0.5);
     this.shoot(this.chosen, this.$('outfitpicture'), this.turn + Math.sin(time * 0.6) * 0.45 * (this.held ? 0 : this.spin), dt, time);
   }

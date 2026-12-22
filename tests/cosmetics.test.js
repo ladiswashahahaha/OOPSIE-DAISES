@@ -75,3 +75,13 @@ test('a skin changes the colours of a gun and nothing else', () => {
   assert.deepEqual(reskin('factory', 3, 4, [1, 2, 3]), [1, 2, 3]);
   for (const id of Object.keys(SKINS)) for (let x = 0; x < 77; x++) for (const p of [[0, 0, 0], [90, 90, 96], [200, 90, 40], [255, 255, 255]]) for (const v of reskin(id, x, x % 32, p)) assert.ok(v >= 0 && v <= 255);
 });
+
+test('Versus, punches and nukes have goals too, and a good old best wave counts', () => {
+  const c = closet(shelf(), 47), ids = (items) => items.map((i) => i.id).sort();
+  for (const [slot, id] of [['hat', 'volcano'], ['paint', 'chrome'], ['gun', 'rainbow']]) assert.ok(c.unlocked(item(c, slot, id)), id);
+  assert.ok(!c.unlocked(item(c, 'hat', 'planets')));
+  assert.deepEqual(ids(c.add('wins')), ['laurel']);
+  assert.deepEqual(ids(c.add('flawless')), ['mint']);
+  assert.deepEqual(ids(c.add('nukes')), ['warhead']);
+  assert.deepEqual([c.add('duels'), c.add('duels'), ids(c.add('duels'))], [[], [], ['bandana']]);
+});
