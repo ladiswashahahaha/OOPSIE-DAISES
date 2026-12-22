@@ -90,8 +90,8 @@ export const ENTRIES = [
   {
     kind: 'oopsie', boss: true, secret: true, seen: null, eye: [1.2, 1.7, 4.3], look: [0, 1.3, 0],
     about: 'You, if nobody had come. It grew in the same garden from the same seeds, broke on a bad day and was planted over. It is not angry. It is tired, and very good at this.',
-    does: 'Appears beside you with a blade made of its own petal, dives, and draws flowers out of bullets. At half health it remembers your moves and uses them.',
-    beat: 'Its eye flashes white just before the blade lands. Punch then, and it is wide open. When it folds its arms, stop shooting.',
+    does: 'Appears beside you with a blade made of its own petal, dives, draws flowers out of bullets and fires your own shotgun at you. It gets faster at half health, and near the end it stops resting.',
+    beat: 'It cuts where you are going, so turn or jump. Its eye flashes white just before the blade lands: punch then, and it is wide open. When it folds its arms, stop shooting.',
   },
 ].map((e) => (e.boss ? { ...e, name: BOSSES[e.kind].name, line: BOSSES[e.kind].line } : e));
 
