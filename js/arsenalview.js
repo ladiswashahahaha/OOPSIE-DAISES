@@ -1,0 +1,126 @@
+// Draws what arsenal.js keeps track of: things in the air, mushrooms and clouds on the ground, and the vine.
+import * as THREE from 'three';
+import { Sculpt, SECTION, skin } from './sculpt.js';
+
+const ring = (count, make) => { for (let i = 0; i < count; i++) make((i / count) * Math.PI * 2, i); };
+const lit = (tint, glow = 1) => ({ cell: 'plain', tint, glow });
+// Everything flies towards +z and stands on y = 0.
+const SHAPES = {
+  wasp(s) {
+    s.limb([0, 0, -0.2], [0, 0, 0.12], [[0, 0.03, 0.03], [0.4, 0.13, 0.13], [1, 0.09, 0.09]], { ...lit('#ffc21a', 0.7), section: SECTION.round });
+    s.limb([0, 0, -0.08], [0, 0, -0.03], [[0, 0.135, 0.135], [1, 0.14, 0.14]], { cell: 'plain', tint: '#17131d', section: SECTION.round });
+    s.both(() => s.slab([[-0.02, 0], [0.02, 0], [0.05, 0.16], [-0.04, 0.18]], 0.01, { ...lit('#bfefff', 0.6), at: [0.02, 0.05, -0.02], turn: [-0.5, 0, -1] }));
+  },
+  saw(s) { // flat, so you see it coming and going
+    ring(12, (a) => s.slab([[-0.08, 0.3], [0.09, 0.3], [0.1, 0.47]], 0.03, { cell: 'armour', tint: '#cfcddc', turn: [-Math.PI / 2, 0, a] }));
+    s.limb([0, -0.025, 0], [0, 0.025, 0], [[0, 0.74, 0.74], [1, 0.74, 0.74]], { cell: 'armour', tint: '#a9a6b8', section: SECTION.round });
+    s.limb([0, -0.05, 0], [0, 0.05, 0], [[0, 0.24, 0.24], [1, 0.24, 0.24]], { ...lit('#ff3a34', 0.8), section: SECTION.round });
+  },
+  pumpkin(s) {
+    ring(7, (a) => s.limb([Math.sin(a) * 0.1, -0.2, Math.cos(a) * 0.1], [Math.sin(a) * 0.1, 0.2, Math.cos(a) * 0.1], [[0, 0.08, 0.08], [0.3, 0.27, 0.27], [0.7, 0.27, 0.27], [1, 0.08, 0.08]], { cell: 'bone', tint: '#f07a1a', glow: 0.15, section: SECTION.round }));
+    s.limb([0, 0.17, 0], [0.04, 0.32, 0], [[0, 0.09, 0.09], [1, 0.05, 0.05]], { cell: 'sinew', tint: '#3d7a34' });
+    for (const x of [-0.09, 0.09]) s.slab([[-0.045, -0.03], [0.045, -0.03], [0, 0.05]], 0.05, { ...lit('#ffe14a', 1.8), at: [x, 0.05, 0.22] });
+    s.slab([[-0.13, 0], [-0.05, -0.03], [0, 0.01], [0.05, -0.03], [0.13, 0], [0.06, -0.09], [-0.06, -0.09]], 0.05, { ...lit('#ffe14a', 1.8), at: [0, -0.05, 0.22] });
+  },
+  tulip(s) {
+    ring(6, (a, i) => s.slab([[-0.05, 0], [0.05, 0], [0.13, 0.22], [0, 0.42], [-0.13, 0.22]], 0.03, { cell: 'bone', tint: i % 2 ? '#3a2a58' : '#5c3a93', at: [Math.sin(a) * 0.08, -0.12, Math.cos(a) * 0.08], turn: [0, a, 0], tip: 0.35, peak: 0.02 }));
+    s.limb([0, -0.05, 0], [0, 0.16, 0], [[0, 0.14, 0.14], [1, 0.1, 0.1]], { ...lit('#c23cff', 1.8), section: SECTION.round });
+  },
+  shroom(s) {
+    s.loft([[0, 0.34, 0.34], [0.1, 0.24, 0.24], [0.42, 0.26, 0.26]], { cell: 'bone', tint: '#ece6d8', section: SECTION.round });
+    s.loft([[0.34, 1.1, 1.1], [0.42, 1.24, 1.24], [0.58, 1, 1], [0.7, 0.5, 0.5], [0.73, 0.1, 0.1]], { cell: 'bone', tint: '#dc3a34', glow: 0.12, section: Array.from({ length: 11 }, (_, i) => [Math.sin((i / 11) * 6.283), Math.cos((i / 11) * 6.283)]) });
+    ring(5, (a) => s.limb([Math.sin(a) * 0.36, 0.55, Math.cos(a) * 0.36], [Math.sin(a) * 0.4, 0.62, Math.cos(a) * 0.4], [[0, 0.2, 0.2], [1, 0.14, 0.14]], { ...lit('#fff6e0', 0.5), section: SECTION.round }));
+    s.limb([0, 0.68, 0], [0, 0.76, 0], [[0, 0.26, 0.26], [1, 0.18, 0.18]], { ...lit('#fff6e0', 0.5), section: SECTION.round });
+  },
+  jar(s) {
+    s.loft([[-0.2, 0.26, 0.26], [-0.14, 0.36, 0.36], [0.08, 0.36, 0.36], [0.14, 0.24, 0.24]], { ...lit('#e08a1a', 0.8), section: SECTION.round });
+    s.loft([[0.14, 0.3, 0.3], [0.22, 0.3, 0.3]], { cell: 'armour', tint: '#8f8ba6', section: SECTION.round });
+  },
+  claw(s) {
+    s.limb([0, 0, -0.15], [0, 0, 0.08], [[0, 0.08, 0.08], [1, 0.12, 0.12]], { cell: 'armour', tint: '#8f8ba6' });
+    ring(3, (a) => s.limb([Math.sin(a) * 0.05, Math.cos(a) * 0.05, 0.05], [Math.sin(a) * 0.17, Math.cos(a) * 0.17, 0.26], [[0, 0.06, 0.06], [0.5, 0.05, 0.05], [1, 0.01, 0.01]], { cell: 'bone', tint: '#ece6d8', section: SECTION.edge }));
+  },
+};
+const COUNT = { wasp: 32, saw: 8, pumpkin: 6, tulip: 4, shroom: 3, jar: 3, claw: 1 };
+const LINKS = 26; // leaves along the vine
+
+export class ArsenalView {
+  constructor(scene) {
+    this.scene = scene; this.kits = {}; this.time = 0;
+    const cloud = new THREE.IcosahedronGeometry(1, 1);
+    this.clouds = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(cloud, new THREE.MeshBasicMaterial({ color: '#e08a1a', transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; scene.add(m); return m; });
+    const hoop = new THREE.TorusGeometry(1, 0.03, 4, 24);
+    this.hoops = Array.from({ length: 9 }, () => { const m = new THREE.Mesh(hoop, new THREE.MeshBasicMaterial({ color: '#c23cff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.visible = false; scene.add(m); return m; });
+    this.vine = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.07, 1), new THREE.MeshLambertMaterial({ color: '#5fae2e', emissive: '#1c3a12' }), LINKS);
+    this.vine.frustumCulled = false; this.vine.count = 0; scene.add(this.vine);
+    this.dummy = new THREE.Object3D(); this.to = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0); this.n = new THREE.Vector3();
+  }
+  /** A pool of one kind of thing. Made the first time it is needed. */
+  kit(kind) {
+    if (this.kits[kind]) return this.kits[kind];
+    const s = new Sculpt(56); s.joint('all', null, [0, 0, 0]); SHAPES[kind](s);
+    const make = s.finish(), paint = skin({ rim: '#6a6488' });
+    return (this.kits[kind] = Array.from({ length: COUNT[kind] }, () => { const { root } = make(paint); root.visible = false; this.scene.add(root); return root; }));
+  }
+  /** Gets everything for these weapons ready, so the first shot doesn't stutter. */
+  prepare(guns) { for (const g of guns) { const kind = g.shot ?? { hook: 'claw', blast: null, dash: null }[g.use] ?? (g.air && !['hook', 'blast', 'dash'].includes(g.use) ? g.use : null); if (kind) this.kit(kind); } }
+
+  /** muzzle: where the vine leaves the gun. */
+  update(dt, arsenal, muzzle) {
+    this.time += dt;
+    const { time } = this, used = {};
+    const next = (kind) => { const n = used[kind] = (used[kind] ?? -1) + 1, g = this.kit(kind)[n]; if (g) g.visible = true; return g; };
+    for (const s of arsenal.shots) {
+      const g = next(s.kind);
+      if (!g) continue;
+      g.position.set(s.x, s.y, s.z); g.scale.setScalar(s.kind === 'shroom' ? 0.5 : 1);
+      if (s.kind === 'saw') g.rotation.set(0, time * 40, 0.12);
+      else { g.lookAt(s.x + s.dir.x, s.y + s.dir.y, s.z + s.dir.z); if (s.kind !== 'wasp') g.rotateX(s.age * 7); }
+    }
+    let clouds = 0, hoops = 0;
+    for (const f of arsenal.fields) {
+      const open = Math.min(1, f.age / 0.18), end = Math.min(1, f.left / 0.3);
+      if (f.kind === 'jar') {
+        const m = this.clouds[clouds++];
+        if (!m) continue;
+        m.visible = true; m.position.set(f.x, f.y, f.z); m.rotation.y = time * 0.4;
+        m.scale.setScalar(f.radius * (0.2 + 0.8 * Math.sqrt(open)) * (0.97 + 0.03 * Math.sin(time * 4))); m.material.opacity = 0.26 * end;
+        continue;
+      }
+      const g = next(f.kind);
+      if (!g) continue;
+      g.position.set(f.x, f.y, f.z);
+      if (f.kind === 'shroom') { // squashes flat when something lands on it, and springs back
+        const since = f.age - (f.squash ?? -9), wobble = since < 0.5 ? Math.cos(since * 26) * (1 - since * 2) * 0.45 : 0;
+        g.quaternion.setFromUnitVectors(this.up, this.n.set(f.normal.x, f.normal.y, f.normal.z));
+        g.scale.set(1.35 * (1 + wobble * 0.5), 1.35 * (1 - wobble), 1.35 * (1 + wobble * 0.5)).multiplyScalar(open * end);
+      } else {
+        g.rotation.set(0, time * 5, 0); g.scale.setScalar(2.2 * open * end * (1 + Math.sin(time * 18) * 0.06));
+        for (let i = 0; i < 3; i++) { // rings falling inwards
+          const m = this.hoops[hoops++]; if (!m) break;
+          const k = (time * 1.5 + i / 3) % 1;
+          m.visible = true; m.position.set(f.x, f.y, f.z); m.rotation.set(Math.PI / 2 + (i - 1) * 0.5, (i - 1) * 0.5, 0);
+          m.scale.setScalar(Math.max(0.05, f.radius * (1 - k) * open)); m.material.opacity = k * 0.8 * end;
+        }
+      }
+    }
+    const { hook } = arsenal;
+    this.vine.count = 0;
+    if (hook) {
+      const g = next('claw'), far = this.to.set(hook.at.x, hook.at.y, hook.at.z).distanceTo(muzzle), d = this.dummy;
+      g.position.copy(this.to); g.lookAt(this.n.copy(this.to).multiplyScalar(2).sub(muzzle));
+      this.vine.count = LINKS;
+      for (let i = 0; i < LINKS; i++) {
+        d.position.lerpVectors(muzzle, this.to, (i + 0.5) / LINKS);
+        const sway = Math.sin((i / LINKS) * Math.PI) * 0.12;
+        d.position.y += Math.sin(i * 1.3 + time * 20) * sway; d.position.x += Math.cos(i * 1.7 + time * 17) * sway;
+        d.lookAt(this.to); d.scale.set(i % 3 ? 1 : 2.6, i % 3 ? 1 : 0.6, (far / LINKS) * (i % 3 ? 1.1 : 0.7)); d.updateMatrix();
+        this.vine.setMatrixAt(i, d.matrix);
+      }
+      this.vine.instanceMatrix.needsUpdate = true;
+    }
+    for (const [kind, list] of Object.entries(this.kits)) for (let i = (used[kind] ?? -1) + 1; i < list.length; i++) list[i].visible = false;
+    for (let i = clouds; i < this.clouds.length; i++) this.clouds[i].visible = false;
+    for (let i = hoops; i < this.hoops.length; i++) this.hoops[i].visible = false;
+  }
+}

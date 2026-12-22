@@ -3,14 +3,15 @@
 import * as THREE from 'three';
 import { Garage } from './garage.js';
 import { Bolts, buildGear } from './parts.js';
-import { buildGunModels } from './gunmodels.js';
-import { GUNS } from './guns.js';
-import { offer, BODY, ALL } from './upgrades.js';
+import { Rack, buildGun, PIXEL } from './gunmodels.js';
+import { SLOTS, START, weapon } from './guns.js';
+import { offer, offerWeapons, offerMods, BODY, ALL } from './upgrades.js';
 
-const AREAS = { body: 'gardenbody', weapon: 'gardenguns', equipment: 'gardenitems' };
+const AREAS = { body: 'gardenbody', weapon: 'gardenguns', equipment: 'gardenitems', swap: 'gardenswap' };
+const PICKS = 3; // body, weapon and equipment; swapping a weapon is up to you
 // How far down the window each name sits.
 const ROWS = { head: 0.12, shoulders: 0.12, torso: 0.33, back: 0.28, arms: 0.54, legs: 0.44, feet: 0.75, compost: 0.12 };
-const byId = Object.fromEntries(ALL.map((u) => [u.id, u]));
+const byId = { ...Object.fromEntries(ALL.map((u) => [u.id, u])), ...weapon };
 const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -29,14 +30,18 @@ export class Garden {
       return { scene, camera };
     };
     // One small picture per gun.
-    const guns = buildGunModels(sheet);
-    this.bolts = new Bolts(guns);
-    this.gunStages = guns.map((g) => {
-      const s = this.stage(), turn = new THREE.Group();
-      g.model.position.z = -g.right * 0.0125 / 2; turn.add(g.model); s.scene.add(turn);
-      s.camera.position.set(-1.12, 0.13, 0); s.camera.lookAt(0, 0, 0); s.turn = turn;
+    const turntable = () => {
+      const s = this.stage();
+      s.turn = new THREE.Group(); s.scene.add(s.turn);
+      s.camera.position.set(-1.12, 0.13, 0); s.camera.lookAt(0, 0, 0);
       return s;
-    });
+    };
+    this.gunStages = START.map(turntable);
+    this.rack = new Rack(sheet, new THREE.Group());
+    this.rack.equip(START);
+    this.bolts = new Bolts(this.rack.guns);
+    this.newStages = START.map(turntable); // the three on offer
+    this.sheet = sheet;
     this.gearStages = {};
     this.next = 0;
     // Turning the character, and pressing a body part right on it.
@@ -51,16 +56,16 @@ export class Garden {
     $('gardengo').addEventListener('click', () => { if (this.ready) this.leave(); });
     addEventListener('keydown', (e) => { if (this.inside && e.code === 'Escape') this.choose(null); });
   }
-  get ready() { return this.picked === 3 && !this.garage.job; }
+  get ready() { return this.picked === PICKS && !this.garage.job; }
 
   /** The shutter comes down over the fight and goes up on the garage. */
   async open(build, wave) {
     const { $ } = this;
-    this.build = build; this.offers = offer(build); this.picked = 0; this.chosen = null; this.done = {};
+    this.build = build; this.offers = { ...offer(build), swap: offerWeapons(build) }; this.picked = 0; this.chosen = null; this.done = {};
     $('garden').hidden = false; $('gardenmain').hidden = true;
-    $('gardenwave').textContent = `Wave ${wave} survived. Pick one body part, one weapon mod and one special item.`;
+    $('gardenwave').textContent = `Wave ${wave} survived. Pick one body part, one weapon mod and one special item. New weapons are optional.`;
     $('gardennote').textContent = '';
-    this.garage.open(build.levels); this.bolts.set(build.levels);
+    this.garage.open(build.levels, build.loadout); this.showGuns(build.loadout, build.levels);
     this.fill();
     await this.shutter(false);
     this.inside = true; $('gardenmain').hidden = false; this.fit();
@@ -90,6 +95,11 @@ export class Garden {
   }
 
   // ---------- What there is to press ----------
+  /** Puts these guns with these mods in the armory's small pictures. */
+  showGuns(loadout, levels) {
+    this.rack.equip(loadout); this.bolts.set(levels);
+    this.rack.guns.forEach((g, slot) => { g.model.visible = true; g.model.position.z = (-g.right * PIXEL) / 2; this.gunStages[slot].turn.clear(); this.gunStages[slot].turn.add(g.model); });
+  }
   fill() {
     const { $, offers } = this;
     this.buttons = {};
@@ -103,16 +113,17 @@ export class Garden {
       return b;
     }));
 
-    $('gunlist').replaceChildren(...GUNS.map((g, gun) => {
-      const row = el('div', 'gunrow'), canvas = el('canvas');
+    Object.assign(this, { option, pips });
+    this.fillMods();
+
+    $('swaplist').replaceChildren(...offers.swap.map((w) => {
+      const b = option('swap', w, el('button', 'crate')), canvas = el('canvas'), words = el('span'), s = this.newStages[w.slot];
       canvas.dataset.w = 84; canvas.dataset.h = 34;
-      const mods = offers.weapon.filter((m) => m.gun === gun);
-      canvas.addEventListener('click', () => this.choose('weapon', mods[0].id));
-      const list = el('div', 'mods');
-      list.append(el('b', '', g.name), ...mods.map((m) => { const b = option('weapon', m, el('button')); b.append(m.name, pips(m)); return b; }));
-      row.append(canvas, list);
-      this.gunStages[gun].canvas = canvas;
-      return row;
+      words.append(el('small', '', SLOTS[w.slot]), el('b', '', w.name));
+      b.append(canvas, words);
+      const g = buildGun(this.sheet, w.id);
+      g.model.position.z = (-g.right * PIXEL) / 2; s.turn.clear(); s.turn.add(g.model); s.canvas = canvas;
+      return b;
     }));
 
     $('itemlist').replaceChildren(...offers.equipment.map((u) => {
@@ -126,9 +137,30 @@ export class Garden {
       s.canvas = canvas;
       return b;
     }));
-    this.pictures = [...this.gunStages, ...offers.equipment.map((u) => this.gearStages[u.id])];
+    this.pictures = [...this.gunStages, ...this.newStages, ...offers.equipment.map((u) => this.gearStages[u.id])];
     for (const kind of Object.keys(AREAS)) { $(AREAS[kind]).classList.remove('done'); this.explain(kind, null); }
     this.showGo();
+  }
+  /** The three guns you carry, each with its mods. */
+  fillMods() {
+    const { offers, build, done } = this;
+    this.buttons.weapon = {};
+    this.$('gunlist').replaceChildren(...build.loadout.map((id, gun) => {
+      const row = el('div', 'gunrow'), canvas = el('canvas');
+      canvas.dataset.w = 84; canvas.dataset.h = 34;
+      const mods = offers.weapon.filter((m) => m.gun === gun);
+      canvas.addEventListener('click', () => this.choose('weapon', mods[0].id));
+      const list = el('div', 'mods');
+      list.append(el('b', '', weapon[id].name), ...mods.map((m) => {
+        const b = this.option('weapon', m, el('button'));
+        b.append(m.name, this.pips(m));
+        if (done.weapon) { b.disabled = true; b.classList.toggle('taken', m.id === done.weapon); }
+        return b;
+      }));
+      row.append(canvas, list);
+      this.gunStages[gun].canvas = canvas;
+      return row;
+    }));
   }
   /** Presses something, or nothing: kind null lets go of it. */
   choose(kind, id) {
@@ -141,44 +173,51 @@ export class Garden {
       this.explain(k, this.chosen?.kind === k ? id : null);
     }
     this.garage.choose(this.chosen);
-    const levels = this.chosen ? { ...this.build.levels, [id]: this.build.level(id) + 1 } : this.build.levels;
-    this.bolts.set(levels);
+    const swap = this.chosen?.kind === 'swap', levels = this.chosen && !swap ? { ...this.build.levels, [id]: this.build.level(id) + 1 } : this.build.levels;
+    this.showGuns(this.build.loadout, levels);
   }
   /** The box with the words, the numbers and the Confirm button. */
   explain(kind, id) {
     const box = this.$(AREAS[kind]).querySelector('.explain'), u = byId[id ?? this.done[kind]];
     box.classList.toggle('empty', !u);
-    if (!u) { box.replaceChildren(el('p', '', { body: 'Press a part of your body.', weapon: 'Press a mod for one of your guns.', equipment: 'Press an item.' }[kind])); return; }
+    if (!u) { box.replaceChildren(el('p', '', { body: 'Press a part of your body.', weapon: 'Press a mod for one of your guns.', equipment: 'Press an item.', swap: 'Swap one for the weapon you have in its slot, or keep what you have.' }[kind])); return; }
     const facts = el('dl');
-    for (const f of this.done[kind] ? this.fitted[kind] : this.build.compare(u.id)) {
+    for (const f of this.done[kind] ? this.fitted[kind] : kind === 'swap' ? this.build.compareSwap(u.id) : this.build.compare(u.id)) {
       const change = el('dd');
       change.append(`${f.now}`, el('i', '', ' \u25b8 '), el('b', '', f.next));
       facts.append(el('dt', '', f.name), change);
     }
     const parts = [el('h3', '', u.name), ...(kind === 'equipment' ? [] : [el('p', '', u.text)]), facts];
-    if (this.done[kind]) parts.push(el('strong', 'installed', 'Installed'));
-    else { const b = el('button', 'confirm', 'Confirm'); b.addEventListener('click', () => this.confirm()); parts.push(b); }
+    const swap = kind === 'swap', asleep = swap ? this.build.asleep(u.id) : [];
+    if (asleep.length) parts.push(el('p', 'asleep', `Does nothing on this one: ${asleep.join(', ')}.`));
+    if (this.done[kind]) parts.push(el('strong', 'installed', swap ? 'Yours' : 'Installed'));
+    else { const b = el('button', 'confirm', swap ? `Replace ${weapon[this.build.loadout[u.slot]].name}` : 'Confirm'); b.addEventListener('click', () => this.confirm()); parts.push(b); }
     box.replaceChildren(...parts);
   }
   confirm() {
     const { chosen, garage, $ } = this;
     if (!chosen || garage.job) return;
-    const { kind, id } = chosen;
-    (this.fitted ??= {})[kind] = this.build.compare(id);
-    this.done[kind] = id; this.chosen = null; this.picked++;
-    this.build.take(id);
+    const { kind, id } = chosen, swap = kind === 'swap';
+    (this.fitted ??= {})[kind] = swap ? this.build.compareSwap(id) : this.build.compare(id);
+    this.done[kind] = id; this.chosen = null;
+    if (swap) this.build.swap(id); else { this.build.take(id); this.picked++; }
     for (const [key, b] of Object.entries(this.buttons[kind])) { b.disabled = true; b.classList.toggle('taken', key === id); }
     this.buttons[kind][id].querySelectorAll('.pips i')[this.build.level(id) - 1]?.classList.add('on');
+    if (swap) { // a mod that does nothing on the new weapon makes room for one that does
+      const { slot } = weapon[id], { offers, done } = this, old = offers.weapon.filter((m) => m.gun === slot);
+      if (!done.weapon) offers.weapon = [0, 1, 2].flatMap((gun) => (gun === slot ? offerMods(this.build, gun, Math.random, old) : offers.weapon.filter((m) => m.gun === gun)));
+      this.fillMods();
+    }
     $(AREAS[kind]).classList.add('done');
     this.explain(kind, id);
     this.play('confirm');
     $('garden').classList.add('working');
     garage.install(() => { $('garden').classList.remove('working'); this.showGo(); if (this.ready) { this.play('allDone'); $('gardengo').focus(); } });
-    this.bolts.set(this.build.levels);
+    this.showGuns(this.build.loadout, this.build.levels);
     this.showGo();
   }
   showGo() {
-    const b = this.$('gardengo'), left = 3 - this.picked;
+    const b = this.$('gardengo'), left = PICKS - this.picked;
     b.disabled = !this.ready;
     b.textContent = this.ready ? 'Back to the fight' : left ? `${left} ${left === 1 ? 'pick' : 'picks'} left` : 'Fitting…';
   }
@@ -193,7 +232,7 @@ export class Garden {
     garage.update(dt);
     const busy = !!garage.job, spots = Object.entries(this.buttons.body).map(([id, b]) => ({ b, ...garage.marker(id) }));
     // Names go to the side their part is on, spread out so they never sit on top of each other.
-    const middle = box.left + box.width / 2, reach = Math.min(box.width * 0.36, box.height * 0.6), order = Object.keys(this.buttons.body);
+    const middle = box.left + box.width / 2, reach = Math.min(box.width * 0.31, box.height * 0.6), order = Object.keys(this.buttons.body);
     spots.forEach((s, i) => {
       const side = ['head', 'torso', 'arms', 'feet', 'compost'].includes(order[i]) ? 1 : -1, x = s.x * innerWidth, y = s.y * innerHeight;
       const at = middle + side * reach, clamp = Math.max(box.left + 6, Math.min(box.right - 6, at));

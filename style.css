@@ -212,3 +212,16 @@ input[type=range]:is(:hover, :focus-visible) { --daisy: url("data:image/svg+xml,
 #page h3 { font-size: 26px; line-height: 1.05; color: #a5121c; } #page.locked h3 { color: var(--text); }
 #pagefrom, #pagetext { font: 21px/1.12 var(--funny); } #pagetext { font-size: 24px; } #pagetext p { margin-top: 10px; }
 @media (max-width: 760px) { #tab-story .split { grid-template-columns: 1fr; } }
+
+/* The Garden: weapons to swap */
+#gardenmain { grid-template-columns: minmax(0, 1fr) 262px 362px; }
+#gardenswap { position: relative; display: flex; flex-direction: column; min-height: 0; border: 3px solid var(--text); background: rgb(11 10 16 / .92); padding: 7px 10px 8px; }
+#gardenswap > h3 { color: var(--leaf); margin-bottom: 5px; } #swaplist { display: grid; gap: 4px; }
+.crate { display: grid; grid-template-columns: 46% 1fr; align-items: center; gap: 8px; padding: 0 8px 0 0; text-align: left; }
+.crate canvas { display: block; width: 100%; image-rendering: pixelated; background: #0d0a12; }
+.crate small { display: block; font-size: 14px; line-height: 1.1; color: var(--quiet); } .crate b { display: block; font-size: 17px; line-height: 1; }
+#gardenmain .crate[aria-pressed="true"], #gardenmain .crate.taken:disabled { background: var(--leaf); border-color: var(--leaf); color: #0c1a06; } .crate:is([aria-pressed="true"], .taken, :hover) small { color: inherit; }
+#gardenmain .crate:disabled:not(.taken) { opacity: .4; }
+#gardenswap .explain { margin-top: auto; padding-top: 6px; } #gardenswap .explain h3 { font-size: 19px; margin-bottom: 2px; } #gardenswap .explain p { font-size: 16px; line-height: 1.08; } #gardenswap .explain dl { font-size: 14px; line-height: 1.25; margin: 4px 0 5px; gap: 0 6px; }
+#gardenswap .explain dd b { color: var(--text); } #gardenswap .explain .confirm { font-size: 17px; padding: 1px; } #gardenswap .explain .asleep { color: #ffd23f; font-size: 14px; }
+#gardenwave { font-size: 19px; line-height: 1.1; }

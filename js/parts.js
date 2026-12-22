@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Sculpt, SECTION, skin } from './sculpt.js';
 import { PIXEL } from './gunmodels.js';
 import { PLAYER } from './playermodel.js';
+import { START, weapon } from './guns.js';
 
 const { white, gold, red, under } = PLAYER;
 const LEAF = '#5fae2e', DEEP = '#2f6b24', BARK = '#8a5a34', DARKBARK = '#5b3820', STEEL = '#9a97ac', PINK = '#ff5fa8', ICE = '#bfefff', COBALT = '#2a6bf2';
@@ -163,6 +164,7 @@ export const FLOATS = new Set(['perfume', 'bee', 'petals']);
 /** Everything that can grow on one PlayerFigure. set(levels) shows what has been picked. */
 export class Outfit {
   constructor(figure, clear = 1) {
+    this.figure = figure;
     this.pieces = {}; this.paint = {}; // pieces[id][level - 1]: the meshes of that level
     if (!growth) {
       growth = {};
@@ -184,7 +186,8 @@ export class Outfit {
     this.guns = new Bolts(figure.guns, clear);
     this.set({});
   }
-  set(levels) {
+  set(levels, loadout = null) {
+    if (loadout) this.figure.rack.equip(loadout);
     for (const [id, list] of Object.entries(this.pieces)) list.forEach((meshes, l) => { for (const m of meshes) { m.visible = (levels[id] ?? 0) > l; m.scale.setScalar(1); } });
     this.guns.set(levels);
   }
@@ -193,11 +196,14 @@ export class Outfit {
   flash(id, k) { const m = this.paint[id] ?? this.guns.paint[id]; if (m) m.userData.flash.value = k; }
 }
 
-/** Everything that can be bolted to a set of guns from buildGunModels. */
+// Drawn on the first three guns. On another one these keep their distance to the muzzle, and the rest to the grip.
+const AT_MUZZLE = new Set(['seeds', 'bounce', 'choke', 'pepper', 'bell', 'tube']);
+const DRAWN = [72, 75, 65]; // how far along the muzzle is on those three
+/** Everything that can be bolted to the guns someone carries (Rack.guns). */
 export class Bolts {
   constructor(guns, clear = 0) {
-    this.pieces = {}; this.paint = {};
-    const place = (gun) => (along, down) => [16 - down, guns[gun].right - along];
+    this.guns = guns; this.pieces = {}; this.paint = {};
+    const place = (gun) => (along, down) => [16 - down, DRAWN[gun] - along];
     if (!bolted) { bolted = {}; for (const [id, { gun, levels }] of Object.entries(BOLTED)) bolted[id] = mould(1, levels.map((draw, l) => [String(l), (s) => draw(s, place(gun))])); }
     for (const [id, { gun, part, levels }] of Object.entries(BOLTED)) {
       const { joints } = bolted[id](this.paint[id] = skin({ rim: '#4a4460', clear }));
@@ -205,13 +211,24 @@ export class Bolts {
         const holder = new THREE.Group(), mesh = joints[l];
         mesh.scale.setScalar(PIXEL);
         holder.add(mesh);
-        (part ? guns[gun].parts[part] : guns[gun].model).add(holder);
+        Object.assign(holder.userData, { gun, part, muzzle: AT_MUZZLE.has(id) });
         return [holder];
       });
     }
     this.set({});
   }
-  set(levels) { for (const [id, list] of Object.entries(this.pieces)) list.forEach(([m], l) => { m.visible = (levels[id] ?? 0) > l; m.scale.setScalar(1); }); }
+  /** Shows what has been picked, on whatever guns are in the slots now. */
+  set(levels) {
+    for (const [id, list] of Object.entries(this.pieces)) list.forEach(([m], l) => {
+      const { gun: slot, part, muzzle } = m.userData, g = this.guns[slot], home = g.parts[part] ?? g.model;
+      if (m.parent !== home) home.add(m);
+      const drawn = weapon[START[slot]];
+      if (part === 'mag') m.position.set(0, (drawn.mag[2] - g.info.mag[2]) * PIXEL, (g.right - DRAWN[slot] + drawn.mag[1] - g.info.mag[1]) * PIXEL);
+      else m.position.set(0, muzzle ? (drawn.barrel - g.info.barrel) * PIXEL : 0, muzzle ? 0 : (g.right - DRAWN[slot]) * PIXEL);
+      m.visible = (levels[id] ?? 0) > l && !g.info.skip?.includes(id);
+      m.scale.setScalar(1);
+    });
+  }
 }
 
 /** Thorns and plates for the hands you see behind your own gun. */

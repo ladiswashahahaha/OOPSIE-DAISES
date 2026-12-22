@@ -56,11 +56,12 @@ export class Effects {
     }
     this.bitMesh.instanceColor.needsUpdate = true;
   }
-  tracer(from, to) {
+  tracer(from, to, colour = '#ffc04a') {
     const t = this.tracers[this.nextTracer]; this.nextTracer = (this.nextTracer + 1) % TRACERS;
     t.mesh.position.lerpVectors(from, to, 0.5);
     t.mesh.lookAt(to);
     t.mesh.scale.set(1, 1, from.distanceTo(to));
+    t.mesh.material.color.set(colour);
     t.mesh.visible = true; t.life = 0.07;
   }
   /** Three rings that fly out and widen, showing the reach of an air blast. */
@@ -77,6 +78,29 @@ export class Effects {
       this.burst(from, ['#ffffff', '#8fe6ff', '#c8c6d8'], 1, 3, 0.8);
       this.bits[n].v.addScaledVector(dir, 14 + Math.random() * 16);
       this.bits[n].life *= 0.5;
+    }
+  }
+  /** A breath of fire. */
+  flame(from, dir, range) {
+    for (let i = 0; i < 60; i++) {
+      const n = this.nextBit;
+      this.burst(from, ['#fff3a0', '#ffb13d', '#ff5a1f', '#ff5fa8'], 1, 5, 1.7);
+      this.bits[n].v.addScaledVector(dir, range * (1.2 + Math.random() * 2.4));
+      this.bits[n].v.y += Math.random() * 3; this.bits[n].life *= 0.6;
+    }
+  }
+  /** A crooked line of light through some points. */
+  lightning(points) {
+    for (let i = 1; i < points.length; i++) {
+      const a = new THREE.Vector3(points[i - 1].x, points[i - 1].y, points[i - 1].z), b = new THREE.Vector3(points[i].x, points[i].y, points[i].z), bends = Math.min(7, 2 + Math.floor(a.distanceTo(b) / 4));
+      let last = a;
+      for (let k = 1; k <= bends; k++) {
+        const next = a.clone().lerp(b, k / bends);
+        if (k < bends) next.add(new THREE.Vector3().randomDirection().multiplyScalar(0.55));
+        this.tracer(last, next, k % 2 ? '#ffffff' : '#c08aff');
+        last = next;
+      }
+      this.burst(b, ['#ffffff', '#b06aff'], 8, 6, 0.8);
     }
   }
   explode(at, radius) {

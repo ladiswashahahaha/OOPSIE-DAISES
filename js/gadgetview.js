@@ -8,6 +8,7 @@ const BOOMS = { // colour, how it spreads, and whether it hugs the ground
   quake: { colours: ['#ffe9b0', '#ff7a2a', '#8a5a34'], rings: 2, flat: true },
   needles: { colours: ['#ffffff', '#e9d9a8', '#5fae2e'], rings: 1, flat: true },
   pop: { colours: ['#ffffff', '#ff5fa8', '#a01860'], rings: 1 },
+  pumpkin: { colours: ['#ffffff', '#ffb13d', '#f07a1a'], rings: 3 },
 };
 const POOL = 16, LAST = 0.45;
 
