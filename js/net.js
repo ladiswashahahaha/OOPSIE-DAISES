@@ -3,18 +3,23 @@
 // It sees the room code and everyone's internet address, but nothing of the game.
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LONG = 5; // nothing that looks like something else
 const PREFIX = 'oopsie-daisies-';
+// To find a way to each other the browsers ask one of these what their own address looks like from outside.
+// They pass nothing on: there is no relay, so two networks that block each other stay apart. (The relays PeerJS names itself are gone.)
+const ADDRESS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+const TRIES = 3, PATIENCE = 9; // times to try reaching the host, and seconds for each
 const SILENCE = 12, PING = 1; // seconds without a word before someone counts as gone; seconds between signs of life
 const FULL_PIPE = 200000;     // bytes still waiting to go out: skip a snapshot rather than pile up more
 export const SEATS = 8; // four against four; waves mode takes four, see TOGETHER in coop.js
 
 export const tidyCode = (text) => String(text).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, LONG);
+const HOW = { reliable: true, serialization: 'raw' };
 const randomCode = () => Array.from(crypto.getRandomValues(new Uint32Array(LONG)), (n) => LETTERS[n % LETTERS.length]).join('');
 const TROUBLE = {
   'peer-unavailable': 'No room with that code. Check it with your friend.',
   'browser-incompatible': "This browser can't connect to friends. Try Chrome, Edge or Firefox.",
   network: "Can't reach the matchmaker. Check your internet connection and try again.",
   'server-error': 'The matchmaker is having trouble. Try again in a minute.',
-  webrtc: "Your browsers couldn't connect to each other. One of your networks may be blocking it.",
+  webrtc: "Your computers can't reach each other. Refresh the game on both, turn off any VPN and don't use a guest Wi-Fi. If it still fails, put one computer on a phone hotspot.",
 };
 
 let loading = null;
@@ -31,15 +36,15 @@ function library() {
 /** For testing without the internet: ?meet=9000 uses a matchmaker on this computer. */
 function meetingPoint() {
   const port = Number(new URLSearchParams(location.search).get('meet'));
-  return port && ['localhost', '127.0.0.1'].includes(location.hostname) ? { host: location.hostname, port, path: '/', secure: false, config: { iceServers: [] } } : {};
+  return port && ['localhost', '127.0.0.1'].includes(location.hostname) ? { host: location.hostname, port, path: '/', secure: false, config: { iceServers: [] } } : { config: { iceServers: ADDRESS } };
 }
 
 export class Room {
   /**
-   * on: { open(code), join(id), message(id, message), leave(id), fail(text) }
+   * on: { open(code), trying(again), join(id), message(id, message), leave(id), fail(text) }
    * The host is number 0 and everyone who joins gets the first free number after that.
    */
-  constructor(on) { this.on = on; this.links = new Map(); this.closed = false; this.hosting = false; this.code = ''; }
+  constructor(on) { this.on = on; this.links = new Map(); this.closed = false; this.hosting = false; this.code = ''; this.tries = 0; }
 
   async host() { this.hosting = true; await this.start(0); }
   async join(code) { this.code = tidyCode(code); await this.start(0); }
@@ -52,10 +57,12 @@ export class Room {
     peer.on('open', () => {
       if (this.closed || this.opened) return;
       this.opened = true;
-      if (this.hosting) this.on.open(this.code); else this.meet(peer.connect(PREFIX + this.code, { reliable: true, serialization: 'raw' }), 0);
+      if (this.hosting) this.on.open(this.code); else this.knock();
     });
     peer.on('connection', (c) => {
-      if (!this.hosting) { c.close(); return; }
+      if (!this.hosting) { if (this.tries > 1 && c.peer === PREFIX + this.code && !this.links.get(0)?.open) { this.drop(0); this.meet(c, 0); } else c.close(); return; }
+      for (const link of [...this.links.values()]) if (link.c.peer === c.peer && !link.open) this.drop(link.id); // their last try
+      if (c.metadata?.callBack) { c.close(); c = peer.connect(c.peer, HOW); }
       const id = Array.from({ length: SEATS - 1 }, (_, n) => n + 1).find((n) => !this.links.has(n));
       if (id) this.meet(c, id); else c.on('open', () => { c.send(JSON.stringify({ k: 'no', why: 'That room is full.' })); setTimeout(() => c.close(), 500); });
     });
@@ -66,20 +73,35 @@ export class Room {
       if (e.type === 'unavailable-id' && this.hosting && !this.opened && tries < 4) { peer.destroy(); this.start(tries + 1); return; }
       if (this.hosting && this.opened) return; // one friend's trouble isn't everyone's
       if (!this.hosting && this.links.get(0)?.open) return;
-      this.fail(e.type);
+      if (e.type === 'webrtc') this.knock(); else this.fail(e.type in TROUBLE ? e.type : 'network');
     });
     this.timer ??= setInterval(() => this.listen(), PING * 1000);
-    if (!this.hosting) this.deadline = performance.now() + 20000;
+    this.deadline ??= performance.now() + 20000;
   }
+  /** A guest tries to reach the host. The second time the host does the calling: some pairs of browsers only find each other that way round. */
+  knock() {
+    if (this.closed) return;
+    this.drop(0);
+    if (this.tries >= TRIES) { this.fail('webrtc'); return; }
+    if (++this.tries > 1) this.on.trying?.(this.tries);
+    this.until = performance.now() + PATIENCE * 1000;
+    if (this.peer.disconnected) this.peer.reconnect(); // lost the matchmaker meanwhile
+    const c = this.peer.connect(PREFIX + this.code, { ...HOW, metadata: { callBack: this.tries === 2 } });
+    if (c) this.meet(c, 0);
+  }
+  /** Forgets someone who never got through. */
+  drop(id) { const link = this.links.get(id); this.links.delete(id); try { link?.c.close(); } catch { /* already gone */ } }
   meet(c, id) {
     const link = { c, id, open: false, heard: performance.now() };
     this.links.set(id, link);
     c.on('open', () => {
+      if (this.links.get(id) !== link) return;
       link.open = true; link.heard = performance.now();
       // A second channel for things that are old news a moment later: it never waits for lost pieces.
       const quick = c.peerConnection.createDataChannel('quick', { negotiated: true, id: 900, ordered: false, maxRetransmits: 0 });
       quick.onmessage = (e) => this.take(link, e.data);
       link.quick = quick;
+      this.joined = true;
       this.on.join(id);
     });
     c.on('data', (d) => this.take(link, d));
@@ -95,7 +117,8 @@ export class Room {
   }
   listen() {
     const now = performance.now();
-    if (!this.hosting && this.deadline && !this.links.get(0)?.open && now > this.deadline) { this.fail('webrtc'); return; }
+    if (!this.opened && now > this.deadline) { this.fail('network'); return; }
+    if (!this.hosting && this.until && !this.joined && now > this.until) this.knock();
     for (const link of [...this.links.values()]) {
       if (now - link.heard > (link.open ? SILENCE : 25) * 1000) this.lose(link); else this.send(link.id, { k: 'ping' });
     }
@@ -118,7 +141,7 @@ export class Room {
     if (this.closed || this.links.get(link.id) !== link) return;
     this.links.delete(link.id);
     try { link.c.close(); } catch { /* already gone */ }
-    if (link.open) this.on.leave(link.id); else if (!this.hosting) this.fail('webrtc');
+    if (link.open) this.on.leave(link.id); else if (!this.hosting) this.knock();
   }
   fail(type) { if (this.closed) return; this.close(); this.on.fail(TROUBLE[type] ?? TROUBLE.webrtc); }
   close() {
