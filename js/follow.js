@@ -28,6 +28,8 @@ export class Follow {
   touch() { this.send({ k: 'touch' }); }
   /** You parried the boss's own blade. */
   blade() { this.send({ k: 'blade' }); }
+  /** It sent your shot back at you. */
+  bat() { this.send({ k: 'bat' }); }
   /** You shot at folded arms. */
   folded() { const now = this.coop.clock(); if (now < (this.foldWait ?? 0)) return; this.foldWait = now + 0.1; this.send({ k: 'folded' }); }
   afflict(e, what, n) { this.send({ k: what, id: e.id, n }); }

@@ -10,6 +10,7 @@ export const LINES = {
   ],
   hit: ['Oopsie.', 'That was a petal.', 'You felt that. I remember feeling.', 'Careful.', 'He loves me not.'],
   parried: ['That is MY move.', 'Again. Do that again.', 'Who taught you that?'],
+  wise: ['Again? I know that one.', 'You are only swinging.', 'I can do this all night.'],
   guard: ['Go on. Shoot.', 'Thank you. Have them back.'],
   snap: ['NO. NO. I ONLY FELL ONCE.', 'I DID EVERYTHING RIGHT.'],
   low: ['I can hear the boats.', 'Do not put me back in the dark.', 'It is getting warm.'],

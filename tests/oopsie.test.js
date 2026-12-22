@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Nightmare, NIGHTMARE, corrupt, middleOf } from '../js/nightmare.js';
-import { Oopsie, CUT } from '../js/oopsie.js';
+import { Oopsie, CUT, RALLY } from '../js/oopsie.js';
 import { Voice, LINES } from '../js/voice.js';
 import { Horde } from '../js/enemies.js';
 import { Nav } from '../js/nav.js';
@@ -249,6 +249,39 @@ test('with friends one attack goes for everyone still standing', () => {
   boss.crowd = [a, b];
   assert.deepEqual([0, 1, 2].map((n) => boss.mark(n, b) === b), [true, false, true]);
   assert.equal(boss.mark(1, gone), gone);
+});
+
+test('swinging over and over gets you nowhere, and a parry now and then does', () => {
+  const damage = (every, echoes) => {
+    const g = setUp(), boss = new Oopsie(6, g.b.map, g.b.nav, g.b.api, g.player), away = createPlayer({ x: 0, y: 500, z: 0 });
+    let done = 0, bats = 0, seen = 0, swings = 0;
+    for (let t = 0; t < 20; t += every, swings++) { // every punch catches as much as it can: thirty shots
+      boss.punched(); if (boss.punch.wise) seen++;
+      for (let i = 0; i < 30 * (1 + echoes); i++) { const n = boss.rally(boss.punch, i < 30 ? 130 : 65); if (n === 'bat') bats++; else done += n; }
+      for (let s = 0; s < every; s += DT) boss.harm(DT, away);
+    }
+    return { done, bats, seen, swings };
+  };
+  for (const echoes of [0, 2]) {
+    const spam = damage(0.55, echoes), calm = damage(1.4, echoes);
+    assert.equal(calm.seen, 0, 'with a second and a half between punches they all count');
+    assert.ok(spam.seen > spam.swings * 0.5, `${spam.seen} of ${spam.swings} seen through`);
+    assert.equal(spam.bats, spam.seen * RALLY.most);
+    assert.ok(calm.done <= calm.swings * RALLY.cap && calm.done > 0);
+    assert.ok(spam.done < 6200 * 0.5, `spamming does ${spam.done}`);
+  }
+});
+
+test('a punch it saw coming does not stop its blade, and a shot it bats back flies at you', () => {
+  const g = setUp(), boss = new Oopsie(5, g.b.map, g.b.nav, g.b.api, createPlayer({ x: 0, y: 0, z: 0 }), { x: 0, y: 0, z: 1.5 }), eye = { x: 0, y: 1.6, z: 0 }, aim = { x: 0, y: 0, z: 1 };
+  const swing = () => { Object.assign(boss, { state: 'cuts', live: true }); return boss.parried(eye, aim); };
+  for (let i = 0; i < 4; i++) boss.punched();
+  assert.equal(swing(), null);
+  boss.rhythm = 0; boss.punched();
+  assert.ok(swing());
+  boss.bat(createPlayer({ x: 0, y: 0, z: -9 }));
+  const s = g.b.horde.shots.at(-1);
+  assert.ok(s.look === 'batted' && s.vz < -20);
 });
 
 test('its voice says whole lines, one word at a time, and not the same one twice', () => {

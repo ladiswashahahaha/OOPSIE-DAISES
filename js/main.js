@@ -870,10 +870,11 @@ function lookAlong() {
 function stepFist(dt) {
   lookAlong();
   const news = fist.step(dt, parry, landPunch);
-  if (news === 'swing') play('swing');
+  if (news === 'swing') { play('swing'); foes.swung?.(); }
   // With friends the world can't hold still. You still see the impact, and nothing can hurt you while you do.
   if (news === 'hit') { play('punch'); if (!coop.running) freeze = PUNCH.stop; }
-  if (news === 'parry') { earned(closet.add('parries')); play('parry'); if (coop.running) parryFlash = 0.12; else { freeze = PARRY.stop; parryFlash = PARRY.stop; } healed((PARRY.heal / 100) * build.stats.maxHealth); }
+  if (news === 'parry' && foes.seen) { play('clang'); announce('HE SAW THAT COMING'); }
+  else if (news === 'parry') { earned(closet.add('parries')); play('parry'); if (coop.running) parryFlash = 0.12; else { freeze = PARRY.stop; parryFlash = PARRY.stop; } healed((PARRY.heal / 100) * build.stats.maxHealth); }
 }
 function healed(amount) {
   health = Math.min(build.stats.maxHealth, health + amount); burning = 0;

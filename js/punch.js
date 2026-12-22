@@ -103,11 +103,11 @@ export function punchHits(foes, solids, eye, aim, longer = 1) {
 /** Shots on their way back to whoever fired them. */
 export class Returned {
   constructor() { this.list = []; }
-  /** Takes every shot in reach out of the lists it flies in. lists: [[owner, 'shots'], ...] */
-  catch(lists, foes, solids, eye, aim, echoes = 0) {
+  /** Takes every shot in reach out of the lists it flies in. lists: [[owner, 'shots'], ...]. spare(shot): leave this one. */
+  catch(lists, foes, solids, eye, aim, echoes = 0, spare = () => false) {
     const caught = [];
     for (const [owner, key] of lists) {
-      const mine = (owner?.[key] ?? []).filter((s) => reachable(solids, eye, aim, s, PARRY.reach));
+      const mine = (owner?.[key] ?? []).filter((s) => !spare(s) && reachable(solids, eye, aim, s, PARRY.reach));
       if (!mine.length) continue;
       owner[key] = owner[key].filter((s) => !mine.includes(s));
       caught.push(...mine);

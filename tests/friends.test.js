@@ -111,3 +111,10 @@ test('what a friend picks in The Garden goes onto their character, one thing at 
   assert.deepEqual(news(a, b).map((n) => [n.kind, n.id]), [['swap', 'thorn'], ['body', 'head'], ['equipment', 'perfume']]);
   assert.deepEqual(news(b, a).map((n) => n.id), ['rifle'], 'something used up just goes away');
 });
+
+test('when The Oopsie bats a friend\'s shot back, it goes to that friend', () => {
+  const body = createPlayer({ x: 5, y: 0, z: 5 }), at = [], battle = { on: true, horde: { list: [] }, boss: { bat: (p) => at.push(p) } };
+  const lead = new Lead(battle, { you: {}, members: new Map([[2, { body }]]), clock: () => 0 }, {});
+  lead.receive(2, { k: 'bat' }); lead.receive(7, { k: 'bat' }); // nobody we know
+  assert.deepEqual(at, [body]);
+});
