@@ -1107,6 +1107,7 @@ function render() {
   screen.setMood({ sad: battle.dream.sad, glitch: battle.dream.glitch, faint: film?.faint, clock: time });
   screen.begin();
   renderer.render(scene, camera);
+  if (playing && mode === 'waves' && gadgets.own.fireflies && outTime <= 0 && !film) screen.trace(scene, camera);
   if ((playing || gardening) && outTime <= 0 && !film && !aiming.scoped) { renderer.clearDepth(); renderer.render(handScene, handCamera); }
   if (inMenu) { // your character, standing between the menu and the map
     const { stand } = portrait;

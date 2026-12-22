@@ -19,7 +19,7 @@ const VIEW = {
   head: [0.35, 0.55], shoulders: [-0.55, 0.6], torso: [0.3, 0.62], back: [Math.PI - 0.5, 0.8], arms: [0.6, 0.62], legs: [-0.45, 0.7], feet: [0.75, 0.55], compost: [0, 1],
   gun: [-1.15, 0.62], float: [0.2, 0.95], worn: [0.2, 0.7],
 };
-const WORN_TURN = { cactus: -0.4, nectar: 1.2, stomp: -1.2, mower: 0.5, dynamo: 0, spring: -1.1, grease: Math.PI };
+const WORN_TURN = { cactus: -0.4, nectar: 1.2, stomp: -1.2, mower: 0.5, dynamo: 0, spring: -1.1, grease: Math.PI, fireflies: -2.3 };
 const ELBOW = new THREE.Vector3(0, 1, -0.6); // which way the robot arms bend
 const CLOSE = 0.5;        // gadgets float closer to you in here, so they fit in the window
 const holds = (what) => what?.kind === 'weapon' || what?.kind === 'swap'; // something with a gun in hand
