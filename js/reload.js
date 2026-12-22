@@ -18,8 +18,8 @@ export function track(t, stops) {
 const knock = (t, at, length) => (t < at || t > at + length ? 0 : (1 - (t - at) / length) ** 2);
 const add = (a, b) => a.map((v, i) => v + b[i]);
 
-const RIFLE_GRIP = [0, 50, 17], MAG_GRIP = [0, 40, 26], BOLT = [-6, 45, 10];
-function rifle(t) {
+// gun: from guns.js, which says where its magazine and bolt are and where the left hand rests.
+function magazine(t, rounds, { hold: RIFLE_GRIP, mag: MAG_GRIP, bolt: BOLT }) {
   // The magazine leaves with the hand, and a fresh one comes up from below.
   const drop = t < 0.3
     ? track(t, [[0.13, 0], [0.24, 17, 'snap']])
@@ -41,11 +41,11 @@ function rifle(t) {
   };
 }
 
-const PUMP_GRIP = [0, 55, 13], POUCH = [-4, 26, 40], PORT = [0, 34, 17];
+const POUCH = [-4, 26, 40], PORT = [0, 34, 17];
 const LOAD_FROM = 0.13, LOAD_TO = 0.73;
 /** Shells go in two at a time, so a full reload still fits. */
 export const pushes = (rounds) => Math.max(1, Math.ceil(rounds / 2));
-function shotgun(t, rounds) {
+function shotgun(t, rounds, { hold: PUMP_GRIP }) {
   const n = pushes(rounds);
   let left, shells = null, shove = 0;
   if (t < LOAD_FROM) left = track(t, [[0, PUMP_GRIP], [LOAD_FROM, POUCH]]);
@@ -66,22 +66,45 @@ function shotgun(t, rounds) {
   };
 }
 
-export const POSES = [rifle, shotgun];
+export const HINGE = [34, 12]; // where Double Trouble breaks open: along, down
+const OPEN = 0.62;             // how far, in radians
+const BREECH = [0, 38, 6];
+const swung = ([side, along, down], angle) => { // a place on the barrels, once they hang open
+  const x = along - HINGE[0], y = down - HINGE[1], c = Math.cos(angle), s = Math.sin(angle);
+  return [side, HINGE[0] + x * c - y * s, HINGE[1] + y * c + x * s];
+};
+function breakOpen(t, rounds, { hold }) {
+  const tip = track(t, [[0.1, 0], [0.24, OPEN, 'snap'], [0.76, OPEN], [0.86, 0, 'snap']]), port = swung(BREECH, OPEN), rest = swung(hold, OPEN);
+  let left, shells = null;
+  if (t < 0.28) left = swung(hold, tip);
+  else if (t < 0.7) {
+    left = track(t, [[0.28, rest], [0.42, POUCH], [0.56, add(port, [0, -7, -2])], [0.62, port, 'snap'], [0.7, rest]]);
+    if (t > 0.42 && t < 0.62) shells = { at: add(left, [0, 4, 0]), count: rounds > 1 ? 2 : 1 };
+  } else left = swung(hold, tip);
+  const pop = knock(t, 0.24, 0.12), shut = knock(t, 0.86, 0.12);
+  return {
+    turn: add(track(t, [[0, [0, 0, 0]], [0.16, [0.3, 0.4, -0.3]], [0.72, [0.3, 0.45, -0.35]], [1, [0, 0, 0]]]), [shut * 0.14 - pop * 0.1, 0, 0]),
+    move: add(track(t, [[0, [0, 0, 0]], [0.16, [-3, 5, 3]], [0.72, [-3, 5, 3]], [1, [0, 0, 0]]]), [0, 0, pop * 3 - shut * 4]),
+    curl: track(t, [[0, 1], [0.28, 1], [0.33, 0.2], [0.42, 0.8], [0.62, 0.8], [0.65, 0.2], [0.7, 1]]),
+    left, mag: [0, 0, 0], bolt: 0, magShown: true, pump: 0, shells, tip,
+  };
+}
+
+/** By the `load` of a gun in guns.js: pose(t, rounds, gun). */
+export const POSES = { mag: magazine, shells: shotgun, break: breakOpen };
 
 /** [time, sound] for each click and clack, in order. */
-export function cues(gun, rounds) {
-  if (gun === 0) return [[0.13, 'magOut'], [0.56, 'magIn'], [0.72, 'boltBack'], [0.87, 'boltHome']];
+export function cues(load, rounds) {
+  if (load === 'mag') return [[0.13, 'magOut'], [0.56, 'magIn'], [0.72, 'boltBack'], [0.87, 'boltHome']];
+  if (load === 'break') return [[0.23, 'boltBack'], [0.61, 'shell'], [0.86, 'magIn']];
   const n = pushes(rounds);
   const loads = Array.from({ length: n }, (_, i) => [LOAD_FROM + ((LOAD_TO - LOAD_FROM) * (i + 0.75)) / n, 'shell']);
   return [...loads, [0.87, 'boltBack'], [0.93, 'boltHome']];
 }
 
-/** The air blaster never stops to reload: its nozzle is pushed back, then snaps home as a charge returns. */
+/** Gadgets never stop to reload: the front end is pushed back, then snaps home as a charge returns. */
 export function blasterPull(charges, full) {
   if (charges >= full) return 0;
   return track(charges % 1, [[0, -7], [0.86, -7], [1, 0, 'snap']]);
 }
-export const BLASTER_GRIP = [0, 49, 21];
-export const REST = { turn: [0, 0, 0], move: [0, 0, 0], left: null, curl: 1, mag: [0, 0, 0], bolt: 0, magShown: true, pump: 0, shells: null };
-export const REST_LEFT = [RIFLE_GRIP, PUMP_GRIP, BLASTER_GRIP];
-export const REST_RIGHT = [[0, 23, 20], [0, 22, 13], [0, 18, 22]];
+export const REST = { turn: [0, 0, 0], move: [0, 0, 0], left: null, curl: 1, mag: [0, 0, 0], bolt: 0, magShown: true, pump: 0, shells: null, tip: 0 };

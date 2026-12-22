@@ -1,7 +1,7 @@
 // The Garden: every upgrade there is, what each level does, and which ones are on offer.
 // Numbers only, no graphics. parts.js holds what they look like, gadgets.js how the gadgets work.
 import { TUNING } from './player.js';
-import { GUNS } from './guns.js';
+import { WEAPONS, START, weapon } from './guns.js';
 
 export const BASE = { health: 100, regenWait: 3, regenRate: 15 };
 
@@ -97,49 +97,54 @@ export const EQUIPMENT = [
 ];
 
 // ---------- 3. Weapon mods ----------
-// gun: 0 rifle, 1 shotgun, 2 air blaster. No mod adds knockback or fire rate to the shotgun:
-// it has to stay too slow to fly with. The blaster stays harmless on its own.
+// gun: the slot it goes on, 0 primary, 1 secondary, 2 gadget. A mod stays with its slot when you swap the
+// weapon in it, so it has to make sense on all of them, or be in that weapon's skip list in guns.js.
+// No mod adds knockback or fire rate to a secondary: they have to stay too slow to fly with.
+// Gadgets stay harmless on their own. change(g, level, plain): plain is the weapon without any mods.
 const mod = (gun, id, name, max, text, change, facts, more) => ({
   id, gun, name, max, text, ...more,
-  change(s, l) { if (l) change(s.guns[gun], l); },
-  facts: (s) => facts(s.guns[gun]),
+  change(s, l) { const g = s.guns[gun]; if (l && !g.skip?.includes(id)) change(g, l, weapon[g.id]); },
+  facts: (s) => facts(s.guns[gun], weapon[s.guns[gun].id]),
 });
 const rounds = (g) => ['Shots per second', (1 / g.delay).toFixed(1)];
 export const MODS = [
   mod(0, 'seeds', 'Sharp Seeds', 4, 'Heavier, pointier bullets.', (g, l) => { g.damage *= 1 + 0.14 * l; }, (g) => [['Damage per bullet', g.damage.toFixed(1)]]),
   mod(0, 'barrel', 'Hot Barrel', 3, 'Fires faster, and glows about it.', (g, l) => { g.delay *= 0.91 ** l; }, (g) => [rounds(g)]),
-  mod(0, 'drum', 'Seed Drum', 3, 'A fat magazine. More bullets before you reload.', (g, l) => { g.clip += 12 * l; }, (g) => [['Magazine', g.clip]]),
+  mod(0, 'drum', 'Seed Drum', 3, 'A fat magazine. More bullets before you reload.', (g, l, plain) => { g.clip += Math.max(1, Math.round(plain.clip / 3)) * l; }, (g) => [['Magazine', g.clip]]),
   mod(0, 'bounce', 'Bouncing Beans', 2, 'Bullets that miss bounce off walls into the nearest enemy.', (g, l) => { g.bounce = { damage: 0.4 + 0.25 * l, range: 12 }; }, (g) => [['Bounce damage', g.bounce ? percent(g.bounce.damage).slice(1) : 'none']]),
-  mod(0, 'popper', 'Popping Pods', 2, 'Every few bullets, one explodes.', (g, l) => { g.pop = { every: 9 - 2 * l, damage: 28 + 10 * l, radius: 3 }; }, (g) => [['Exploding bullet', g.pop ? `every ${g.pop.every}th` : 'none'], ['Blast damage', g.pop?.damage ?? 'none']]),
+  mod(0, 'popper', 'Popping Pods', 2, 'Every few bullets, one explodes.', (g, l, plain) => { g.pop = { every: Math.max(2, Math.round((9 - 2 * l) * (0.095 / plain.delay))), damage: 28 + 10 * l, radius: 3 }; }, (g) => [['Exploding bullet', g.pop ? `every ${g.pop.every}th` : 'none'], ['Blast damage', g.pop?.damage ?? 'none']]),
 
-  mod(1, 'bouquet', 'Bigger Bouquet', 3, 'More pellets in every shell.', (g, l) => { g.pellets += 2 * l; }, (g) => [['Pellets', g.pellets]]),
-  mod(1, 'quickhands', 'Shell Rack', 3, 'Spare shells on the side, for quicker reloads.', (g, l) => { g.reload *= 0.82 ** l; }, (g) => [['Reload time', seconds(g.reload)]]),
-  mod(1, 'pepper', 'Ghost Pepper', 3, 'Pellets that set enemies on fire. Bosses too.', (g, l) => { g.burn = { dps: 10 + 8 * l, time: 3 }; }, (g) => [['Fire damage', g.burn ? `${g.burn.dps} per second` : 'none']]),
-  mod(1, 'choke', 'Long Stem', 2, 'A tighter spread, so far away enemies feel it too.', (g, l) => { g.spread *= 0.72 ** l; g.damage *= 1 + 0.06 * l; }, (g) => [['Spread', percent(g.spread / GUNS[1].spread).slice(1)], ['Damage per pellet', g.damage.toFixed(1)]]),
-  mod(1, 'tube', 'Deep Pockets', 2, 'Room for more shells.', (g, l) => { g.clip += 2 * l; }, (g) => [['Shells', g.clip]]),
+  mod(1, 'bouquet', 'Bigger Bouquet', 3, 'Stuffs more into every shot.', (g, l) => { if (g.pellets > 1) g.pellets += 2 * l; else g.damage *= 1 + l / 6; }, (g) => (g.pellets > 1 ? [['Pellets', g.pellets]] : [['Damage', Math.round(g.damage)]])),
+  mod(1, 'quickhands', 'Shell Rack', 3, 'Spare ammo on the side, for quicker reloads.', (g, l) => { g.reload *= 0.82 ** l; }, (g) => [['Reload time', seconds(g.reload)]]),
+  mod(1, 'pepper', 'Ghost Pepper', 3, 'Shots that set enemies on fire. Bosses too.', (g, l, plain) => { g.burn = { dps: (plain.burn?.dps ?? 10) + 8 * l, time: 3 }; }, (g) => [['Fire damage', g.burn ? `${g.burn.dps} per second` : 'none']]),
+  mod(1, 'choke', 'Long Stem', 2, 'A tighter spread, so far away enemies feel it too.', (g, l) => { g.spread *= 0.72 ** l; g.damage *= 1 + 0.06 * l; }, (g, plain) => [['Spread', percent(g.spread / plain.spread).slice(1)], ['Damage per pellet', g.damage.toFixed(1)]]),
+  mod(1, 'tube', 'Deep Pockets', 2, 'Room for more ammo.', (g, l) => { g.clip += 2 * l; }, (g) => [['Shots before a reload', g.clip]]),
 
-  mod(2, 'tank', 'Extra Lung', 2, 'One more charge to fly with.', (g, l) => { g.clip += l; }, (g) => [['Charges', g.clip]]),
+  mod(2, 'tank', 'Extra Lung', 2, 'One more charge.', (g, l) => { g.clip += l; }, (g) => [['Charges', g.clip]]),
   mod(2, 'coil', 'Deep Breath', 3, 'Charges come back faster.', (g, l) => { g.air.refillGround *= 0.87 ** l; g.air.refillAir *= 0.87 ** l; }, (g) => [['Refill in the air', seconds(g.air.refillAir)], ['Refill on the ground', seconds(g.air.refillGround)]]),
-  mod(2, 'bell', 'Trumpet Flower', 3, 'A wide mouth. Blasts reach further and throw enemies harder.', (g, l) => { g.air.range += 1.5 * l; g.air.force *= 1 + 0.12 * l; }, (g) => [['Reach', `${g.air.range} m`], ['Throwing force', percent(g.air.force / GUNS[2].air.force - 1)]]),
-  mod(2, 'frost', 'First Frost', 2, 'Enemies you blast freeze up and move at half speed.', (g, l) => { g.air.chill = 2 + 1.5 * l; }, (g) => [['Slowed for', g.air.chill ? `${g.air.chill} s` : 'none']]),
-  mod(2, 'pollen', 'Sticky Pollen', 2, 'Enemies you blast take extra damage from everything for 5 seconds.', (g, l) => { g.air.mark = 0.1 + 0.15 * l; }, (g) => [['Extra damage', g.air.mark ? percent(g.air.mark) : 'none']]),
-  mod(2, 'gust', 'Crosswind', 1, 'A blast also blows enemy bullets out of the air.', (g) => { g.air.sweep = true; }, (g) => [['Clears bullets', g.air.sweep ? 'yes' : 'no']]),
+  mod(2, 'bell', 'Trumpet Flower', 3, 'A wide mouth. Your gadget reaches further and works harder.', (g, l, plain) => { g.air.range += (plain.air.range / 6) * l; g.air.force *= 1 + 0.12 * l; }, (g, plain) => [['Reach', `${Math.round(g.air.range * 10) / 10} m`], ['Force', percent(g.air.force / plain.air.force - 1)]]),
+  mod(2, 'frost', 'First Frost', 2, 'Enemies your gadget touches freeze up and move at half speed.', (g, l) => { g.air.chill = 2 + 1.5 * l; }, (g) => [['Slowed for', g.air.chill ? `${g.air.chill} s` : 'none']]),
+  mod(2, 'pollen', 'Sticky Pollen', 2, 'Enemies your gadget touches take extra damage from everything for 5 seconds.', (g, l) => { g.air.mark = 0.1 + 0.15 * l; }, (g) => [['Extra damage', g.air.mark ? percent(g.air.mark) : 'none']]),
+  mod(2, 'gust', 'Crosswind', 1, 'Your gadget also clears enemy bullets out of the air.', (g) => { g.air.sweep = true; }, (g) => [['Clears bullets', g.air.sweep ? 'yes' : 'no']]),
 
-  mod(0, 'polish0', 'Rifle Polish', Infinity, 'Nothing left to bolt on, so polish it.', (g, l) => { g.damage *= 1 + 0.03 * l; }, (g) => [['Damage per bullet', g.damage.toFixed(1)]], { spare: true }),
-  mod(1, 'polish1', 'Shotgun Polish', Infinity, 'Nothing left to bolt on, so polish it.', (g, l) => { g.damage *= 1 + 0.03 * l; }, (g) => [['Damage per pellet', g.damage.toFixed(1)]], { spare: true }),
-  mod(2, 'polish2', 'Blaster Polish', Infinity, 'Nothing left to bolt on, so polish it.', (g, l) => { g.air.force *= 1 + 0.02 * l; }, (g) => [['Throwing force', percent(g.air.force / GUNS[2].air.force - 1)]], { spare: true }),
+  mod(0, 'polish0', 'Barrel Polish', Infinity, 'Nothing left to bolt on, so polish it.', (g, l) => { g.damage *= 1 + 0.03 * l; }, (g) => [['Damage per bullet', g.damage.toFixed(1)]], { spare: true }),
+  mod(1, 'polish1', 'Pump Polish', Infinity, 'Nothing left to bolt on, so polish it.', (g, l) => { g.damage *= 1 + 0.03 * l; }, (g) => [['Damage per hit', g.damage.toFixed(1)]], { spare: true }),
+  mod(2, 'polish2', 'Elbow Grease', Infinity, 'Nothing left to bolt on, so polish it.', (g, l) => { g.air.force *= 1 + 0.02 * l; }, (g, plain) => [['Force', percent(g.air.force / plain.air.force - 1)]], { spare: true }),
 ];
 
 export const CATEGORIES = { body: BODY, equipment: EQUIPMENT, weapon: MODS };
 export const ALL = [...BODY, ...EQUIPMENT, ...MODS];
 const byId = Object.fromEntries(ALL.map((u) => [u.id, u]));
 
-/** What a set of levels adds up to. */
-function add(levels) {
+/** Does this mod do anything on the weapon in its slot? Everything that isn't a mod always fits. */
+export const fits = (u, loadout) => u.gun === undefined || !weapon[loadout[u.gun]].skip?.includes(u.id);
+
+/** What a set of levels adds up to. loadout: the weapon id in each slot. */
+function add(levels, loadout) {
   const s = {
     maxHealth: BASE.health, regenWait: BASE.regenWait, regenRate: BASE.regenRate, armour: 1, airJumps: 0,
     punch: { damage: 1, shove: 1, reach: 1 }, tuning: { ...TUNING }, gadgets: {}, gadgetPower: 1,
-    guns: GUNS.map((g) => ({ ...g, ...(g.air && { air: { ...g.air } }) })),
+    guns: loadout.map((id) => weapon[id]).map((g) => ({ ...g, ...(g.air && { air: { ...g.air } }) })),
   };
   for (const u of ALL) if (levels[u.id]) u.change(s, levels[u.id]);
   return s;
@@ -147,28 +152,57 @@ function add(levels) {
 
 /** Everything picked so far in this run. */
 export class Build {
-  constructor() { this.levels = {}; this.stats = add({}); }
+  constructor() { this.levels = {}; this.loadout = [...START]; this.passed = []; this.stats = add({}, this.loadout); }
   level(id) { return this.levels[id] ?? 0; }
   full(id) { return this.level(id) >= byId[id].max; }
   take(id) {
     if (this.full(id)) return false;
     this.levels[id] = this.level(id) + 1;
-    this.stats = add(this.levels);
+    this.stats = add(this.levels, this.loadout);
     return true;
   }
   /** Takes one away again, for things that get used up. */
-  spend(id) { delete this.levels[id]; this.stats = add(this.levels); }
+  spend(id) { delete this.levels[id]; this.stats = add(this.levels, this.loadout); }
   /** What one more level changes: [{ name, now, next }] */
   compare(id) {
-    const u = byId[id], next = u.facts(add({ ...this.levels, [id]: this.level(id) + 1 })), now = u.facts(this.stats);
+    const u = byId[id], next = u.facts(add({ ...this.levels, [id]: this.level(id) + 1 }, this.loadout)), now = u.facts(this.stats);
     return next.map(([name, value], i) => ({ name, now: now[i][1], next: value })).filter((f) => f.now !== f.next);
   }
+
+  /** The loadout with this weapon in its slot. */
+  with(id) { return this.loadout.map((old, slot) => (slot === weapon[id].slot ? id : old)); }
+  /** Puts another weapon in its slot. Mods stay with the slot. */
+  swap(id) { this.loadout = this.with(id); this.stats = add(this.levels, this.loadout); }
+  /** What would change by swapping: [{ name, now, next }], with your mods counted in. */
+  compareSwap(id) {
+    const { slot } = weapon[id], now = gunFacts(this.stats.guns[slot]), next = gunFacts(add(this.levels, this.with(id)).guns[slot]);
+    return next.map(([name, value], i) => ({ name, now: now[i][1], next: value })).filter((f) => f.now !== f.next);
+  }
+  /** Names of mods you have that would do nothing on this weapon. They come back if you swap again. */
+  asleep(id) { return MODS.filter((m) => m.gun === weapon[id].slot && this.level(m.id) && !fits(m, this.with(id))).map((m) => m.name); }
+}
+function gunFacts(g) {
+  if (g.air) return [['Charges', g.clip], ['Refill, ground', seconds(g.air.refillGround)], ['Refill, air', seconds(g.air.refillAir)]];
+  const each = `${Math.round(g.damage * 10) / 10}`;
+  return [['Damage', g.pellets > 1 ? `${g.pellets} \u00d7 ${each}` : each], ['Per second', (1 / g.delay).toFixed(1)], ['Shots', g.clip], ['Reload', seconds(g.reload)]];
 }
 
 function some(list, count, random) {
   const left = list.slice(), out = [];
   while (left.length && out.length < count) out.push(left.splice(Math.floor(random() * left.length), 1)[0]);
   return out;
+}
+/** One weapon for every slot, that you don't have and didn't just turn down. */
+export function offerWeapons(build, random = Math.random) {
+  const list = [0, 1, 2].map((slot) => some(WEAPONS.filter((w) => w.slot === slot && !build.loadout.includes(w.id) && !build.passed.includes(w.id)), 1, random)[0]);
+  build.passed = list.map((w) => w.id);
+  return list;
+}
+/** Two mods for one slot. keep: ones that were already on show, kept if they still fit. */
+export function offerMods(build, gun, random = Math.random, keep = []) {
+  const open = MODS.filter((m) => m.gun === gun && !m.spare && !build.full(m.id) && fits(m, build.loadout)), stay = keep.filter((m) => open.includes(m));
+  const list = [...stay, ...some(open.filter((m) => !stay.includes(m)), 2 - stay.length, random)];
+  return list.length ? list : [byId[`polish${gun}`]];
 }
 /** What the Garden offers: any body part, four special items, and two mods for each gun. */
 export function offer(build, random = Math.random) {
@@ -181,6 +215,6 @@ export function offer(build, random = Math.random) {
   return {
     body: orSpare(open(BODY), byId.compost),
     equipment: orSpare(items, byId.grease),
-    weapon: [0, 1, 2].flatMap((gun) => orSpare(some(open(MODS).filter((m) => m.gun === gun), 2, random), byId[`polish${gun}`])),
+    weapon: [0, 1, 2].flatMap((gun) => offerMods(build, gun, random)),
   };
 }

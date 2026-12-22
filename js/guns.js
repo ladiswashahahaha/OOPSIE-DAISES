@@ -1,13 +1,49 @@
-// Gun settings. Change numbers here to retune a gun.
+// Every weapon in the game. Change numbers here to retune one.
+// There are three slots: 0 primary, 1 secondary, 2 gadget. You start with the first weapon of each,
+// and The Garden offers the others. They should be different, not better: see tests/weapons.test.js.
+//
 // spread is in radians. push is how hard each shot shoves you the opposite way
 // (gravity pulls at 22 per second, so push x shots per second must beat 22 to hover).
-export const GUNS = [
-  { name: 'Assault Rifle', auto: true, delay: 0.095, pellets: 1, damage: 13, spread: 0.012, clip: 36, reload: 1.3, kick: 0.006, push: 0.4, shove: 0.6, sound: 'rifle' },
-  { name: 'Shotgun', auto: false, delay: 0.95, pellets: 12, damage: 9, spread: 0.06, clip: 8, reload: 1.8, kick: 0.05, push: 12, shove: 1, sound: 'shotgun' },
-  {
-    name: 'Air Blaster', auto: false, delay: 0.28, clip: 3, kick: 0.03, push: 17, sound: 'air',
-    // No damage: a short blast that throws enemies. Charges come back on their own,
-    // quickly on the ground and slowly in the air (seconds per charge).
-    air: { range: 9, width: 0.75, force: 24, refillGround: 0.8, refillAir: 2.2 },
-  },
+// row: its row in assets/guns.png. grip, hold, mag, bolt: where the hands go, as [side, along, down] in
+// pixels of that picture. barrel: how far down the muzzle is. load: how it reloads, see reload.js.
+// skip: upgrades from upgrades.js that do nothing on it, so the Garden doesn't offer them.
+export const SLOTS = ['Primary', 'Secondary', 'Gadget'];
+
+const primary = { slot: 0, load: 'mag', grip: [0, 23, 20], hold: [0, 50, 17], mag: [0, 40, 26], bolt: [-6, 45, 10], barrel: 9.5, thick: 3 };
+const secondary = { slot: 1, load: 'mag', grip: [0, 22, 13], hold: [0, 55, 13], mag: [0, 37, 20], bolt: [-6, 43, 8], barrel: 8, thick: 3 };
+const gadget = { slot: 2, load: 'charge', auto: false, delay: 0.28, kick: 0.02, grip: [0, 18, 22], hold: [0, 49, 21], barrel: 10, thick: 4 };
+
+export const WEAPONS = [
+  // ---------- Primaries ----------
+  { ...primary, id: 'rifle', row: 0, name: 'Assault Rifle', text: 'Good at everything, best at nothing.', auto: true, delay: 0.095, pellets: 1, damage: 13, spread: 0.012, clip: 36, reload: 1.3, kick: 0.006, push: 0.4, shove: 0.6, sound: 'rifle' },
+  { ...primary, id: 'whacker', row: 3, name: 'Weed Whacker', text: 'Tiny bullets, everywhere at once. Get close.', auto: true, delay: 0.055, pellets: 1, damage: 7.2, spread: 0.05, clip: 64, reload: 1, kick: 0.004, push: 0.2, shove: 0.35, sound: 'whacker' },
+  { ...primary, id: 'thorn', row: 4, name: 'Long Thorn', text: 'One careful shot goes through three enemies. Aim for heads.', auto: false, delay: 0.42, pellets: 1, damage: 46, spread: 0, clip: 10, reload: 1.5, kick: 0.022, push: 2, shove: 3, crit: 2.2, pierce: 3, sound: 'thorn' },
+  // spin: seconds between shots when it starts turning, and seconds until it is up to speed.
+  { ...primary, id: 'sprinkler', row: 5, name: 'Sprinkler', text: 'Slow to get going, then it rains. Never let go.', auto: true, delay: 0.06, spin: { from: 0.22, time: 0.9 }, pellets: 1, damage: 9, spread: 0.028, clip: 150, reload: 2.6, kick: 0.004, push: 0.25, shove: 0.4, sound: 'sprinkler' },
+  // focus: burning the same target makes it this many times stronger, over this many seconds.
+  { ...primary, id: 'sunlamp', row: 6, name: 'Sunlamp', text: 'Burns hotter the longer you hold it on one enemy. Short reach.', auto: true, delay: 0.07, pellets: 1, damage: 5, focus: { most: 2.4, time: 1.4 }, range: 45, spread: 0, clip: 60, reload: 1.4, kick: 0, push: 0, shove: 0.1, beam: '#ffe25a', sound: 'sunlamp' },
+  { ...primary, id: 'wasps', row: 7, name: 'Wasp Nest', text: 'Angry wasps that find their own way. Weak, but they rarely miss.', auto: true, delay: 0.11, pellets: 1, damage: 10, spread: 0.09, clip: 40, reload: 1.5, kick: 0.004, push: 0.3, shove: 0.3, shot: 'wasp', skip: ['bounce'], sound: 'wasps' },
+
+  // ---------- Secondaries ----------
+  { ...secondary, id: 'shotgun', row: 1, load: 'shells', barrel: 6.5, name: 'Shotgun', text: 'Kicks like a horse, both ways.', auto: false, delay: 0.95, pellets: 12, damage: 9, spread: 0.06, clip: 8, reload: 1.8, kick: 0.05, push: 12, shove: 1, sound: 'shotgun' },
+  { ...secondary, id: 'double', row: 8, load: 'break', barrel: 7.5, name: 'Double Trouble', text: 'Two shells right in the face, then a reload.', auto: false, delay: 0.22, pellets: 12, damage: 7.5, spread: 0.1, clip: 2, reload: 1.5, kick: 0.05, push: 9, shove: 1, skip: ['tube'], sound: 'double' },
+  { ...secondary, id: 'pumpkin', row: 9, name: 'Pumpkin Launcher', text: 'Lobs a bomb. The blast throws you too, but never hurts you.', auto: false, delay: 1.05, pellets: 1, damage: 105, blast: 4.5, ride: 13, spread: 0, clip: 4, reload: 1.9, kick: 0.04, push: 3, shove: 11, shot: 'pumpkin', skip: ['choke'], sound: 'pumpkin' },
+  // chain: how many more enemies it jumps to, how far, and the share of damage each next one takes.
+  { ...secondary, id: 'lightning', row: 10, name: 'Lightning Rod', text: 'A bolt that jumps from enemy to enemy. Shields mean nothing to it.', auto: false, delay: 0.95, pellets: 1, damage: 88, chain: { more: 3, range: 9, share: 0.7 }, spread: 0, clip: 5, reload: 1.6, kick: 0.03, push: 10, shove: 5, skip: ['choke'], sound: 'lightning' },
+  { ...secondary, id: 'saw', row: 11, name: 'Buzz Saw', text: 'A blade that cuts through everyone and bounces off walls.', auto: false, delay: 0.8, pellets: 1, damage: 62, bounces: 6, spread: 0, clip: 6, reload: 1.7, kick: 0.03, push: 8, shove: 4, shot: 'saw', skip: ['choke'], sound: 'saw' },
+  { ...secondary, id: 'dragon', row: 12, name: 'Snapdragon', text: 'Breathes fire on everything close in front of you.', auto: false, delay: 0.85, pellets: 1, damage: 52, cone: { range: 11, width: 0.82 }, burn: { dps: 20, time: 3 }, spread: 0.3, clip: 6, reload: 1.6, kick: 0.04, push: 10, shove: 6, skip: ['choke'], sound: 'dragon' },
+
+  // ---------- Gadgets ----------
+  // None of these do damage: they move you, or they move enemies. air holds what the upgrades change:
+  // range (metres), force (how hard it throws or pulls) and seconds per charge, on the ground and in the air.
+  { ...gadget, id: 'blaster', row: 2, thick: 6, name: 'Air Blaster', text: 'A blast that throws enemies one way and you the other.', clip: 3, kick: 0.03, push: 17, sound: 'air', use: 'blast', air: { range: 9, width: 0.75, force: 24, refillGround: 0.8, refillAir: 2.2 } },
+  { ...gadget, id: 'vine', row: 13, name: 'Grapevine', text: 'Pulls you to a wall, or an enemy to you. Jump to let go.', clip: 2, push: 0, sound: 'vine', use: 'hook', skip: ['gust'], air: { range: 38, force: 24, refillGround: 1, refillAir: 2.4 } },
+  { ...gadget, id: 'hummingbird', row: 14, name: 'Hummingbird', text: 'Dash where you look. Nothing can hurt you on the way.', clip: 3, push: 17, sound: 'dash', use: 'dash', air: { range: 3, force: 14, refillGround: 1, refillAir: 2.5 } },
+  { ...gadget, id: 'tulip', row: 15, name: 'Black Tulip', text: 'A flower that sucks enemies in. Lovely next to an edge.', clip: 1, push: 0, sound: 'toss', use: 'tulip', air: { range: 8, force: 11, hold: 2.2, refillGround: 5, refillAir: 6 } },
+  { ...gadget, id: 'shroom', row: 16, name: 'Bounce Shroom', text: 'Grows on any surface. Whatever touches it bounces, you too.', clip: 2, push: 0, sound: 'toss', use: 'shroom', skip: ['gust'], air: { range: 1.5, force: 19, hold: 12, refillGround: 2, refillAir: 3.5 } },
+  { ...gadget, id: 'molasses', row: 17, name: 'Molasses Jar', text: 'A sticky cloud. Enemies and bullets crawl, you don\'t.', clip: 1, push: 0, sound: 'toss', use: 'jar', skip: ['gust'], air: { range: 6, force: 1, hold: 5, refillGround: 6, refillAir: 7 } },
 ];
+export const weapon = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
+/** What you start every run with, by slot. */
+export const START = ['rifle', 'shotgun', 'blaster'];
+export const GUNS = START.map((id) => weapon[id]);
