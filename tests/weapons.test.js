@@ -24,7 +24,7 @@ function range({ build = new Build(), walls = [], health = 1000 } = {}) {
     shove(e, dir, force) { e.leap = null; const k = force / e.weight; e.body.vx += dir.x * k; e.body.vy += dir.y * k; e.body.vz += dir.z * k; e.body.grounded = false; }, punted: () => false,
   };
   const strike = (target, damage) => { log.hits.push([target, damage]); target.health -= damage; if (target.health <= 0) target.alive = false; };
-  const game = { foes: () => foes, solids: () => solids, player: () => player, yaw: () => 0, eye: () => ({ x: player.x, y: 1.6, z: player.z }), aim: () => AHEAD, floor: () => -20, strike, shove: foes.shove, sound: (n) => log.sounds.push(n), burst() {}, boom() {}, beam() {}, heal() {}, landed() {} };
+  const game = { foes: () => foes, solids: () => solids, player: () => player, yaw: () => 0, eye: () => ({ x: player.x, y: 1.6, z: player.z }), aim: () => AHEAD, floor: () => -20, strike, shove: foes.shove, nudge(e, x, y, z) { e.body.vx += x; e.body.vy += y; e.body.vz += z; }, sound: (n) => log.sounds.push(n), burst() {}, boom() {}, beam() {}, heal() {}, landed() {} };
   const gadgets = game.gadgets = new Gadgets(game), arsenal = new Arsenal(game);
   gadgets.equip(build.stats);
   return {
@@ -104,7 +104,7 @@ test('the rules of the three slots hold for every weapon, with every mod on it',
   }
 });
 
-test('new weapons are different, not better: damage over time stays close to the starting ones', () => {
+test('weapons in a slot are different, not better, and secondaries hit harder than primaries', () => {
   const lasting = (g) => { // one target, close by, with reloads
     if (g.spin) { let t = 0, n = 0; while (n < g.clip) { const k = Math.min(1, t / g.spin.time); t += 1 / (1 / g.spin.from + (1 / g.delay - 1 / g.spin.from) * k); n++; } return (g.clip * g.damage) / (t + g.reload); }
     let sum = 0;
@@ -116,6 +116,8 @@ test('new weapons are different, not better: damage over time stays close to the
     if (w.slot === 2) continue;
     const share = lasting(w) / lasting(GUNS[w.slot]);
     assert.ok(share > 0.6 && share < 1.2, `${w.name} does ${share.toFixed(2)} times the damage of the ${GUNS[w.slot].name}`);
+    const burst = (g) => (g.pellets * g.damage * (g.focus?.most ?? 1)) * (g.auto ? 1 / g.delay : 1); // one shot, or a second of holding it down
+    if (w.slot === 1) assert.ok(lasting(w) > lasting(GUNS[0]) * 0.85 && burst(w) >= 95, `${w.name} is too weak for a secondary`);
   }
 });
 
@@ -151,15 +153,18 @@ test('a pumpkin hurts everyone near it and throws you without hurting you', () =
 test('lightning jumps from enemy to enemy, losing strength, and goes round shields', () => {
   const f = range({ build: armed('lightning') }), list = [0, 6, 12, 18, 24].map((x) => f.add('shieldy', x, -12));
   const path = f.shoot();
-  assert.equal(path.length, 4);
+  assert.equal(path.length, 5);
   const did = list.map((e) => f.hurt(e));
-  assert.ok(did[0] > did[1] && did[1] > did[2] && did[2] > did[3] && did[4] === 0, did.join());
+  assert.ok(did[0] > did[1] && did[1] > did[2] && did[2] > did[3] && did[3] > did[4] && did[4] > 0, did.join());
 });
 
 test('the Snapdragon burns what is close and in front, not what is behind or far', () => {
   const f = range({ build: armed('dragon') }), near = f.add('shooty', 1, -6), far = f.add('shooty', 0, -16), behind = f.add('shooty', 0, 5);
-  f.shoot(); f.run(3.2, { still: true });
-  assert.ok(f.hurt(near) > 85); assert.equal(f.hurt(far) + f.hurt(behind), 0);
+  for (let i = 0; i < 10; i++) { f.shoot(); f.run(0.1, { still: true }); }
+  const held = f.hurt(near);
+  assert.ok(held > 110, `did ${held} in a second`);
+  f.run(3.2, { still: true });
+  assert.ok(f.hurt(near) > held + 50, 'keeps burning'); assert.equal(f.hurt(far) + f.hurt(behind), 0);
 });
 
 test('the Grapevine pulls you to a wall, reels in a light enemy and keeps its charge when it misses', () => {

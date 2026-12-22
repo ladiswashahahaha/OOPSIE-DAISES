@@ -168,7 +168,8 @@ function ring(at, radius, look) { gadgetView.boom(at, radius, look); coop.link?.
 // The weapons that do more than fire bullets.
 const arsenal = new Arsenal({
   foes: () => foes, solids: () => map.solids, player: () => player, floor: () => fallLimit - 6, gadgets, guest: () => !!battle.link?.guest,
-  strike(target, damage, at, crit) { if (target.alive !== false) hurtTarget(target, damage, crit, { x: at.x, y: at.y, z: at.z }); },
+  strike(target, damage, at, crit, quiet) { if (target.alive !== false) hurtTarget(target, damage, crit, { x: at.x, y: at.y, z: at.z }, quiet); },
+  nudge: (e, x, y, z) => nudge(e, x, y, z),
   shove(e, dir, force) { if (foes === battle) battle.shove(e, dir, force); else boostPlayer(e.body, dir, force); },
   sound: (name, at) => battle.game.play(name, at),
   burst: (at, colours, count, speed, bits) => effects.burst(at, colours, count, speed, bits),
@@ -695,7 +696,7 @@ function fire(g) {
     const power = gadgets.boost(Math.hypot(player.vx, player.vz));
     if (g.shot) { arsenal.launch(g, from, g.spread ? scatter(g.spread) : aim, power); shareShot(); }
     else if (g.chain) { const path = arsenal.bolt(g, from, aim, power); effects.lightning([muzzlePoint(), ...path]); shareShot(path); }
-    else if (g.cone) { shareShot(); effects.flame(muzzlePoint(), aim, g.cone.range); arsenal.breathe(g, from, aim, power); }
+    else if (g.cone) { const end = from.clone().addScaledVector(aim, arsenal.breathe(g, from, aim, power)); effects.flame(muzzlePoint(), end, player, g.delay); shareShot([end]); }
     else shootBullets(g, power);
     pushPlayer(player, back.x * g.push, back.y * g.push, back.z * g.push);
   }
