@@ -35,8 +35,6 @@ import { Gadgets } from './gadgets.js';
 import { GadgetView } from './gadgetview.js';
 import { Outfit, Bolts, dressHands } from './parts.js';
 import { Garden } from './garden.js';
-import { Story, PageDrop } from './story.js';
-import { PageView, PageCard, StoryTab } from './storyview.js';
 import { play, prepareSounds, wakeAudio, setVolume, setMusic, setMusicVolume } from './audio.js';
 import { cueFor, prepareMusic } from './music.js';
 
@@ -109,7 +107,7 @@ const battle = new Battle(scene, art.tiles, effects, {
   defeated,
   enter(next) { enterMap(next); placePlayer(); burning = 0; battle.arrive(next); },
   // The rest is for the nightmare (see nightmare.js).
-  blackout(on) { if (on) pageCard.clear(); $('fade').classList.add('slow'); $('fade').classList.toggle('blackout', on); },
+  blackout(on) { $('fade').classList.add('slow'); $('fade').classList.toggle('blackout', on); },
   white(on) { $('white').classList.toggle('on', on); },
   eyes: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: camera.rotation.y, pitch: camera.rotation.x }),
   rise() { if (status !== 'down' && status !== 'out') return; status = 'up'; health = Math.max(1, build.stats.maxHealth * REVIVE.wakeWith); revive = 0; },
@@ -134,13 +132,11 @@ hand.add(muzzleFlash);
 const figure = new PlayerFigure(art.guns);
 figure.root.visible = false;
 scene.add(figure.root);
-const portrait = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(30, 1, 0.1, 20), figure: new PlayerFigure(art.guns), backdrop: new THREE.Color('#2a0b12'), stand: new THREE.PerspectiveCamera(30, 1, 0.1, 20), body: createPlayer({ x: 0, y: 0, z: 0 }) };
+const portrait = { scene: new THREE.Scene(), figure: new PlayerFigure(art.guns), stand: new THREE.PerspectiveCamera(30, 1, 0.1, 20), body: createPlayer({ x: 0, y: 0, z: 0 }) };
 {
   const light = new THREE.DirectionalLight('#ffe2c4', 3.6);
   light.position.set(-2, 3, 3);
   portrait.scene.add(new THREE.HemisphereLight('#c9bcff', '#ff5a30', 2.4), light, portrait.figure.root);
-  portrait.camera.position.set(0, 1.5, 2.05);
-  portrait.camera.lookAt(0, 1.4, 0);
   portrait.stand.position.set(0, 1.5, 4.1); // in the menu: from the knees up, standing in the arena
   portrait.stand.lookAt(0, 1.32, 0);
 }
@@ -299,7 +295,7 @@ const bestiary = new Bestiary(art.tiles, progress, drawPicture, (wave) => {
 }, $);
 /** yours: false when a friend got it. */
 function defeated(kind, yours = true) {
-  if (mode === 'waves') { if (yours) gadgets.killed(); foundPages(story.beaten(kind)); }
+  if (mode === 'waves' && yours) gadgets.killed();
   if (!progress.add(kind)) return;
   toast('New in the Index: ', ENTRIES.find((e) => e.kind === kind).name);
 }
@@ -310,33 +306,8 @@ function toast(before, name, after = '') {
   $('toast').animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none', offset: 0.06 }, { opacity: 1, transform: 'none', offset: 0.92 }, { opacity: 0, transform: 'none' }], 4500);
 }
 
-// ---------- The story: pages left behind in the fortress ----------
-const story = new Story(storage), pages = new PageDrop(story), pageView = new PageView(scene), pageCard = new PageCard($('pagecard'));
-const storyTab = new StoryTab(story, takePhoto, $);
-function foundPages(news) {
-  if (!news.length) return;
-  pageCard.show(news);
-  storyTab.badge();
-}
-function stepPages() {
-  if (battle.phase === 'fight') pages.begin(battle.wave, map, player, (s) => { const n = battle.nav.locate(s.x, s.y, s.z); return !!n && battle.nav.dist[n.id] < Infinity; });
-  const { at } = pages, news = pages.step(player);
-  if (!news.length) return;
-  play('page');
-  effects.burst(at, ['#ffffff', '#f4ead0', '#d0303a'], 30, 7, 1.2);
-  foundPages(news);
-}
-let daisyStage = null;
-/** The picture that goes with a page. name: 'player', 'daisy', 'fortress' or an enemy from the Index. */
+/** The pictures on the two buttons in the menu. name: 'friends' or 'daisy'. */
 function takePhoto(name, canvas) {
-  if (name === 'player') { portrait.figure.update(portrait.body, { yaw: Math.PI + 0.35, gun }, 0, 1); portrait.scene.background = portrait.backdrop; drawPicture(portrait.scene, portrait.camera, canvas); portrait.scene.background = null; return; }
-  if (name === 'fortress') { // whatever the Lantern has put together today
-    const eyes = new THREE.PerspectiveCamera(48, 1, 0.1, 900);
-    eyes.position.set(74, 30, 74); eyes.lookAt(0, 0, 0);
-    backdrop.sky.position.copy(eyes.position);
-    drawPicture(scene, eyes, canvas);
-    return;
-  }
   if (name === 'friends') {
     const light = new THREE.DirectionalLight('#ffe2c4', 3.6), group = new THREE.Scene(), eyes = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
     light.position.set(-2, 3, 3);
@@ -347,20 +318,13 @@ function takePhoto(name, canvas) {
     drawPicture(group, eyes, canvas);
     return;
   }
-  if (name === 'daisy') {
-    if (!daisyStage) {
-      const light = new THREE.DirectionalLight('#ffe2c4', 3.6);
-      daisyStage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(34, 1, 0.1, 20) };
-      light.position.set(-2, 3, 3);
-      daisyStage.scene.background = new THREE.Color('#2a0b12');
-      daisyStage.scene.add(new THREE.HemisphereLight('#c9bcff', '#ff5a30', 2.4), light);
-      for (const [x, z, turn] of [[-1.5, -0.7, 0.3], [0, 0, -0.05], [1.5, -0.7, -0.35]]) { const { root } = buildDaisy(); root.position.set(x, 0, z); root.rotation.y = turn; daisyStage.scene.add(root); }
-      daisyStage.camera.position.set(0, 1.7, 5.4); daisyStage.camera.lookAt(0, 1.25, 0);
-    }
-    drawPicture(daisyStage.scene, daisyStage.camera, canvas);
-    return;
-  }
-  bestiary.picture(ENTRIES.find((e) => e.kind === name), canvas, 0, 1, 0.25);
+  const light = new THREE.DirectionalLight('#ffe2c4', 3.6), pots = new THREE.Scene(), eyes = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
+  light.position.set(-2, 3, 3);
+  pots.background = new THREE.Color('#2a0b12');
+  pots.add(new THREE.HemisphereLight('#c9bcff', '#ff5a30', 2.4), light);
+  for (const [x, z, turn] of [[-1.5, -0.7, 0.3], [0, 0, -0.05], [1.5, -0.7, -0.35]]) { const { root } = buildDaisy(); root.position.set(x, 0, z); root.rotation.y = turn; pots.add(root); }
+  eyes.position.set(0, 1.7, 5.4); eyes.lookAt(0, 1.25, 0);
+  drawPicture(pots, eyes, canvas);
 }
 
 const poster = new Poster();
@@ -414,7 +378,6 @@ function enterMap(next) {
   arena?.dispose();
   effects.clearWarnings();
   arsenal.reset();
-  pages.clear();
   map = next;
   fallLimit = map.boss ? map.lavaLevel + 0.3 : LAVA_LEVEL + 1.5;
   backdrop.setSea(map.lavaLevel ?? LAVA_LEVEL, map.sea);
@@ -432,7 +395,6 @@ function loadMap(seed) {
   if (coop.running) return; // friends are counting on you
   status = 'up'; crew.clear();
   mode = 'practice'; foes = targets; started = false;
-  pageCard.clear();
   newBuild();
   GUNS.forEach((g, i) => { ammo[i] = Math.min(ammo[i], g.clip); });
   battle.stop();
@@ -464,8 +426,6 @@ function startWaves(wave, nightmare = false, invite = null) {
     if (nightmare) battle.startNightmare(map); else battle.start(wave, map);
     if (coop.running) coop.announce();
   }
-  pages.clear(); pageCard.clear();
-  if (!nightmare) foundPages(story.add('grew'));
   if (coop.running) { coop.dress(); lobby.fill(); showMenuButtons(); }
   if (status === 'late') { tabs.open('play'); $('result').hidden = true; play('wave'); }
 }
@@ -500,8 +460,6 @@ function showBest() { $('best').textContent = best ? `Best: wave ${best}` : ''; 
 showBest();
 // Runs from before the Index existed: getting past wave 10 meant beating the Demolisher.
 if (best > BOSS_EVERY && !progress.unlocked('demolisher')) progress.add('demolisher');
-for (const e of ENTRIES) if (e.boss && progress.unlocked(e.kind)) story.beaten(e.kind); // bosses beaten before there were pages
-storyTab.badge();
 
 function spawn() {
   placePlayer();
@@ -619,7 +577,6 @@ function setPlaying(on) {
   $('hud').hidden = !on;
   showMenuButtons();
   if (!on && tabs.current === 'index') bestiary.fill();
-  if (!on && tabs.current === 'story') storyTab.open();
   if (on && status === 'late') getUp(1, true);
   if (on) { $('notice').textContent = ''; document.activeElement?.blur(); }
 }
@@ -654,7 +611,7 @@ document.addEventListener('pointerlockchange', () => {
   }
   setPlaying(locked);
 });
-const tabs = makeTabs((id) => { controls.cancel(); $('menu').dataset.tab = id; if (id === 'index') bestiary.fill(); if (id === 'story') storyTab.open(); });
+const tabs = makeTabs((id) => { controls.cancel(); $('menu').dataset.tab = id; if (id === 'index') bestiary.fill(); });
 $('newmap').addEventListener('click', () => loadMap(randomSeedName()));
 $('seedform').addEventListener('submit', (e) => { e.preventDefault(); loadMap($('seed').value.trim() || randomSeedName()); });
 
@@ -953,7 +910,7 @@ function simulate(dt) {
   player.events.length = 0;
   stepSmooth -= player.stepUp; player.stepUp = 0;
 
-  if (mode === 'waves') { gadgets.step(dt); stepPages(); }
+  if (mode === 'waves') gadgets.step(dt);
   sinceHurt += dt;
   burnTick -= dt;
   if (player.grounded && player.support?.hazard && burnTick <= 0) {
@@ -1201,7 +1158,6 @@ function advance(dt) {
     } else targets.update(dt, time, player);
     lookAlong();
     arsenalView.update(dt, running ? { shots: [...arsenal.shots, ...crew.arsenal.shots], fields: [...arsenal.fields, ...crew.arsenal.fields], hook: arsenal.hook } : arsenal, vineStart());
-    pageCard.update(dt);
     updateHud(dt);
   } else { // slow fly-around behind the menu
     camera.position.set(Math.sin(time * 0.08) * 78, 34, Math.cos(time * 0.08) * 78);
@@ -1215,7 +1171,6 @@ function advance(dt) {
     if (tabs.current === 'index') bestiary.update(dt, time);
   }
   if (live || mode === 'practice') effects.update(dt); // a paused run stands still
-  pageView.update(pages.at, time);
   if (arena.update(time)) backdrop.sun.shadow.needsUpdate = true;
   backdrop.update(time, camera.position);
 }
@@ -1286,7 +1241,7 @@ window.oopsie = {
   setHealth(v) { health = v; },
   hold(...codes) { keys.clear(); codes.forEach((c) => keys.add(c)); },
   trigger(on) { firing = firePressed = on; },
-  swapGun, reload, aiming, settings, press, release, defeated, progress, tabs, story, pages,
+  swapGun, reload, aiming, settings, press, release, defeated, progress, tabs,
   get build() { return build; }, gadgets, arsenal, garden, gadgetView, openGarden, closeGarden, applyBuild, coop, crew, lobby, get status() { return status; },
   get tune() { return tune; }, get dream() { return battle.dream; },
   setAmmo(v) { ammo[gun] = v; },
