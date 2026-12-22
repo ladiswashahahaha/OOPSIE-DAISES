@@ -6,7 +6,8 @@ import { Nav } from '../js/nav.js';
 import { Horde, KINDS } from '../js/enemies.js';
 import { SHOTS } from '../js/gunners.js';
 import { Demolisher } from '../js/demolisher.js';
-import { BOSS_EVERY, waveSpec, waveEnemies, waveTrack } from '../js/waves.js';
+import { STOMP } from '../js/specials.js';
+import { BOSS_EVERY, THEMES_FROM, waveSpec, waveEnemies, waveTheme, waveTrack } from '../js/waves.js';
 import { createPlayer, stepPlayer } from '../js/player.js';
 import { makeRng } from '../js/rng.js';
 
@@ -26,7 +27,9 @@ function arena(map, at = map.spawns[0]) {
     minionsLeft: () => log.minions,  spit() { log.spat++; }, bossDone() { log.done++; },
     explosion(p, radius, by, how) { if (how.damage && Math.hypot(p.x - player.x, p.y - player.y, p.z - player.z) < radius) log.hurt += how.damage; },
   }, { get: (o, k) => o[k] ?? (() => {}) });
-  return { map, nav, player, api, log, horde: new Horde(map, nav, api) };
+  const horde = new Horde(map, nav, api);
+  api.ring = (at, damage) => horde.rings.push({ ...at, r: 0, damage });
+  return { map, nav, player, api, log, horde };
 }
 
 test('enemies can walk, leap or bounce from any spot on a map to any other', () => {
@@ -41,7 +44,7 @@ test('enemies can walk, leap or bounce from any spot on a map to any other', () 
   }
 });
 
-for (const kind of Object.keys(KINDS)) {
+for (const kind of Object.keys(KINDS).filter((k) => KINDS[k].damage)) { // Healy never hurts anyone itself
   test(`${KINDS[kind].name} reaches and hurts a player who stands still`, () => {
     let reached = 0, tries = 0, lost = 0;
     for (let i = 0; i < 8; i++) {
@@ -83,14 +86,31 @@ test('waves keep getting harder, with a boss every tenth', () => {
   assert.ok(waveEnemies(1).every((k) => k === 'zoomy'));
   assert.equal(waveEnemies(5)[0], 'shieldy');
 });
+test('early waves are as they were, and late ones climb a little faster', () => {
+  const s = waveSpec(15);
+  assert.deepEqual([s.budget, s.maxAlive, s.haste].map((v) => +v.toFixed(3)), [31, 15, 1]);
+  assert.equal(waveSpec(11).bigs, 0);
+  const old = 1 + 45 * 0.05, now = waveSpec(46).health;
+  assert.ok(now > old * 1.05 && now < old * 1.2, `wave 46: ${now} against ${old}`);
+});
+test('some later waves are about one thing, and no wave drowns in medics or snipers', () => {
+  const seen = new Set();
+  for (let n = 1; n < 70; n++) for (let i = 0; i < 20; i++) {
+    const theme = waveTheme(n), list = waveEnemies(n, Math.random, 1, theme), of = (k) => list.filter((x) => x === k).length;
+    if (theme) { seen.add(theme.name); assert.ok(n >= THEMES_FROM && n % BOSS_EVERY); assert.ok(list.every((k) => theme.of[k])); }
+    assert.ok(of('healy') <= 9 && of('snipey') <= 13, `wave ${n}: ${of('healy')} healy, ${of('snipey')} snipey`);
+    assert.ok(list.length >= 3);
+  }
+  assert.ok(seen.size >= 6);
+});
 
 // ---------- Bullets ----------
 const open = { solids: [{ x0: -60, x1: 60, y0: -2, y1: 0, z0: -60, z1: 60, ramp: null, kind: 'floor' }], pads: [], spots: [], spawns: [{ x: 0, y: 0, z: 0 }] };
 /** One enemy that is about to attack, on an empty floor, with a player who moves by `move`. */
-const duel = (kind, from, seconds, move = () => idle, each = () => {}) => {
+const duel = (kind, from, seconds, move = () => idle, each = () => {}, hurt = () => {}) => {
   const player = createPlayer({ x: 0, y: 0, z: 0 }), log = { hits: 0, most: 0, looks: new Set() };
-  const api = new Proxy({ hurt() { log.hits++; } }, { get: (o, k) => o[k] ?? (() => {}) });
-  const nav = { aimAt() {}, locate: () => null, ground: () => 0, canWalk: () => true, next: {} };
+  const api = new Proxy({ hurt(...a) { log.hits++; hurt(...a); }, ring: (at, damage) => horde.rings.push({ ...at, r: 0, damage }) }, { get: (o, k) => o[k] ?? (() => {}) });
+  const nav = { aimAt() {}, locate: (x, y, z) => (kind === 'stompy' ? { x, y: 0, z } : null), ground: () => 0, canWalk: () => true, next: {} };
   const horde = new Horde(open, nav, api), e = horde.add(kind, from, one);
   Object.assign(e, { appear: 0, wait: 0, sees: true, facing: Math.atan2(-from.x, -from.z) });
   let attacks = 0, was = '';
@@ -134,6 +154,40 @@ test('Floaty misses anyone who keeps moving, and stays in the air', () => {
   }
   assert.ok(still >= 12, `only ${still} hits standing still`);
   assert.ok(moving < still / 2, `${moving} hits moving, ${still} standing`);
+});
+test("you can jump over Stompy's shockwave", () => {
+  const run = (jump) => duel('stompy', { x: 0, y: 0, z: 9 }, 4, (p, t, horde) => ({ ...idle, jump: jump && horde.rings.some((w) => Math.abs(Math.hypot(w.x - p.x, w.z - p.z) - w.r) < STOMP.speed * 0.25) }), (horde, p) => { if (horde.list[0].act === 'stomp') { p.x = 7; p.z = 0; } });
+  assert.ok(run(false).log.hits >= 1);
+  assert.equal(run(true).log.hits, 0);
+});
+test("Yoinky's hook asks for a pull, and a sidestep beats it", () => {
+  const hows = [];
+  const still = duel('yoinky', { x: 0, y: 0, z: 18 }, 3, undefined, () => {}, (amount, from, how) => hows.push(how));
+  assert.ok(still.log.looks.has('hook') && hows.some((h) => h.shove < 0));
+  let turned = 1, was = 0;
+  const dodge = duel('yoinky', { x: 0, y: 0, z: 18 }, 3, (p, t, horde) => { const n = horde.shots.length; if (n > was) turned = -turned; was = n; return { ...idle, right: turned }; });
+  assert.equal(dodge.log.hits, 0);
+});
+test('Snipey hits whoever stands still, and misses whoever moves once the laser stops', () => {
+  assert.ok(duel('snipey', { x: 0, y: 0, z: 40 }, 3.2).log.hits >= 1);
+  let hits = 0;
+  for (let i = 0; i < 5; i++) hits += duel('snipey', { x: 0, y: 0, z: 40 }, 3, (p, t, horde) => ({ ...idle, right: horde.list[0].locked ? 1 : 0 })).log.hits;
+  assert.equal(hits, 0);
+});
+test('nobody dies while a Healy keeps them alive', () => {
+  const a = arena(open), healy = a.horde.add('healy', { x: 0, y: 0, z: 30 }, one), friend = a.horde.add('shieldy', { x: 4, y: 0, z: 30 }, one);
+  healy.appear = friend.appear = 0; friend.health = 50;
+  Object.assign(a.nav, { locate: () => null, ground: () => 0, canWalk: () => true });
+  for (let t = 0; t < 1; t += DT) a.horde.lead(DT, [{ id: 0, way: 0, body: a.player }], -58);
+  assert.ok(a.horde.guarded(friend) && !a.horde.guarded(healy));
+  assert.ok(friend.health > 52, `healed to ${friend.health}`);
+  healy.alive = false;
+  assert.ok(!a.horde.guarded(friend));
+});
+test('a big one is bigger and tougher, and never a Healy or a Sneaky', () => {
+  const h = arena(open).horde, at = { x: 0, y: 0, z: 0 }, big = h.add('zoomy', at, one, false, true), small = h.add('zoomy', at, one);
+  assert.ok(big.size > 1 && big.health > small.health * 2);
+  for (const k of ['healy', 'sneaky']) assert.equal(h.add(k, at, one, false, true).size, 1);
 });
 test('homing shots find you, but a late sidestep beats them', () => {
   let still = 0, dodged = 0;
