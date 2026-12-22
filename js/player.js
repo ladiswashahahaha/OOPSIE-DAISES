@@ -14,6 +14,7 @@ export const TUNING = {
   jumpSpeed: 8.2,
   slideBoost: 3.5,
   slideDrag: 2,
+  slideSteer: 1.6,   // how sharply you can turn while sliding
   overspeedDrag: 1,  // how gently speed above running pace fades on the ground
   slideCooldown: 1.1,
 };
@@ -25,6 +26,9 @@ const STEP = 0.5;
 const EPS = 1e-4;
 const CALM = { x: 0, y: 0, z: 0 };
 const PAD_NUDGE = 1.2, PAD_STEER = 5; // on a pad flight you can shift your landing this far, this quickly (metres)
+const GLIDE = 3.4; // how fast you fall with a Seed Glider
+const DIVE = 38; // and with Crash Roots
+const KICK = { reach: 0.4, away: 7.5 }; // a wall jump: how close the wall has to be, and how hard it throws you off
 const COYOTE = 0.1; // you can still jump this long after leaving an edge
 
 export function createPlayer(spawn) {
@@ -36,6 +40,8 @@ export function createPlayer(spawn) {
     sliding: false, boostWait: 0,
     airTime: 0, groundTime: 1, jumpBuffer: 0, jumped: false,
     airJumps: 0, flapped: 0, jumpHeld: false, // jumps in the air: how many you have, how many you used
+    wallJumps: 0, walled: 0, // the same for jumps off a wall
+    glides: false, gliding: false, dives: false, diving: false,
     passesPads: true, // jump pads leave you alone when you run away from their landing place (enemies always take them)
     flight: null, // the jump pad flight you are on, if any
     stepUp: 0,
@@ -85,7 +91,19 @@ function findGround(p, solids, from, to) {
 /** About to touch down anyway? Then a press of jump is for the next hop, not for a flap. */
 const landsWithin = (p, solids, time) => p.vy < 0 && !!findGround(p, solids, p.y, p.y + p.vy * time - 0.05);
 
-/** input: { forward, right (-1..1), jump, slide, yaw, speed (running speed, if not the player's) } */
+/** Which way a wall right next to you faces, or null. */
+function wallBeside(p, solids) {
+  let best = null, near = KICK.reach;
+  for (const s of solids) {
+    if (s.y0 > p.y + 1.2 || topAt(s, p.x, p.z) < p.y + 0.6) continue;
+    const x = p.x < s.x0 ? s.x0 - p.x - RADIUS : p.x > s.x1 ? p.x - s.x1 - RADIUS : -1, z = p.z < s.z0 ? s.z0 - p.z - RADIUS : p.z > s.z1 ? p.z - s.z1 - RADIUS : -1, gap = Math.max(x, z);
+    if (gap < -0.1 || gap >= near) continue;
+    near = gap; best = x >= z ? { x: p.x < s.x0 ? -1 : 1, z: 0 } : { x: 0, z: p.z < s.z0 ? -1 : 1 };
+  }
+  return best;
+}
+
+/** input: { forward, right (-1..1), jump, slide, yaw, speed (running speed, if not the player's), dive (pressed this moment, for a body that can) } */
 export function stepPlayer(p, input, dt, map) {
   const { solids, pads } = map;
   const T = p.tuning ?? TUNING; // upgrades give a body numbers of its own
@@ -119,6 +137,8 @@ export function stepPlayer(p, input, dt, map) {
     p.jumpBuffer = 0;
     p.sliding = false;
     p.events.push('jump');
+  } else if (input.jump && !p.jumpHeld && !p.grounded && p.walled < p.wallJumps && !landsWithin(p, solids, 0.1) && kickOff(p, solids, T.jumpSpeed)) {
+    p.events.push('kickOff');
   } else if (input.jump && !p.jumpHeld && !p.grounded && p.flapped < p.airJumps && !landsWithin(p, solids, 0.1)) {
     p.flapped++;
     p.vy = Math.max(p.vy, 0) + T.jumpSpeed;
@@ -127,7 +147,8 @@ export function stepPlayer(p, input, dt, map) {
     p.events.push('flap');
   }
   p.jumpHeld = !!input.jump;
-  if (p.grounded) p.flapped = 0;
+  if (p.grounded) p.flapped = p.walled = 0;
+  if (input.dive && p.dives && !p.grounded && !p.diving) { p.diving = true; p.flight = null; p.vy = Math.min(p.vy, -DIVE); p.events.push('dive'); }
 
   let speed = Math.hypot(p.vx, p.vz);
   if (p.grounded) {
@@ -152,7 +173,7 @@ export function stepPlayer(p, input, dt, map) {
       if (speed > 0) {
         let dx = p.vx / speed, dz = p.vz / speed;
         if (wants) { // gentle steering
-          dx += wx * 1.6 * dt; dz += wz * 1.6 * dt;
+          dx += wx * T.slideSteer * dt; dz += wz * T.slideSteer * dt;
           const l = Math.hypot(dx, dz) || 1;
           dx /= l; dz /= l;
         }
@@ -198,17 +219,21 @@ export function stepPlayer(p, input, dt, map) {
     p.airTime += dt;
     p.support = null;
     p.vy -= GRAVITY * dt;
+    // Only on a fall longer than a hop, so holding jump to keep hopping still works.
+    p.gliding = p.glides && !p.diving && !p.flight && !!input.jump && (p.gliding ? p.vy < 0 : p.vy < -T.jumpSpeed - 0.8);
+    if (p.gliding && p.vy < -GLIDE) p.vy = Math.min(-GLIDE, p.vy + GRAVITY * dt + (-GLIDE - p.vy) * Math.min(1, 10 * dt));
     const ny = p.y + (p.vy + wind.y) * dt;
     if (p.vy <= 0) {
       const ground = findGround(p, solids, p.y, ny);
       if (ground) {
         if (p.airTime > 0.15) p.events.push(p.vy < -14 ? 'landHard' : 'land');
+        if (p.diving) p.events.push('slam');
         p.y = ground.top; p.vy = 0;
         if (p.flight) { // the speed you brought to the pad comes back, the way you're holding
           if (wants && p.flight.pace > Math.hypot(p.vx, p.vz)) { p.vx = wx * p.flight.pace; p.vz = wz * p.flight.pace; }
           p.flight = null;
         }
-        p.grounded = true; p.jumped = false; p.airTime = 0; p.groundTime = 0; p.support = ground.solid;
+        p.grounded = true; p.jumped = p.diving = p.gliding = false; p.airTime = 0; p.groundTime = 0; p.support = ground.solid;
       } else p.y = ny;
     } else {
       let ceiling = Infinity;
@@ -222,10 +247,21 @@ export function stepPlayer(p, input, dt, map) {
       const v = pad.velocity, across = Math.hypot(v.x, v.z), far = Math.hypot(pad.to.x - pad.x, pad.to.z - pad.z);
       p.flight = { to: pad.to, top: across * 1.3 + 8, left: across > 0.01 ? far / across : v.y / GRAVITY, pace: Math.hypot(p.vx, p.vz), nudgeX: 0, nudgeZ: 0 };
       p.vx = v.x; p.vy = v.y; p.vz = v.z;
-      p.grounded = false; p.sliding = false; p.jumped = true; p.support = null; p.airTime = 1; p.flapped = 0;
+      p.grounded = false; p.sliding = false; p.jumped = true; p.support = null; p.airTime = 1; p.flapped = p.walled = 0; p.diving = false;
       p.events.push('pad');
     }
   }
+}
+
+/** Off a wall: up, and away from it. */
+function kickOff(p, solids, up) {
+  const n = wallBeside(p, solids);
+  if (!n) return false;
+  const into = Math.min(0, p.vx * n.x + p.vz * n.z);
+  p.vx += n.x * (KICK.away - into); p.vz += n.z * (KICK.away - into);
+  p.vy = Math.max(p.vy, 0) + up;
+  p.walled++; p.jumped = true; p.jumpBuffer = 0; p.flight = null; p.diving = false;
+  return true;
 }
 
 /** Heading clearly away from where the pad would take you? Then it lets you run over it instead of throwing you back. */

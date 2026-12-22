@@ -20,7 +20,8 @@ export const SKILLS = {
   normal: { name: 'Normal', miss: 0.062, turn: 7, react: 0.42, late: 0.13, rest: 0.45 },
   hard: { name: 'Hard', miss: 0.028, turn: 12, react: 0.2, late: 0.05, rest: 0.12 },
 };
-const SKIPS = new Set(['bounce', 'popper', 'fireflies', 'mower', 'spring', 'arms', 'back']); // upgrades a bot has no use for
+const SKIPS = new Set(['bounce', 'popper', 'fireflies', 'mower', 'spring', 'arms', 'back',
+  'clover', 'garland', 'penny', 'corpse', 'cloud', 'skates', 'pinwheel', 'laststraw', 'slipload', 'quickdraw', 'closetalker', 'mulcher']); // upgrades a bot has no use for
 const still = { forward: 0, right: 0, jump: false, slide: false, yaw: 0 };
 const pickOf = (list) => list[Math.floor(Math.random() * list.length)];
 const gap = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -51,7 +52,7 @@ export class Bot extends Member {
   grow() {
     const build = new Build(), old = this.build; // never changed, only replaced, like everyone's
     Object.assign(build, { levels: { ...old.levels }, loadout: [...old.loadout], passed: old.passed });
-    for (const list of Object.values(offer(build))) { const u = pickOf(list.filter((o) => !SKIPS.has(o.id) && o.gun !== 2)); if (u) build.take(u.id); }
+    for (const list of Object.values(offer(build))) { const u = pickOf(list.filter((o) => !SKIPS.has(o.id) && !o.on && o.gun !== 2)); if (u) build.take(u.id); }
     if (Math.random() < 0.6) build.swap(pickOf(offerWeapons(build).slice(0, 2)).id);
     this.build = build;
     this.equip();
@@ -121,7 +122,7 @@ export class Bot extends Member {
     if (b.events.includes('landHard')) this.gadgets.landed(b);
     b.events.length = 0;
     if (b.grounded && b.support?.hazard) this.lose(36 * dt);
-    this.look(dt);
+    this.stare(dt);
     this.gadgets.step(dt); this.arsenal.step(dt, false);
     if (this.up) this.fight(dt);
     if (b.y < versus.floor) {
@@ -194,7 +195,7 @@ export class Bot extends Member {
     this.versus.show(this.id, 'fired', [2, this.eye(), { x: -up.x, y: -up.y, z: -up.z }, []]);
   }
   /** Turns towards what it wants to see, no faster than it can. */
-  look(dt) {
+  stare(dt) {
     const { skill, target } = this, eye = this.eye();
     let yaw = this.yaw, pitch = 0;
     this.bankWait -= dt;

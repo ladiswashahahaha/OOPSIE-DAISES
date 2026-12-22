@@ -309,7 +309,11 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 .spot:hover > i, .spot[aria-pressed="true"] > i { background: var(--leaf); opacity: 1; }
 .spot.full, .done .spot { opacity: .4; pointer-events: none; } .done .spot.taken { opacity: 1; }
 #spots.quiet .spot:not([aria-pressed="true"]):not(:hover) > i { opacity: .12; }
-.pips { display: inline-flex; gap: 3px; } .pips i { width: 9px; height: 9px; border: 2px solid currentColor; opacity: .85; } .pips i.on { background: currentColor; }
+.pips { display: inline-flex; gap: 3px; } .pips i { width: 9px; height: 9px; border: 2px solid currentColor; opacity: .85; } .pips i.on { background: currentColor; } .pips .second { width: 10px; height: 10px; margin-left: 4px; rotate: 45deg; color: var(--bud); opacity: 1; } .pips .second:not(.open) { opacity: .75; }
+:root { --bud: #ff7ab8; }
+.either { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 -8px 5px; } .explain .either button { padding: 0 2px 2px; border-width: 4px 5px 7px; border-image-width: 8px 8px 12px; font-size: 16px; font-weight: 700; line-height: 1.05; } .explain .either button:not([aria-pressed="true"]) { opacity: .75; }
+.explain .either button[aria-pressed="true"] { --key: url("assets/ui-key-leaf.png"); color: var(--ink); } .explain .either .second::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; rotate: 45deg; background: var(--bud); vertical-align: 1px; }
+.explain .asleep { color: #a5121c; }
 /* the words, numbers and Confirm: a seed packet */
 .explain:not(.empty) { padding: 6px 16px 16px; } .explain h3 { color: #a5121c; margin-bottom: 3px; } .explain p { font-size: 17px; line-height: 1.12; } .explain.empty p { color: var(--quiet); }
 .explain dl { display: grid; grid-template-columns: 1fr auto; gap: 0 14px; margin: 4px 0; font: 16px/1.25 var(--hud); } .explain dt { color: #6a5f50; } .explain dd { margin: 0; white-space: nowrap; } .explain dd b { color: #2c6b10; font-weight: 400; } .explain dd i { font-style: normal; color: #766a58; }
