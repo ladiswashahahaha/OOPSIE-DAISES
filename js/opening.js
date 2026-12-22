@@ -52,14 +52,14 @@ export class Opening {
     if (!s) { const figure = teamFigure(this.sheet, id); this.scene.add(figure.root); this.selves.set(id, s = { figure, body: createPlayer({ x: 0, y: POT.soil, z: ROW }) }); }
     return s;
   }
-  /** A script for cutscene.js. ids: the numbers of everyone who plays, in order. you: yours. */
-  script(ids, you, done) {
+  /** A script for cutscene.js. ids: the numbers of everyone who plays, in order. you: yours. style(id): what they have on, from cosmetics.js. */
+  script(ids, you, done, style) {
     const p = this.plan = plan(ids.length), mine = p.pots[Math.max(0, ids.indexOf(you))];
     this.ids = ids; this.dark = false; this.voice.hush();
     for (const s of this.selves.values()) s.figure.root.visible = false;
     ids.forEach((id, i) => { // the band has the colour of the player's own scarf
       const pot = this.pots[id]; pot.root.position.set(p.pots[i], 0, ROW);
-      const { figure, body } = this.self(id); body.x = p.pots[i]; body.grounded = true; figure.root.visible = false;
+      const { figure, body } = this.self(id); figure.dress(style?.(id), COLOURS[id]); body.x = p.pots[i]; body.grounded = true; figure.root.visible = false;
     });
     this.pots.forEach((pot, id) => { pot.root.visible = ids.includes(id); });
     this.cues = [[0.15, () => this.play('servo')], [RIDE - 0.45, () => this.play('slide')], [RIDE - 0.1, () => this.voice.say('arrive')],
@@ -67,12 +67,13 @@ export class Opening {
       [p.grow.at(-1) + GROW * 0.7, () => this.voice.say('grown')]];
     this.pose(0, 0);
     // The camera meets him at his parking spot, follows him along the pots and ends on you.
-    const wide = 5.6 + Math.max(0, ids.length - 3) * 0.5, first = p.pots[0] - 0.55, vec = (x, y, z) => ({ x, y, z });
+    const tall = ids.some((id) => (style?.(id)?.hat ?? 'none') !== 'none') ? 0.16 : 0; // room for hats
+    const wide = 5.6 + tall * 3 + Math.max(0, ids.length - 3) * 0.5, first = p.pots[0] - 0.55, vec = (x, y, z) => ({ x, y, z });
     return {
       room: this.scene, figure: false,
       shots: [{ until: p.length, fov: 42, view: (t) => {
         const along = smooth((t - RIDE) / (p.away - RIDE + 0.5)), up = smooth((t - p.away) / 1.1), near = smooth((t - p.grow.at(-1) - GROW * 0.8) / 1.6), x = mix(first, 0.12 * ids.length, along);
-        return { at: vec(x * 0.8 + mine * 0.3 * near, mix(1.05, 1.3, up), mix(mix(4.1, wide * 0.85, along), wide, up) - near * 0.35), look: vec(x + mine * 0.35 * near, mix(0.62, 1.22, up), 0.7) };
+        return { at: vec(x * 0.8 + mine * 0.3 * near, mix(1.05, 1.3, up), mix(mix(4.1, wide * 0.85, along), wide, up) - near * 0.35), look: vec(x + mine * 0.35 * near, mix(0.62, 1.22 + tall, up), 0.7) };
       } }],
       step: (dt, t) => this.step(dt, t),
       done: () => { this.fade(false); this.voice.hush(); done?.(); },
@@ -133,6 +134,7 @@ export class Opening {
         figure.update(body, { yaw: Math.PI + (1 - out) * Math.PI * 2, pitch: 0.12 * arms, armed: 0 }, dt, t + i);
         figure.root.scale.setScalar(mix(0.1, 1, back(k)));
         j.head.scale.setScalar(mix(2.6, 1, out)); // first a flower, then somebody
+        j.hat.scale.setScalar(Math.max(0.001, out)); // hats don't grow on daisies
         for (const [n, side] of [['L', 1], ['R', -1]]) {
           j['arm' + n].quaternion.slerp(this.arm.setFromEuler(this.angle.set(-0.25, 0, (2.45 + Math.sin(t * 9 + i) * 0.12) * side)), arms);
           j['fore' + n].quaternion.slerp(this.arm.setFromEuler(this.angle.set(-0.3, 0, 0.25 * side)), arms);

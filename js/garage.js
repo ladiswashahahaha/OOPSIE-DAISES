@@ -11,6 +11,7 @@ import { MODS } from './upgrades.js';
 import { news } from './news.js';
 import { teamFigure } from './crew.js';
 import { START, weapon } from './guns.js';
+import { COLOURS } from './coop.js';
 
 const TABLE = 0.24;                 // height of the turntable
 const ARM = [0.95, 0.85];           // the robot arms' two halves
@@ -171,7 +172,9 @@ export class Garage {
     Object.assign(this, this.selves.get(n));
     this.figure.root.visible = true;
   }
-  open(levels, loadout, you = 0) { this.wear(you); this.setMates([], true); this.levels = { ...levels }; this.loadout = [...loadout]; this.reset(); this.outfit.set(this.levels, this.loadout); }
+  /** own: the colour of your scarf when you play with friends. */
+  open(levels, loadout, you = 0, style = undefined, own = undefined) { this.wear(you); this.figure.dress(style, own); this.hat = style && style.hat !== 'none' ? 0.13 : 0; // room for it in the window
+    this.setMates([], true); this.levels = { ...levels }; this.loadout = [...loadout]; this.reset(); this.outfit.set(this.levels, this.loadout); }
   /** The loadout with a new weapon in its slot. */
   withWeapon(id) { return this.loadout.map((old, slot) => (slot === weapon[id].slot ? id : old)); }
 
@@ -206,10 +209,10 @@ export class Garage {
   }
 
   // ---------- Friends ----------
-  /** list: the friends who are in here too, as { id, build, ready }. A build is never changed, only replaced, so what is new about it goes on in front of you. */
+  /** list: the friends who are in here too, as { id, build, style, ready }. A build is never changed, only replaced, so what is new about it goes on in front of you. */
   setMates(list, afresh = false) {
     if (afresh) for (const m of this.known.values()) m.here = false;
-    for (const { id, build, ready } of list) {
+    for (const { id, build, style, ready } of list) {
       let m = this.known.get(id);
       if (!m) {
         const figure = teamFigure(this.gunSheet, id);
@@ -224,6 +227,7 @@ export class Garage {
         m.outfit.set(m.shown, m.loadout);
         this.mates = [...this.mates.filter((o) => o !== m), m];
       } else if (m.build !== build) { m.jobs.push(...news(m.build, build)); m.build = build; }
+      m.figure.dress(style, COLOURS[id]); // cheap when nothing changed
       m.ready = ready;
     }
     for (const m of this.mates) if (!list.some((o) => o.id === m.id)) m.here = false;
@@ -286,7 +290,7 @@ export class Garage {
     while (o && !names.has(o)) o = o.parent;
     const name = names.get(o) ?? '';
     if (name === 'gun') return 'gun';
-    if (/^head/.test(name)) return 'head';
+    if (/^(head|hat|spin)/.test(name)) return 'head';
     if (/^arm/.test(name)) return 'shoulders';
     if (/^fore/.test(name)) return 'arms';
     if (/^foot/.test(name)) return 'feet';
@@ -390,12 +394,13 @@ export class Garage {
 
     // The camera, aimed so that the character stands in the middle of the window.
     const { x, y, w, h } = this.window, wide = w * this.aspect, cam = this.camera;
-    const zoom = view ? view[1] * (close && what.kind !== 'equipment' ? 0.92 : 1) : this.mates.length ? ROOM : 1;
+    const zoom = (view ? 1 : 1 + (this.hat ?? 0) * 0.8) * (view ? view[1] * (close && what.kind !== 'equipment' ? 0.92 : 1) : this.mates.length ? ROOM : 1);
     this.far += (zoom - this.far) * ease(5);
     if (view) this.placeOf(what, this.target); else this.target.set(0, 1.17, 0);
+    const tall = view ? 0 : this.hat ?? 0;
     const keep = view ? Math.max(0, Math.min(1, (1 - zoom) * 2.2)) : 0;
     this.look.x += (this.target.x * keep * 0.6 - this.look.x) * ease(5);
-    this.look.y += (1.17 + (this.target.y - 1.17) * keep - this.look.y) * ease(5);
+    this.look.y += (1.17 + tall + (this.target.y - 1.17) * keep - this.look.y) * ease(5);
     const tan = Math.tan((cam.fov * Math.PI) / 360), distance = Math.max(2.5 / (2 * tan * h), 2.7 / (2 * tan * wide)) * this.far;
     cam.position.set(this.look.x + Math.sin(time * 0.35) * 0.12, this.look.y + 0.18 + Math.sin(time * 0.5) * 0.04, distance);
     cam.lookAt(this.look);

@@ -39,6 +39,7 @@ JavaScript modules in files opened that way.
 | `js/opening.js` | The scene at the start of a run, where he waters a pot for each player and you grow out |
 | `js/news.js` | Works out what a friend just picked, so the garage can fit it on their character beside yours |
 | `js/parts.js` | What every upgrade looks like on your character, on the guns and in your hands |
+| `js/cosmetics.js`, `js/costumes.js`, `js/wardrobe.js` | The Wardrobe: every hat, scarf, paint job and gun skin and how to earn it, how the hats and scarves are drawn, and the tab. Only for show |
 | `js/battle.js` | Runs a game of waves mode: arrivals, explosions, moving between arenas |
 | `js/net.js` | Playing with friends: the room code and the connection between browsers, up to four |
 | `js/coop.js`, `js/crew.js`, `js/lobby.js` | Who is in the room and how they are doing, how friends look in the fight, and the Friends plate in the menu |

@@ -144,6 +144,19 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 #entryfacts { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 1px 12px; } #entryfacts dt { color: var(--quiet); } #entryfacts dd { margin: 0; font-family: var(--hud); }
 #entrytext { font-size: 18px; line-height: 1.12; } #entrytext p + p { margin-top: 6px; }
 
+/* The Wardrobe */
+#t-wardrobe small { margin-left: 8px; padding: 0 7px; font: 17px/1.2 var(--funny); background: var(--scarf); color: #fff; vertical-align: middle; }
+#racks { display: flex; gap: 6px; margin-bottom: 8px; } #racks button { flex: 1; white-space: nowrap; padding: 1px 4px; font-size: 22px; font-weight: 700; line-height: 1.15; } #racks small { margin-left: 8px; font: 17px/1 var(--hud); opacity: .75; }
+#racks [aria-pressed="true"] { --key: url("assets/ui-key-yolk.png"); color: var(--ink); } #racks .new::after { content: "new"; margin-left: 8px; padding: 0 6px; font: 17px/1.2 var(--funny); background: var(--scarf); color: #fff; }
+#outfits { gap: 6px; } #outfits canvas { aspect-ratio: 100 / 46; border-width: 4px; } #outfits b { white-space: nowrap; overflow: hidden; }
+#outfits .locked canvas { filter: grayscale(.7) brightness(.8); } #outfits .secret canvas, .secret #outfitpicture { filter: brightness(0); }
+#outfits button.on:not(:hover) { --key: url("assets/ui-key-leaf.png"); color: var(--ink); } #outfits button.on small { color: inherit; } #outfits button[aria-pressed="true"] { outline: 3px solid var(--yolk); outline-offset: -2px; }
+#outfits button[aria-pressed="true"]:not(.on, :hover) { --key: url("assets/ui-key-steel.png"); color: var(--text); } #outfits button[aria-pressed="true"]:not(.on, :hover) small { color: var(--quiet); }
+#outfit > :not(canvas) { margin-top: 8px; } #outfitpicture { width: 100%; display: block; aspect-ratio: 190 / 142; border: 6px solid transparent; border-image: url("assets/ui-slot.png") 3 fill / 9px stretch; background: #17111e content-box; image-rendering: pixelated; cursor: grab; touch-action: none; } #outfitpicture:active { cursor: grabbing; }
+#outfit h3 { position: relative; width: fit-content; margin: -22px 0 0 -4px; padding: 1px 18px 3px; font: 30px/1 var(--funny); color: var(--pencil); rotate: -1.5deg; border-image: url("assets/ui-tape.png") 0 4 fill / 0 12px stretch; }
+#outfitline { font: 22px/1 var(--funny); color: var(--yolk); } #outfitstate { margin-right: 6px; } #outfitstate::after { content: ":"; } #outfitnote { font-size: 17px; line-height: 1.1; color: var(--quiet); }
+#outfitbar { height: 16px; background: var(--ink); box-shadow: 0 0 0 3px var(--line); margin: 10px 3px 0; } #outfitbar i { display: block; height: 100%; background: var(--leaf); transform-origin: left; }
+
 /* ---------- In-game display ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 2px 2px 0 #000; user-select: none; font: 19px/1.2 var(--hud); perspective: 900px; }
 .corner, #boss, #speedo, #speedwarning, #toast, #subtitle, #prompt { zoom: var(--ui); }

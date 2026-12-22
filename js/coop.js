@@ -4,6 +4,7 @@ import { createPlayer } from './player.js';
 import { Room, tidyCode } from './net.js';
 import { Lead } from './lead.js';
 import { Follow } from './follow.js';
+import { cleanStyle } from './cosmetics.js';
 
 const REPORT = 1 / 30; // seconds between telling the host where you are
 export const REVIVE = { reach: 3, time: 2.5, health: 40, bleed: 30, grace: 2, wakeWith: 0.5 }; // metres, seconds, health, seconds, seconds, share of your health when a wave ends
@@ -15,7 +16,7 @@ const number = (n) => (Number.isFinite(n) ? n : 0);
 /** A friend, as seen from here. */
 export class Member {
   constructor(id, name) {
-    Object.assign(this, { id, way: id, name: cleanName(name), body: createPlayer({ x: 0, y: -900, z: 0 }), state: 'late', now: null, since: 0, yaw: 0, pitch: 0, gun: 0, health: 100, maxHealth: 100, revive: 0, bleed: 0, ready: false, hook: null, levels: {}, loadout: null, footing: { x: 0, y: 0, z: 0 } });
+    Object.assign(this, { id, way: id, name: cleanName(name), body: createPlayer({ x: 0, y: -900, z: 0 }), state: 'late', now: null, since: 0, yaw: 0, pitch: 0, gun: 0, health: 100, maxHealth: 100, revive: 0, bleed: 0, ready: false, hook: null, levels: {}, loadout: null, style: cleanStyle(), footing: { x: 0, y: 0, z: 0 } });
   }
   get up() { return this.state === 'up' && !!this.now; }
   take(s) {
@@ -111,25 +112,25 @@ export class Coop {
       this.members.set(id, new Member(id, m.name));
       this.room.send(id, { k: 'welcome', id });
       this.roster(); this.dress();
-      for (const o of this.members.values()) if (o.loadout) this.room.send(id, { k: 'look', id: o.id, levels: o.levels, loadout: o.loadout });
+      for (const o of this.members.values()) if (o.loadout) this.room.send(id, { k: 'look', id: o.id, levels: o.levels, loadout: o.loadout, style: o.style });
       if (this.running) { this.link.flush(); this.room.send(id, this.beginning()); } // the others first hear what led up to this
       return;
     }
     if (!member) return;
     if (m.k === 'me') member.take(m.s);
-    else if (m.k === 'look') { this.wear(id, m); this.room.all({ k: 'look', id, levels: m.levels, loadout: m.loadout }, false, id); }
+    else if (m.k === 'look') { this.wear(id, m); this.room.all({ k: 'look', id, levels: m.levels, loadout: m.loadout, style: cleanStyle(m.style) }, false, id); }
     else if (this.running) this.link.receive(id, m);
   }
-  /** Tells everyone which upgrades and guns you have on. */
+  /** Tells everyone which upgrades, guns, hats and so on you have on. */
   dress() {
     if (!this.connected) return;
-    const { levels, loadout } = this.game.look();
-    if (this.role === 'host') this.room.all({ k: 'look', id: 0, levels, loadout }); else this.room.send(0, { k: 'look', levels, loadout });
+    const { levels, loadout, style } = this.game.look();
+    if (this.role === 'host') this.room.all({ k: 'look', id: 0, levels, loadout, style }); else this.room.send(0, { k: 'look', levels, loadout, style });
   }
-  wear(id, { levels, loadout }) {
+  wear(id, { levels, loadout, style }) {
     const m = this.members.get(id);
     if (!m || !Array.isArray(loadout) || !levels || typeof levels !== 'object') return;
-    m.levels = levels; m.loadout = loadout.map(String);
+    m.levels = levels; m.loadout = loadout.map(String); m.style = cleanStyle(style);
     this.game.dressed(m);
   }
 
