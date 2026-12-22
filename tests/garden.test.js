@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL, BODY, EQUIPMENT, MODS, Build, offer } from '../js/upgrades.js';
+import { ALL, BODY, EQUIPMENT, GROWTHS, MODS, Build, offer } from '../js/upgrades.js';
 import { Gadgets, petalFade } from '../js/gadgets.js';
 import { GUNS } from '../js/guns.js';
 import { waveSpec, BOSS_EVERY, GARDEN_EVERY } from '../js/waves.js';
@@ -129,7 +129,7 @@ const fight = (...ids) => {
   for (const id of ids) b.take(id);
   const horde = new Horde(open, { aimAt() {}, locate: () => null, ground: () => 0, canWalk: () => true, next: {} }, new Proxy({}, { get: () => () => {} }));
   const foes = {
-    get list() { return horde.list; }, centre: (e) => horde.centre(e), hit: (...a) => horde.hit(...a),
+    get list() { return horde.list.filter((e) => e.alive); }, centre: (e) => horde.centre(e), hit: (...a) => horde.hit(...a),
     shove(e, dir, force) { e.thrown = force; }, punted(e) { if (e.kind !== 'explody') return false; e.punted = true; return true; },
   };
   const g = new Gadgets({
@@ -220,4 +220,138 @@ test('Nectar heals per kill, the Dynamo needs speed, and Second Spring is used u
   f.g.killed(); assert.equal(f.log.healed, 5);
   assert.equal(f.g.boost(5), 1); assert.ok(Math.abs(f.g.boost(40) - 1.15) < 1e-9);
   f.b.spend('spring'); assert.ok(!f.b.stats.gadgets.spring && !f.b.full('spring'));
+});
+
+// ---------- Second growths ----------
+test('a body part holds one second growth, the other one replaces it, and there is always another choice', () => {
+  const b = new Build(), rng = makeRng('growths'), random = () => rng.next();
+  for (const on of new Set(GROWTHS.map((u) => u.on))) assert.ok(BODY.some((u) => u.id === on) && GROWTHS.filter((u) => u.on === on).length === 2, on);
+  assert.ok(b.take('keeneye')); assert.equal(b.rival('nightbloom').id, 'keeneye'); assert.equal(b.rival('stump'), undefined);
+  assert.ok(b.take('nightbloom'));
+  assert.equal(b.level('keeneye'), 0); assert.equal(b.stats.traits.head, undefined); assert.equal(b.stats.regenRate, 0);
+  while (b.take('head')); assert.equal(b.level('nightbloom'), 1, 'the normal upgrade stays out of it'); assert.equal(b.stats.regenRate, 0);
+  for (let i = 0; i < 80; i++) { // long after everything else is full
+    const three = offer(b, random).body.filter((u) => u.on);
+    assert.equal(new Set(three.map((u) => u.on)).size, 3);
+    b.take(rng.pick(three).id);
+  }
+  for (const on of new Set(GROWTHS.map((u) => u.on))) assert.ok(GROWTHS.filter((u) => u.on === on && b.level(u.id)).length <= 1);
+});
+test('a second growth that makes your guns hit harder always has a price', () => {
+  const plain = new Build().stats;
+  for (const id of ['glasspetals', 'keeneye', 'ragesap', 'tailwind', 'glove']) {
+    const b = new Build(); b.take(id); const { stats: s } = b, { traits: t } = s;
+    assert.ok(s.armour > plain.armour || s.maxHealth < plain.maxHealth || s.parryHeal < 1 || t.elsewhere < 1 || t.ground < 0, id);
+  }
+});
+test('every bonus to your guns adds up and none multiplies, so the luckiest run stays sane', () => {
+  const f = fight('glasspetals', 'tailwind', 'glove', 'ragesap', 'garland', 'garland', 'garland', 'dynamo', 'dynamo', 'dynamo', 'secondwind', 'secondwind'), { tricks } = f.g;
+  f.g.game.health = () => ({ now: 5, max: 80 });
+  f.player.grounded = false; for (let i = 0; i < 9; i++) f.g.killed(); tricks.punched(); tricks.used(f.b.stats.guns[2]);
+  assert.ok(Math.abs(f.g.boost(40) - (1 + 0.12 + 0.15 + 0.2 + 0.25 + 0.2 + 0.35 + 0.16)) < 1e-9, `${f.g.boost(40)}`);
+  f.run(7); f.player.grounded = true; f.g.game.health = () => ({ now: 80, max: 80 });
+  assert.ok(Math.abs(f.g.boost(0) - 1.02) < 1e-9, 'and it all wears off');
+});
+const jumpy = (extra) => Object.assign(createPlayer({ x: 0, y: 30, z: 0 }), { grounded: false, airTime: 1, jumped: true, ...extra });
+test('Seed Glider: holding jump sails down slowly, but never holds you up or slows a hop', () => {
+  const time = (p, jump, from = 30) => { p.y = from; let t = 0; for (; t < 30 && !p.grounded; t += DT) stepPlayer(p, { ...idle, jump }, DT, open); return t; };
+  const fall = time(jumpy({}), true), sail = time(jumpy({ glides: true }), true);
+  assert.ok(sail > fall * 3 && sail < 12, `${fall} and ${sail}`);
+  assert.ok(Math.abs(time(jumpy({ glides: true }), false) - fall) < 0.05, 'only while you hold jump');
+  const hop = (glides) => { const p = Object.assign(createPlayer({ x: 0, y: 0, z: 0 }), { glides }); let n = 0; for (let t = 0; t < 4; t += DT) { stepPlayer(p, { ...idle, jump: true }, DT, open); n += p.events.filter((e) => e === 'jump').length; p.events.length = 0; } return n; };
+  assert.equal(hop(true), hop(false));
+});
+test('Crash Roots dive fast and land with a slam; without them the key does nothing', () => {
+  for (const dives of [true, false]) {
+    const p = jumpy({ dives }), seen = [];
+    let t = 0;
+    for (; !p.grounded; t += DT) stepPlayer(p, { ...idle, slide: true, dive: t === 0 }, DT, open), seen.push(...p.events.splice(0));
+    assert.equal(seen.includes('slam'), dives); assert.ok(dives ? t < 0.8 : t > 1.4, `${t}`);
+  }
+  const f = fight('diveroots'), e = f.add('shieldy', 2, 0);
+  f.g.tricks.slammed(f.player); assert.equal(f.log.hits.length, 1); assert.ok(e.thrown > 0);
+});
+test('Wall Roots kick off a wall three times, and only off a wall', () => {
+  const room = { ...open, solids: [...open.solids, { x0: 1, x1: 3, y0: 0, y1: 60, z0: -20, z1: 20, ramp: null, kind: 'wall' }] };
+  const kicks = (wallJumps, x) => {
+    const p = jumpy({ wallJumps, x }); let n = 0;
+    for (let t = 0; !p.grounded && t < 20; t += DT) { stepPlayer(p, { ...idle, right: 1, jump: t % 0.3 < 0.05 }, DT, room); const k = p.events.splice(0).filter((e) => e === 'kickOff').length; if (k) assert.ok(p.vx < 0, 'away from the wall'); n += k; }
+    return n;
+  };
+  assert.equal(kicks(3, 0.5), 3); assert.equal(kicks(0, 0.5), 0);
+  const far = jumpy({ wallJumps: 3, x: -30 }); stepPlayer(far, { ...idle, jump: true }, DT, room); assert.ok(!far.events.includes('kickOff'));
+});
+test('Skater Stems keep a slide going, Hopper Stems build speed faster', () => {
+  const slide = (id) => { const b = new Build(); if (id) b.take(id); const p = Object.assign(createPlayer({ x: 0, y: 0, z: 50 }), { tuning: b.stats.tuning, vz: -14 }); for (let t = 0; t < 3; t += DT) stepPlayer(p, { ...idle, slide: true }, DT, open); return Math.hypot(p.vx, p.vz); };
+  assert.ok(slide('skater') > slide() + 4, `${slide('skater')} and ${slide()}`);
+  const hop = (id) => { const b = new Build(); if (id) b.take(id); const p = Object.assign(createPlayer({ x: 0, y: 0, z: 58 }), { tuning: b.stats.tuning }); for (let t = 0; t < 5; t += DT) stepPlayer(p, { ...idle, forward: 1, jump: true }, DT, open); return Math.hypot(p.vx, p.vz); };
+  assert.ok(hop('hopper') > hop() + 2, `${hop('hopper')} and ${hop()}`);
+});
+
+// ---------- The new items and mods ----------
+test('Daisy Chain grows with quick kills and falls apart; Pinwheel charges the gadget and your jumps', () => {
+  const f = fight('garland', 'pinwheel'); let charged = 0; f.g.game.charge = (n) => { charged += n; };
+  f.player.flapped = 2;
+  for (let i = 0; i < 7; i++) f.g.killed();
+  assert.equal(f.g.tricks.links, 5); assert.ok(Math.abs(f.g.boost(0) - 1.1) < 1e-9);
+  assert.equal(f.player.flapped, 0); assert.ok(Math.abs(charged - 7 * 0.35) < 1e-9);
+  f.run(4.1); assert.equal(f.g.tricks.links, 0);
+});
+test('Lucky Penny: a shot through a coin goes on into the nearest enemy, and through other coins first', () => {
+  const f = fight('penny'), near = f.add('shieldy', 4, -8), far = f.add('shieldy', 0, -25), eye = { x: 0, y: 1.6, z: 0 };
+  assert.ok(!f.g.tricks.flip(eye, { x: 0, y: 0, z: -1 }), 'no coin yet');
+  f.g.killed({ x: 0, y: 1.2, z: -8 }); f.g.killed({ x: 2, y: 1.2, z: -8 });
+  assert.equal(f.g.tricks.coins.length, 2);
+  assert.ok(!f.g.tricks.flip(eye, { x: 0, y: 0, z: 1 }), 'you have to hit it');
+  assert.ok(f.g.tricks.flip(eye, { x: 0, y: 0, z: -1 }));
+  assert.deepEqual(f.log.hits, [[near, 140]]); assert.ok(far.alive); assert.equal(f.g.tricks.coins.length, 0);
+  f.g.tricks.punched({ x: 0, y: 1, z: -2 }); assert.equal(f.g.tricks.coins.length, 1); f.run(3); assert.equal(f.g.tricks.coins.length, 0);
+});
+test('Corpse Flower goes off a moment later, and never in your face with an Explody', () => {
+  const f = fight('corpse'), e = f.add('shieldy', 2, -10), boom = f.add('explody', 1, -2);
+  f.g.killed({ x: 0, y: 1, z: -10 }); assert.equal(f.log.hits.length, 0);
+  f.run(0.3); assert.deepEqual(f.log.hits.map(([t]) => t), [e]);
+  f.g.killed({ x: 0, y: 1, z: -2 }); f.run(0.3); assert.ok(boom.punted && boom.alive);
+});
+test('Grumpy Cloud goes after whoever you shot, then the next one, then home', () => {
+  const f = fight('cloud'), one = f.add('shieldy', 0, -9), two = f.add('shieldy', 3, -9), gun = f.b.stats.guns[0], { sky } = f.g.tricks;
+  f.run(2); assert.equal(f.log.hits.length, 0, 'it waits for you');
+  f.g.shot(gun, one, 10, false, f.g.game.foes().centre(one)); f.run(2.5);
+  assert.ok(f.log.hits.length >= 2 && f.log.hits.every(([t]) => t === one));
+  one.alive = false; f.log.hits.length = 0; f.run(2); assert.ok(f.log.hits.length && f.log.hits.every(([t]) => t === two));
+  two.alive = false; f.run(9); assert.equal(sky.mood, 'home');
+});
+test('Comet Skates burn whoever walks into the trail, for a while', () => {
+  const f = fight('skates'); f.player.sliding = true; f.player.grounded = true;
+  for (let i = 0; i < 60; i++) { f.player.z -= 0.1; f.g.step(DT); }
+  f.player.sliding = false; assert.ok(f.g.tricks.trail.length >= 5);
+  const e = f.add('shieldy', 0, -3); f.run(1.2); assert.ok(f.log.hits.length >= 2 && f.log.hits.every(([t]) => t === e));
+  f.run(5); assert.equal(f.g.tricks.trail.length, 0); f.log.hits.length = 0; f.run(2); assert.equal(f.log.hits.length, 0);
+});
+test('Four-Leaf Clover is lucky about as often as it says', () => {
+  const f = fight('clover', 'clover', 'clover'); let n = 0;
+  for (let i = 0; i < 20000; i++) n += f.g.tricks.luck() === 3;
+  assert.ok(n > 1150 && n < 1650, `${n}`); assert.equal(fight().g.tricks.luck(), 1);
+});
+test('the new weapon mods do what they say', () => {
+  const f = fight('laststraw', 'quickdraw', 'closetalker', 'mulcher', 'slipload', 'secondwind'), { tricks } = f.g, [first, second, gadget] = f.b.stats.guns, e = f.add('shieldy', 0, -3), at = (z) => ({ x: 0, y: 1, z });
+  assert.equal(tricks.mods(first, 36), 0); assert.ok(Math.abs(tricks.mods(first, 12) - 0.25) < 1e-9);
+  assert.equal(tricks.mods(second, 8), 0); tricks.drew(); assert.ok(Math.abs(tricks.mods(second, 8) - 0.2) < 1e-9); f.run(1); assert.equal(tricks.mods(second, 8), 0);
+  assert.ok(Math.abs(f.g.shot(second, e, 100, false, at(-3)) - 120) < 1e-6); assert.ok(Math.abs(f.g.shot(second, e, 100, false, at(-30)) - 80) < 1e-6);
+  const back = []; f.g.game.load = (...a) => back.push(a);
+  f.g.killed(); assert.deepEqual(back, [[1, 1]]); f.g.shot(first, e, 10, false, at(-3)); f.g.killed(); f.run(1); f.g.shot(second, e, 10, false, at(-3)); f.run(1); f.g.killed(); assert.equal(back.length, 1, 'only for its own kills');
+  assert.equal(tricks.slid(first), 11); assert.equal(tricks.slid(first), 0, 'not by tapping the key');
+  tricks.used(gadget); assert.ok(Math.abs(f.g.boost(0) - 1.08) < 1e-9); f.run(3.1); assert.equal(f.g.boost(0), 1);
+});
+test('Night Bloom drinks from what you shoot, never from bullets, and Keen Eye wants heads', () => {
+  const f = fight('nightbloom'), e = f.add('shieldy', 0, -3), gun = f.b.stats.guns[1], at = { x: 0, y: 1, z: -3 };
+  f.g.shot(gun, e, 40, false, at); assert.equal(f.log.healed, 2); f.g.shot(gun, { look: 'orb' }, 40, false, at); assert.equal(f.log.healed, 2);
+  f.g.shot(gun, e, 4000, false, at); assert.equal(f.log.healed, 8, 'and only so much at once');
+  const k = fight('keeneye'); assert.ok(k.g.shot(gun, e, 100, true, at) > 134 && k.g.shot(gun, e, 100, false, at) < 91);
+});
+test('fire and the cloud work on every boss, whatever its moves are called', () => {
+  const f = fight('cloud'), boss = { alive: true, gone() {}, health: 1e4 }, foes = f.g.game.foes();
+  Object.defineProperty(foes, 'heart', { get: () => boss }); const centre = foes.centre; foes.centre = (t) => (t === boss ? { x: 0, y: 5, z: -12 } : centre(t));
+  f.g.ignite(boss, { dps: 20, time: 1 }, { x: 0, y: 5, z: -12 }); f.run(1.2); assert.equal(f.log.hits.length, 2);
+  f.g.shot(f.b.stats.guns[0], boss, 10, false, foes.centre(boss)); f.run(3); assert.ok(f.log.hits.length >= 4, `${f.log.hits.length}`);
 });

@@ -102,7 +102,7 @@ const targets = new Targets(scene, TARGET_COUNT);
 const battle = new Battle(scene, art.tiles, effects, {
   player: () => player,
   hurt: hurtPlayer,
-  heal() { health = build.stats.maxHealth; burning = 0; },
+  heal() { health = Math.max(health, build.stats.maxHealth); burning = 0; },
   cleared(wave) { waveCleared(wave); if (status === 'down' || status === 'out') getUp(REVIVE.wakeWith, status === 'out'); if (status === 'late') return; if (wave % GARDEN_EVERY === 0) gardenWait = (wave % BOSS_EVERY ? 1.1 : 2.8); }, // time to see the last one fall
   shake(amount) { shake = Math.max(shake, amount); },
   play: (name, at) => play(name, at && at !== player ? Math.min(1, 14 / (6 + Math.hypot(at.x - player.x, at.z - player.z))) : 1),
@@ -165,8 +165,13 @@ const gadgets = new Gadgets({
   boom(at, radius, look) { ring(at, radius, look); shake = Math.max(shake, 0.2); },
   beam(a, b) { effects.tracer(new THREE.Vector3(a.x, a.y, a.z), new THREE.Vector3(b.x, b.y, b.z)); coop.link?.tell('streak', [a, b]); },
   afflict(e, what, n) { if (foes.afflict) { foes.afflict(e, what, n); return true; } if (!battle.link?.guest) return false; battle.link.afflict(e, what, n); return true; },
-  heal(amount) { if (!helpless() && health > 0) health = Math.min(build.stats.maxHealth, health + amount); },
+  heal(amount) { if (!helpless() && health > 0) health = Math.max(health, Math.min(fullest(), health + amount)); },
+  health: () => ({ now: health, max: build.stats.maxHealth }),
+  charge(n) { const g = guns[2]; ammo[2] = Math.min(g.clip, ammo[2] + (g.nuke ? n * 0.02 : n)); }, // a nuclear bomb still has to be earned
+  load(slot, n) { const g = guns[slot]; if (g.air || ammo[slot] >= g.clip) return; ammo[slot] = Math.min(g.clip, ammo[slot] + n); play('ready'); },
 });
+/** As healthy as you can get: a Second Stomach has room for more. */
+const fullest = () => build.stats.maxHealth + (build.stats.traits.over ?? 0);
 const gadgetView = new GadgetView(scene);
 /** Rings where something of yours went off, on your friends' screens too. */
 function ring(at, radius, look) { gadgetView.boom(at, radius, look); coop.link?.tell('gear', [at, radius, look]); }
@@ -198,7 +203,7 @@ function applyBuild() {
   battle.echoes = build.stats.echoes;
   shapeBody();
 }
-function shapeBody() { if (player) Object.assign(player, { tuning: build.stats.tuning, airJumps: build.stats.airJumps }); }
+function shapeBody() { if (player) { const { tuning, airJumps, wallJumps, traits } = build.stats; Object.assign(player, { tuning, airJumps, wallJumps, glides: !!traits.glide, dives: !!traits.dive }); } }
 /** Fresh magazines all round. */
 function loadGuns() {
   clearArsenal();
@@ -263,7 +268,7 @@ const versus = coop.game.versus = new Versus({
   fell(f, killer) {
     if (f !== versus.you) { effects.burst({ x: f.body.x, y: f.body.y + 1, z: f.body.z }, [...GORE, TEAMS[f.team].petal, TEAMS[f.team].petal], 46, 10, 1.8); battle.game.play('pop', f.body); }
     if (killer !== versus.you || f === versus.you) return;
-    gadgets.killed(); play('pop');
+    gadgets.killed(f.body); play('pop');
     $('hitmark').animate([{ opacity: 1, transform: 'scale(1.7)' }, { opacity: 0, transform: 'scale(.8)' }], 320);
   },
   show(by, name, args) { battle.by = by; try { battle.acts[name](...args); } finally { battle.by = 0; } },
@@ -356,9 +361,9 @@ const bestiary = new Bestiary(art.tiles, progress, drawPicture, (wave) => {
   if (coop.role === 'guest') { $('notice').textContent = 'Only the host can start a fight. Ask nicely.'; return; }
   launch(wave === 'oopsie' ? begin.oopsie : () => startWaves(wave));
 }, $);
-/** yours: false when a friend got it. */
-function defeated(kind, yours = true) {
-  if (mode === 'waves' && yours) gadgets.killed();
+/** yours: false when a friend got it. at: where it stood. */
+function defeated(kind, yours = true, at) {
+  if (mode === 'waves' && yours) gadgets.killed(at);
   if (progress.add(kind)) toast('New in the Index: ', ENTRIES.find((e) => e.kind === kind).name);
   earned(closet.news());
 }
@@ -633,7 +638,7 @@ function showTitle(big, small) {
 function hurtPlayer(amount, from, { burn = false, shove = 0, raw = false } = {}) {
   if (helpless() || !(playing || coop.running) || (coop.running && parryFlash > 0) || holding()) return;
   if (!raw && gadgets.guard()) { effects.burst({ x: player.x, y: player.y + 1, z: player.z }, ['#ece6d8', '#f0b020'], 16, 6); return; }
-  if (!raw) amount *= build.stats.armour;
+  if (!raw) { amount = Math.min(amount * build.stats.armour, build.stats.traits.most ?? Infinity); if (build.stats.traits.most) shove = 0; }
   health -= amount; sinceHurt = 0;
   if (burn) burning = 2.5;
   play('hurt');
@@ -754,7 +759,7 @@ $('seedform').addEventListener('submit', (e) => { e.preventDefault(); loadMap($(
 // ---------- Guns ----------
 function swapGun(index) {
   if (index === gun || !GUNS[index]) return;
-  gun = index; reloadTime = 0; swapTime = 0.06; // only a quick flick to look at; you can fire at once
+  gun = index; reloadTime = 0; gadgets.tricks.drew(); swapTime = 0.06; // only a quick flick to look at; you can fire at once
   play('reload');
 }
 function reload() {
@@ -808,10 +813,11 @@ function fire(g) {
   fireWait[gun] = g.spin ? 1 / (1 / g.spin.from + (1 / g.delay - 1 / g.spin.from) * spun) : g.delay;
   play(g.sound);
   const back = { x: -aim.x, y: -aim.y, z: -aim.z };
-  if (g.air) shareShot();
+  if (g.air) { shareShot(); gadgets.tricks.used(g); if (g.air.mint) { burning = 0; sinceHurt = Math.max(sinceHurt, build.stats.regenWait); } }
+  gadgets.tricks.flip(from, aim);
   if (g.use === 'blast') { blastAir(g.air); boostPlayer(player, back, g.push); }
   else if (!g.air) {
-    const power = gadgets.boost(Math.hypot(player.vx, player.vz));
+    const { tricks } = gadgets, power = (gadgets.boost(Math.hypot(player.vx, player.vz)) + tricks.mods(g, ammo[gun] + 1)) * tricks.luck();
     if (g.shot) { arsenal.launch(g, from, g.spread ? scatter(g.spread) : aim, power); shareShot(); }
     else if (g.chain) { const path = arsenal.bolt(g, from, aim, power); effects.lightning([muzzlePoint(), ...path]); shareShot(path); }
     else if (g.cone) { const end = from.clone().addScaledVector(aim, arsenal.breathe(g, from, aim, power)); effects.flame(muzzlePoint(), end, player, g.delay); shareShot([end]); }
@@ -891,7 +897,7 @@ function shootBullets(g, power) {
   for (const [target, sum] of hits) {
     const shove = (g.shove * sum.shots) / (target.weight ?? 1);
     if (target.body) nudge(target, aim.x * shove, 0, aim.z * shove);
-    hurtTarget(target, sum.damage, sum.crit, sum.at);
+    hurtTarget(target, gadgets.shot(g, target, sum.damage, sum.crit, sum.at), sum.crit, sum.at);
     if (g.burn && !target.look && target.alive !== false) gadgets.ignite(target, g.burn, sum.at);
   }
 }
@@ -917,7 +923,7 @@ function bounceOff(at, g, power) {
   if (foes === battle && battle.horde.blocks(best.t, d)) return;
   effects.tracer(at, to);
   play('bounce');
-  hurtTarget(best.t, g.damage * g.bounce.damage * power, false, to);
+  hurtTarget(best.t, gadgets.shot(g, best.t, g.damage * g.bounce.damage * power, false, to), false, to);
 }
 /** Popping Pods: this bullet explodes where it ended up. */
 function popPod(at, pod, hit) {
@@ -960,14 +966,33 @@ function lookAlong() {
 function stepFist(dt) {
   lookAlong();
   const news = fist.step(dt, parry, landPunch);
-  if (news === 'swing') { play('swing'); foes.swung?.(); }
+  if (news === 'swing') { play('swing'); foes.swung?.(); lunge(); }
   // With friends the world can't hold still. You still see the impact, and nothing can hurt you while you do.
   if (news === 'hit') { play('punch'); if (!coop.running) freeze = PUNCH.stop; }
   if (news === 'parry' && foes.seen) { play('clang'); announce('HE SAW THAT COMING'); }
-  else if (news === 'parry') { earned(closet.add('parries')); play('parry'); if (coop.running) parryFlash = 0.12; else { freeze = PARRY.stop; parryFlash = PARRY.stop; } healed((PARRY.heal / 100) * build.stats.maxHealth); }
+  else if (news === 'parry') { earned(closet.add('parries')); play('parry'); if (coop.running) parryFlash = 0.12; else { freeze = PARRY.stop; parryFlash = PARRY.stop; } healed((PARRY.heal / 100) * build.stats.maxHealth * build.stats.parryHeal); gadgets.tricks.punched(); }
+}
+/** Lunge Vine: a punch throws you at whoever you look at. */
+function lunge() {
+  const far = build.stats.traits.lunge;
+  if (!far) return;
+  const wall = raycast(map.solids, from, aim, far), big = foes.hit(from, aim, wall?.t ?? far);
+  let to = big && !big.target.look ? from.clone().addScaledVector(aim, big.t) : null, best = 0.93;
+  if (!to) for (const e of foes.list) {
+    if (!e.alive || e.appear > 0) continue;
+    const c = foes.centre(e), way = new THREE.Vector3(c.x, c.y, c.z).sub(from), d = way.length(), k = way.dot(aim) / d;
+    if (d < far && k > best && gadgets.clear(from, c)) { best = k; to = new THREE.Vector3(c.x, c.y, c.z); }
+  }
+  if (!to || to.distanceTo(from) < 2.5) return;
+  const way = to.sub(from), d = way.length();
+  way.normalize();
+  boostPlayer(player, { x: way.x, y: way.y, z: way.z }, 14 + d * 1.6);
+  pushPlayer(player, 0, Math.max(0, 2 - player.vy), 0); // off the ground, or it would hold you back
+  fist.chase = 0.4;
+  play('lunge');
 }
 function healed(amount) {
-  health = Math.min(build.stats.maxHealth, health + amount); burning = 0;
+  health = Math.max(health, Math.min(fullest(), health + amount)); burning = 0;
   $('health').animate([{ filter: 'brightness(3) saturate(0)' }, { filter: 'none' }], 700);
 }
 /** Sends back any enemy shots in reach. */
@@ -986,6 +1011,7 @@ function landPunch() {
   const { punch } = build.stats, damage = PUNCH.damage * punch.damage, shove = PUNCH.shove * punch.shove;
   const hits = punchHits(foes, map.solids, from, aim, punch.reach);
   if (!hits.length) return false;
+  gadgets.tricks.punched(hits[0].at);
   for (const { target, at, dir, boss } of hits) {
     effects.burst(at, ['#ffffff', '#ffd23f'], 8, 8, 0.9);
     if (boss) { hurtTarget(target, damage, false, at); continue; }
@@ -1045,11 +1071,12 @@ function readInput() {
     right: held('right') - held('left'),
     jump: held('jump'),
     slide: held('slide'),
-    yaw, speed: versus.you.cold > 0 ? player.tuning.runSpeed * 0.5 : undefined,
+    yaw, speed: versus.you.cold > 0 ? player.tuning.runSpeed * 0.5 : gadgets.tricks.raging ? player.tuning.runSpeed * 1.2 : undefined,
+    dive: held('slide') && !slideWas && pitch < -0.55,
   };
 }
 
-let jumpWas = false;
+let jumpWas = false, slideWas = false;
 function simulate(dt) {
   const { dream } = battle;
   const team = coop.running || versus.on; // others whose shots fly about here
@@ -1071,12 +1098,15 @@ function simulate(dt) {
   if (versus.frozen) { waitForIt(dt); return; }
   previous.x = player.x; previous.y = player.y; previous.z = player.z;
   arsenal.step(dt, held('jump') && !jumpWas); jumpWas = held('jump');
-  stepPlayer(player, readInput(), dt, map);
+  stepPlayer(player, readInput(), dt, map); slideWas = held('slide');
   if (mode === 'versus') for (const kit of [arsenal, ...crew.kits]) kit.after(); // molasses holds players too
   for (const e of player.events) {
     play(e);
     if (e === 'pad') effects.burst(player, ['#4fd0ff', '#ffffff'], 16, 6);
     if (e === 'flap') effects.burst(player, ['#5fae2e', '#c8ff5a'], 14, 5);
+    if (e === 'kickOff') effects.burst(player, ['#8a5a34', '#c8ff5a'], 12, 5);
+    if (e === 'slide') { const n = gadgets.tricks.slid(guns[0]); if (n && ammo[0] < guns[0].clip) { ammo[0] = Math.min(guns[0].clip, ammo[0] + n); if (gun === 0) reloadTime *= 1 - guns[0].slip; play('ready'); } }
+    if (e === 'slam') { gadgets.tricks.slammed(player); shake = Math.max(shake, 0.5); }
     if (e === 'landHard') { gadgets.landed(player); stepSmooth -= 0.35; effects.burst(player, ['#8d8aa0', '#5b586e'], 10, 4); }
   }
   player.events.length = 0;
@@ -1097,6 +1127,7 @@ function simulate(dt) {
   }
   const { regenWait, regenRate, maxHealth } = build.stats;
   if (versus.wilting) health -= RULES.wiltRate * dt;
+  else if (health > maxHealth) health = Math.max(maxHealth, health - 4 * dt); // a Second Stomach empties again
   else if (sinceHurt > regenWait) health = Math.min(maxHealth, health + regenRate * dt);
   if (player.y < fallLimit && health > 0) {
     if ((dream.inside && dream.phase !== 'duel') || (mode === 'versus' && versus.phase !== 'fight')) placePlayer(); // nothing can hurt you there yet
@@ -1263,7 +1294,13 @@ function showGear() {
   if (own.whatsapp) rows.push(['WhatsApp', gadgets.chat.size ? `${gadgets.chat.size} in chat` : gadgets.mail >= 1 ? 'ready' : 'typing...', gadgets.chat.size ? gadgets.chatTime / own.whatsapp.time : gadgets.mail]);
   if (own.petals) rows.push(['Petals', gadgets.petals >= 1 ? 'ready' : 'growing', gadgets.petals]);
   if (own.cactus) rows.push(['Cactus', gadgets.needles <= 0 ? 'ready' : 'growing', 1 - Math.max(0, gadgets.needles) / own.cactus.wait]);
-  if (own.dynamo) rows.push(['Dynamo', `+${Math.round((gadgets.boost(Math.hypot(player.vx, player.vz)) - 1) * 100)}%`, (gadgets.boost(Math.hypot(player.vx, player.vz)) - 1) / own.dynamo.most]);
+  if (own.dynamo) { const k = gadgets.whirr(Math.hypot(player.vx, player.vz)); rows.push(['Dynamo', `+${Math.round(k * 100)}%`, k / own.dynamo.most]); }
+  const { tricks } = gadgets, { traits } = build.stats;
+  // These only show up while they do something.
+  if (tricks.links) rows.push(['Daisy Chain', `x${tricks.links}`, tricks.linkTime / own.garland.time]);
+  if (tricks.hot > 0 && traits.glove) rows.push(['Golden Glove', `+${Math.round(traits.glove * 100)}%`, tricks.hot / 4]);
+  if (tricks.wind > 0) rows.push(['Second Wind', `+${Math.round(tricks.breeze * 100)}%`, tricks.wind / 3]);
+  if (tricks.raging) rows.push(['Rage Sap', `+${Math.round(traits.rage * 100)}%`, 1]);
   if (own.spring) rows.push(['Second Spring', 'ready', 1]);
   if (build.level('scarf')) rows.push(['Torn Scarf', 'parry x3', 1]);
   show('gear', rows.map((r) => `${r[0]}|${r[1]}|${Math.round(r[2] * 20) / 20}`).join(';'), (v) => {

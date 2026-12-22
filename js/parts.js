@@ -5,6 +5,7 @@ import { Sculpt, SECTION, skin } from './sculpt.js';
 import { PIXEL } from './gunmodels.js';
 import { PLAYER } from './playermodel.js';
 import { START, weapon } from './guns.js';
+import { GROWTHS } from './upgrades.js';
 
 const { white, gold, red, under } = PLAYER;
 const LEAF = '#5fae2e', DEEP = '#2f6b24', BARK = '#8a5a34', DARKBARK = '#5b3820', STEEL = '#9a97ac', PINK = '#ff5fa8', ICE = '#bfefff', COBALT = '#2a6bf2';
@@ -68,11 +69,31 @@ const GROWTH = {
     { 'foot*'(s) { s.limb([0, -0.05, -0.05], [0, -0.055, 0.16], [[0, 0.12, 0.02], [1, 0.12, 0.02]], lit('#4fd0ff', 1.6)); s.loft([[0.09, 0.15, 0.17, 0, 0.005], [0.105, 0.15, 0.17, 0, 0.005]], { ...lit('#4fd0ff'), section: SECTION.keel }); } },
   ],
 };
+// The second growths: one look each.
+const BLOOMS = {
+  nightbloom: { head(s) { ring(s, 8, (a, i) => s.slab([[-0.02, 0], [0.02, 0], [0.05, 0.1], [0, 0.24], [-0.05, 0.1]], 0.02, { cell: 'cloth', tint: i % 2 ? '#3a2a6a' : '#5a3fa0', at: [Math.sin(a) * 0.1, 0.02 + Math.cos(a) * 0.1, 0.03], turn: [0, 0, -a], tip: 0.35, peak: 0.012 })); for (const [x, y] of [[0.17, 0.2], [-0.2, 0.12], [0.04, 0.29]]) s.box([0.022, 0.022, 0.022], { ...lit('#d8d0ff', 1.8), at: [x, y, 0.06], turn: [0, 0, 0.78] }); } },
+  keeneye: { head(s) { s.limb([0.055, 0.045, 0.1], [0.055, 0.045, 0.2], [[0, 0.13, 0.13], [0.7, 0.12, 0.12], [1, 0.14, 0.14]], { ...metal, section: SECTION.round }); s.limb([0.055, 0.045, 0.195], [0.055, 0.045, 0.208], [[0, 0.1, 0.1], [1, 0.09, 0.09]], { ...lit('#ff2e2e', 1.6), section: SECTION.round }); s.limb([0.1, 0.05, 0.12], [0.17, 0.06, -0.06], [[0, 0.03, 0.03], [1, 0.03, 0.03]], { cell: 'scorched', tint: DARKBARK }); } },
+  glasspetals: { 'arm*'(s) { for (const [x, z, l, t] of [[0.07, 0.07, 0.24, -0.7], [0.1, -0.02, 0.3, -0.95], [0.05, -0.1, 0.22, -0.6]]) s.slab(LEAFSHAPE(0.12, l), 0.025, { ...lit(ICE, 0.55), at: [x, 0.06, z], turn: [z * 2, 0, t], peak: 0.02 }); } },
+  stump: { 'arm*'(s) { s.limb([0.02, -0.02, 0], [0.06, 0.17, 0], [[0, 0.24, 0.26], [0.8, 0.26, 0.28], [1, 0.25, 0.27]], { cell: 'scorched', tint: DARKBARK, section: SECTION.round }); s.limb([0.06, 0.165, 0], [0.063, 0.18, 0], [[0, 0.21, 0.23], [1, 0.2, 0.22]], { cell: 'ribbed', tint: '#d8a868', section: SECTION.round }); leaf(s, 0.08, 0.12, { at: [0.15, 0.13, 0.05], turn: [0, 0, -0.8] }); } },
+  ragesap: { body(s) { for (const [x, y, l] of [[0, 0.2, 0.2], [0.1, 0.28, 0.16], [-0.1, 0.28, 0.16], [0.05, 0.1, 0.12], [-0.06, 0.12, 0.14]]) s.limb([x, y + l / 2, 0.135], [x * 0.7, y - l / 2, 0.145], [[0, 0.018, 0.02], [0.7, 0.045, 0.04], [1, 0.012, 0.012]], { ...lit('#ff2414', 1.5), section: SECTION.round }); s.both(() => thorn(s, [0.12, 0.4, 0.1], [0.2, 0.5, 0.2], 0.05, { tint: '#8a0a14' })); } },
+  stomach: { body(s) { s.limb([0, 0.1, 0.06], [0, 0.08, 0.2], [[0, 0.24, 0.2], [0.6, 0.25, 0.21], [1, 0.12, 0.1]], { cell: 'cloth', tint: '#e58aa0', section: SECTION.round }); s.limb([0.02, 0.2, 0.12], [0.09, 0.32, 0.12], [[0, 0.07, 0.07], [1, 0.045, 0.045]], { cell: 'cloth', tint: '#c85a78', section: SECTION.round }); s.limb([0, 0.08, 0.195], [0, 0.08, 0.215], [[0, 0.03, 0.03], [1, 0.02, 0.02]], { cell: 'plain', tint: '#7a2a40', section: SECTION.round }); } },
+  glider: { body(s) { s.limb([0, 0.3, -0.18], [0, 0.72, -0.34], [[0, 0.025, 0.025], [1, 0.02, 0.02]], { cell: 'sinew', tint: LEAF }); ring(s, 9, (a) => s.limb([0, 0.7, -0.34], [Math.sin(a) * 0.24, 0.88, -0.34 + Math.cos(a) * 0.24], [[0, 0.012, 0.012], [0.8, 0.014, 0.014], [1, 0.05, 0.05]], { cell: 'bone', tint: '#ffffff', glow: 0.25 })); s.limb([0, 0.24, -0.17], [0, 0.34, -0.2], [[0, 0.03, 0.03], [0.5, 0.09, 0.08], [1, 0.03, 0.03]], { cell: 'scorched', tint: BARK, section: SECTION.round }); } },
+  tailwind: { body(s) { s.both(() => { s.limb([0.1, 0.36, -0.2], [0.13, 0.08, -0.24], [[0, 0.09, 0.09], [0.6, 0.12, 0.12], [1, 0.1, 0.1]], { cell: 'armour', tint: white, section: SECTION.round }); s.limb([0.13, 0.085, -0.24], [0.135, 0.05, -0.245], [[0, 0.08, 0.08], [1, 0.05, 0.05]], { ...lit('#8fe6ff', 1.5), section: SECTION.round }); s.slab([[0, 0.12], [0.16, 0.03], [0.13, -0.08], [0, -0.04]], 0.02, { ...plate, section: undefined, tint: '#8fc8ff', at: [0.16, 0.2, -0.24] }); }); } },
+  glove: { foreL(s) { s.loft([[-0.2, 0.13, 0.14], [-0.24, 0.17, 0.18], [-0.26, 0.15, 0.16]], { ...trim, section: SECTION.keel }); s.loft([[-0.26, 0.15, 0.17], [-0.33, 0.19, 0.21], [-0.41, 0.17, 0.19], [-0.43, 0.1, 0.12]], { cell: 'plain', tint: gold, glow: 0.35, section: SECTION.round }); s.limb([-0.05, -0.3, 0.08], [-0.02, -0.38, 0.13], [[0, 0.06, 0.06], [1, 0.05, 0.05]], { cell: 'plain', tint: gold, glow: 0.35, section: SECTION.round }); } },
+  lunge: { foreL(s) { let from = [0, -0.02, 0]; for (let i = 1; i <= 14; i++) { const a = i * 1.05, to = [Math.sin(a) * 0.085, -0.02 - i * 0.02, Math.cos(a) * 0.09]; if (i > 1) s.limb(from, to, [[0, 0.028, 0.028], [1, 0.028, 0.028]], { cell: 'sinew', tint: LEAF }); from = to; } for (const a of [0, 2.1, 4.2]) s.limb([Math.sin(a) * 0.07, -0.33, Math.cos(a) * 0.07], [Math.sin(a) * 0.12, -0.45, Math.cos(a) * 0.12], [[0, 0.035, 0.035], [0.6, 0.03, 0.03], [1, 0.004, 0.004]], { ...metal }); } },
+  skater: { 'shin*'(s) { s.loft([[-0.02, 0.13, 0.13, 0, 0.01], [-0.16, 0.16, 0.16, 0, 0], [-0.3, 0.13, 0.13, 0, 0]], { ...lit(ICE, 0.35), section: SECTION.keel }); for (const y of [-0.08, -0.17, -0.26]) s.loft([[y - 0.012, 0.165, 0.165], [y + 0.012, 0.165, 0.165]], { cell: 'cloth', tint: red, section: SECTION.round }); } },
+  hopper: { 'thigh*'(s) { s.limb([0.07, 0.02, -0.02], [0.085, -0.22, -0.1], [[0, 0.09, 0.12], [0.5, 0.1, 0.13], [1, 0.05, 0.06]], { cell: 'scorched', tint: LEAF, section: SECTION.keel }); }, 'shin*'(s) { s.limb([0.055, 0.06, -0.09], [0.045, -0.34, -0.03], [[0, 0.045, 0.05], [1, 0.025, 0.03]], { cell: 'scorched', tint: DEEP }); for (const y of [-0.06, -0.15, -0.24]) thorn(s, [0.05, y, -0.05], [0.055, y - 0.02, -0.14], 0.022); } },
+  diveroots: { 'foot*'(s) { for (const [x, z] of [[0.055, 0.12], [-0.055, 0.12], [0.06, -0.05], [-0.06, -0.05]]) s.limb([x, -0.01, z], [x * 1.3, -0.075, z * 1.1], [[0, 0.06, 0.06], [1, 0.006, 0.006]], metal); s.loft([[0.03, 0.16, 0.3, 0, 0.045], [-0.03, 0.19, 0.33, 0, 0.05]], { cell: 'hazard', tint: gold, section: SECTION.slabbed }); } },
+  wallroots: { 'foot*'(s) { for (const [x, z, a] of [[0.07, 0.14, 0.5], [0.08, 0.04, 0.9], [0.07, -0.06, 1.4]]) { s.limb([x, 0.03, z], [x + 0.09, 0.05, z + 0.05 * Math.cos(a)], [[0, 0.04, 0.04], [1, 0.03, 0.03]], { cell: 'sinew', tint: BARK }); s.limb([x + 0.09, 0.05, z + 0.05 * Math.cos(a)], [x + 0.13, -0.03, z + 0.08 * Math.cos(a)], [[0, 0.03, 0.03], [1, 0.006, 0.006]], { cell: 'sinew', tint: DARKBARK }); } s.loft([[0.1, 0.14, 0.16, 0, 0], [0.13, 0.15, 0.17, 0, 0]], { cell: 'cloth', tint: LEAF, section: SECTION.round }); } },
+};
+for (const [id, look] of Object.entries(BLOOMS)) GROWTH[id] = [look];
 // Where to point at each body part: joint, and the place on it.
 export const SPOTS = {
   head: ['head', [0, 0.16, 0.05]], shoulders: ['armR', [-0.08, 0.04, 0.02]], torso: ['body', [0, 0.2, 0.12]], back: ['body', [0, 0.42, -0.24]],
   arms: ['foreL', [0, -0.12, 0]], legs: ['thighR', [0, -0.24, 0.06]], feet: ['footL', [0, 0, 0.06]], compost: ['hips', [0, 0, 0.1]],
 };
+
+for (const { id, on } of GROWTHS) SPOTS[id] = SPOTS[on];
 
 // ---------- The gadgets ----------
 // Each fits in a ball of about 20 cm around 0,0,0.
@@ -120,6 +141,42 @@ const GEAR = {
     s.limb([0, 0.095, 0], [0, 0.115, 0], [[0, 0.2, 0.2], [1, 0.2, 0.2]], { ...trim, section: SECTION.round });
     ring(s, 5, (a, i) => { const y = -0.12 + ((i * 2) % 5) * 0.04, x = Math.sin(a) * 0.092, z = Math.cos(a) * 0.092; s.limb([x, y, z], [x, y + 0.05, z], [[0, 0.055, 0.055], [1, 0.055, 0.055]], { ...lit('#d8ff5a', 1.8), section: SECTION.round }); });
   },
+  clover(s) { // four hearts on a stalk
+    s.limb([0.02, -0.2, 0], [0, 0, 0], [[0, 0.022, 0.022], [1, 0.03, 0.03]], { cell: 'sinew', tint: DEEP });
+    ring(s, 4, (a) => s.slab([[0, 0], [0.085, 0.07], [0.09, 0.14], [0.045, 0.17], [0, 0.135], [-0.045, 0.17], [-0.09, 0.14], [-0.085, 0.07]], 0.03, { cell: 'cloth', tint: '#4fc43a', glow: 0.2, at: [0, 0, 0], turn: [0, 0, -a - 0.4], peak: 0.02, shade: [0.65, 1.15] }));
+    s.limb([0, 0, 0], [0, 0, 0.03], [[0, 0.05, 0.05], [1, 0.03, 0.03]], { ...lit('#d8ff8a', 0.8), section: SECTION.round });
+  },
+  garland(s) { // a ring of daisies
+    ring(s, 6, (a, i) => { const x = Math.sin(a) * 0.14, y = Math.cos(a) * 0.14; ring(s, 6, (b) => s.slab(LEAFSHAPE(0.045, 0.062), 0.014, { cell: 'bone', tint: i % 3 === 1 ? PINK : white, at: [x + Math.sin(b) * 0.012, y + Math.cos(b) * 0.012, 0.01], turn: [0, 0, -b] })); s.limb([x, y, 0.005], [x, y, 0.035], [[0, 0.045, 0.045], [1, 0.03, 0.03]], { ...lit(gold, 0.6), section: SECTION.round }); const c = a + Math.PI / 6; s.limb([x, y, -0.005], [Math.sin(c + Math.PI / 6) * 0.14, Math.cos(c + Math.PI / 6) * 0.14, -0.005], [[0, 0.022, 0.022], [1, 0.022, 0.022]], { cell: 'sinew', tint: DEEP }); });
+  },
+  penny(s) { // a fat gold coin with a daisy on it
+    s.limb([0, 0, -0.025], [0, 0, 0.025], [[0, 0.36, 0.36], [0.2, 0.4, 0.4], [0.8, 0.4, 0.4], [1, 0.36, 0.36]], { cell: 'plain', tint: gold, glow: 0.45, section: Array.from({ length: 10 }, (_, i) => [Math.sin(i * Math.PI / 5), Math.cos(i * Math.PI / 5)]) });
+    for (const side of [1, -1]) { ring(s, 7, (a) => s.slab(LEAFSHAPE(0.06, 0.1), 0.014, { cell: 'plain', tint: '#fff0a8', glow: 0.5, at: [Math.sin(a) * 0.03, Math.cos(a) * 0.03, 0.03 * side], turn: [0, 0, -a] })); s.limb([0, 0, 0.026 * side], [0, 0, 0.045 * side], [[0, 0.07, 0.07], [1, 0.05, 0.05]], { cell: 'plain', tint: '#a86a10', section: SECTION.round }); }
+  },
+  corpse(s) { // the big stinking flower: a frilly bowl and a spike
+    s.loft([[-0.2, 0.05, 0.05], [-0.1, 0.12, 0.12], [0, 0.26, 0.26], [0.04, 0.33, 0.33]], { cell: 'cloth', tint: '#6a8a2a', section: SECTION.round });
+    ring(s, 9, (a, i) => s.slab(LEAFSHAPE(0.13, 0.12 + (i % 2) * 0.03), 0.02, { cell: 'cloth', tint: '#8a1f4a', at: [Math.sin(a) * 0.13, 0.03, Math.cos(a) * 0.13], turn: [0, a, 0], tip: 0.75, shade: [0.7, 1.1] }));
+    s.limb([0, -0.05, 0], [0.01, 0.22, 0], [[0, 0.09, 0.09], [0.6, 0.07, 0.07], [1, 0.02, 0.02]], { ...lit('#d8c040', 0.35), section: SECTION.round });
+    for (const [x, y, z] of [[0.13, 0.17, 0.04], [-0.12, 0.2, 0], [0.05, 0.25, -0.08]]) s.box([0.022, 0.022, 0.022], { ...lit('#b8e02a', 1.2), at: [x, y, z] }); // flies
+  },
+  cloud(s) { // with a face like Monday morning
+    for (const [x, y, z, d] of [[0, 0.02, 0, 0.22], [-0.11, -0.02, 0, 0.17], [0.12, -0.01, 0, 0.18], [0.05, 0.08, -0.01, 0.16], [-0.06, 0.06, 0.01, 0.15]]) s.limb([x, y - d / 2, z], [x, y + d / 2, z], [[0, d * 0.55, d * 0.5], [0.3, d, d * 0.85], [0.7, d, d * 0.85], [1, d * 0.5, d * 0.45]], { cell: 'cloth', tint: '#7d86a8', section: SECTION.round });
+    for (const x of [-0.045, 0.055]) { s.box([0.035, 0.035, 0.02], { cell: 'plain', tint: '#17131d', at: [x, 0.02, 0.1] }); s.box([0.06, 0.016, 0.02], { cell: 'plain', tint: '#17131d', at: [x, 0.055, 0.1], turn: [0, 0, x < 0 ? -0.5 : 0.5] }); }
+    s.box([0.05, 0.014, 0.02], { cell: 'plain', tint: '#17131d', at: [0.005, -0.03, 0.1] });
+    s.slab([[0.01, 0], [0.05, 0], [0.025, -0.06], [0.055, -0.06], [-0.02, -0.16], [0, -0.085], [-0.03, -0.085]], 0.02, { ...lit('#ffe25a', 1.6), at: [0, -0.09, 0.02] });
+  },
+  skates(s) { // a roller skate with fire coming out of the heel
+    s.slab([[-0.1, -0.06], [0.13, -0.06], [0.14, 0], [0.04, 0.03], [0.02, 0.16], [-0.1, 0.16]], 0.1, { cell: 'cloth', tint: red, at: [0, 0, 0], peak: 0.01 });
+    s.box([0.26, 0.025, 0.09], { ...metal, at: [0.015, -0.08, 0] });
+    for (const x of [-0.07, 0.1]) for (const z of [-0.045, 0.045]) s.limb([x, -0.125, z - 0.018], [x, -0.125, z + 0.018], [[0, 0.075, 0.075], [1, 0.075, 0.075]], { ...trim, section: SECTION.round });
+    for (const [y, l] of [[-0.07, 0.13], [-0.03, 0.1], [0.01, 0.07]]) s.limb([-0.1, y, 0], [-0.1 - l, y + 0.03, 0], [[0, 0.055, 0.055], [1, 0.006, 0.006]], lit('#ff7a2a', 1.6));
+    for (const y of [0.05, 0.09, 0.13]) s.box([0.05, 0.012, 0.115], { cell: 'plain', tint: white, at: [0.02, y, 0] });
+  },
+  pinwheel(s) { // a toy windmill
+    s.limb([0, -0.22, 0], [0, 0.06, 0], [[0, 0.022, 0.022], [1, 0.022, 0.022]], { cell: 'scorched', tint: '#d8a868' });
+    ring(s, 4, (a, i) => { s.slab([[0, 0], [0.13, 0.02], [0.05, 0.15], [0, 0.15]], 0.016, { cell: 'cloth', tint: [red, '#8fe6ff', gold, LEAF][i], at: [0, 0.06, 0.02], turn: [0, 0, -a], tip: 0.15 }); });
+    s.limb([0, 0.06, 0], [0, 0.06, 0.05], [[0, 0.045, 0.045], [1, 0.03, 0.03]], { ...lit('#ffffff', 0.6), section: SECTION.round });
+  },
   grease(s) { s.loft([[-0.16, 0.2, 0.2], [0.05, 0.2, 0.2]], { cell: 'hazard', tint: gold, section: SECTION.round }); s.loft([[0.05, 0.2, 0.2], [0.11, 0.06, 0.06]], { ...metal, section: SECTION.round }); s.limb([0, 0.1, 0], [0.1, 0.22, 0], [[0, 0.04, 0.04], [1, 0.015, 0.015]], metal); },
 };
 // The ones that don't float are worn: joint, place, turn, size.
@@ -127,6 +184,8 @@ const WORN = {
   cactus: ['body', [-0.13, 0.55, -0.05], [0, 0, 0.35], 0.5], nectar: ['hips', [0.17, -0.02, -0.02], [0, Math.PI / 2, 0], 0.6], stomp: ['shinR', [-0.09, -0.22, 0], [0, 0, 0], 0.55],
   mower: ['footL', [0, -0.03, 0.24], [0, 0, 0], 0.42], dynamo: ['hips', [0, 0.02, 0.13], [0, 0, 0], 0.5], spring: ['hips', [-0.17, 0.02, 0.02], [0, 0, 0.2], 0.6], grease: ['hips', [0, 0.02, -0.16], [0, Math.PI, 0], 0.45],
   fireflies: ['hips', [-0.15, 0, -0.12], [0, -2.3, 0.1], 0.6],
+  clover: ['body', [0.13, 0.42, 0.13], [-0.1, 0.2, -0.2], 0.5], garland: ['body', [0, 0.42, 0.1], [-0.5, 0, 0], 0.95], penny: ['hips', [0.1, 0, 0.13], [0, 0.4, 0], 0.32],
+  corpse: ['body', [0.13, 0.56, -0.07], [0, 0, -0.35], 0.6], skates: ['footR', [0, -0.02, -0.02], [0, -Math.PI / 2, 0], 0.8], pinwheel: ['body', [-0.12, 0.62, -0.2], [0, Math.PI, 0.25], 0.95],
 };
 
 // ---------- On the guns ----------
@@ -143,6 +202,8 @@ const BOLTED = {
   drum: { gun: 0, part: 'mag', levels: [0, 1, 2].map((l) => (s, at) => { const x = l === 0 ? 0 : l === 1 ? 5.4 : -5.4, r = l ? 13 : 16; s.limb([x - 3, ...at(40, 27)], [x + 3, ...at(40, 27)], [[0, r, r], [1, r, r]], { cell: 'armour', tint: l ? DEEP : LEAF, section: SECTION.round }); s.limb([x - 3.6, ...at(40, 27)], [x + 3.6, ...at(40, 27)], [[0, 5, 5], [1, 5, 5]], { ...trim, section: SECTION.round }); }) },
   bounce: { gun: 0, levels: [0, 1].map((l) => (s, at) => { for (const a of [59, 62, 65]) s.limb([0, ...at(a + l * 8, 10)], [0, ...at(a + 1.4 + l * 8, 10)], [[0, 7, 7], [1, 7, 7]], { ...lit('#7dff3a', 0.9), section: SECTION.round }); }) },
   popper: { gun: 0, levels: [(s, at) => { s.limb([0, ...at(43, 17)], [0, ...at(59, 17)], [[0, 5, 5], [1, 5, 5]], { cell: 'armour', tint: under, section: SECTION.round }); s.limb([0, ...at(58, 17)], [0, ...at(63, 17)], [[0, 4.4, 4.4], [1, 1.4, 1.4]], { ...lit(PINK, 1), section: SECTION.round }); }, (s, at) => { for (const x of [4.6, -4.6]) s.limb([x, ...at(44, 15.5)], [x, ...at(56, 15.5)], [[0, 3.4, 3.4], [0.8, 3.4, 3.4], [1, 1, 1]], { ...lit(PINK, 0.7), section: SECTION.round }); }] },
+  laststraw: { gun: 0, levels: [0, 1].map((l) => (s, at) => { const x = l ? -4.6 : 4.6; for (let i = 0; i < 3; i++) s.limb([x, ...at(20 + i * 4, 12)], [x * 1.25, ...at(17 + i * 4, 4 - i)], [[0, 1.6, 1.6], [1, 1.2, 1.2]], { cell: 'sinew', tint: '#ffd45a' }); s.box([1.6, 2.4, 13], { cell: 'cloth', tint: red, at: [x, ...at(24, 11)] }); }) },
+  slipload: { gun: 0, levels: [0, 1].map((l) => (s, at) => { const x = l ? -4.4 : 4.4; for (const along of [30, 40]) s.limb([x - 0.8, ...at(along, 15)], [x + 0.8, ...at(along, 15)], [[0, 6, 6], [1, 6, 6]], { ...trim, section: SECTION.round }); s.box([1.2, 2, 15], { ...metal, at: [x, ...at(35, 13)] }); }) },
   bouquet: { gun: 1, levels: [0, 1, 2].map((l) => (s, at) => {
     if (l < 2) for (const x of [3.6, -3.6]) s.limb([x, ...at(43, 6.5 + l * 5)], [x, ...at(74, 6.5 + l * 5)], [[0, 3.2, 3.2], [1, 3.2, 3.2]], { cell: 'armour', tint: l ? '#6d6a7e' : STEEL, section: SECTION.round });
     else ring(s, 8, (a) => s.slab([[-1.4, 0], [1.4, 0], [2.8, 6], [0, 10], [-2.8, 6]], 0.8, { cell: 'bone', tint: PINK, glow: 0.2, at: [Math.sin(a) * 4.5, at(72, 7)[0] + Math.cos(a) * 4.5, at(72, 7)[1]], turn: [0, 0, -a], tip: -0.7 }));
@@ -151,6 +212,11 @@ const BOLTED = {
   pepper: { gun: 1, levels: [(s, at) => { s.limb([0, ...at(64, 17)], [0, ...at(73, 13)], [[0, 5.5, 5.5], [0.5, 5, 5], [1, 1, 1]], { ...lit('#ff4a1a', 1), section: SECTION.round }); s.limb([0, ...at(62, 17)], [0, ...at(65, 17)], [[0, 2, 2], [1, 5, 5]], { cell: 'plain', tint: LEAF }); }, (s, at) => { for (const x of [2.8, -2.8]) s.box([0.9, 1.5, 26], { ...lit('#ff4a1a', 1.5), at: [x, ...at(58, 4.6)] }); }, (s, at) => { for (const x of [3.4, -3.4]) s.limb([x, ...at(66, 9)], [x * 1.5, ...at(80, 7)], [[0, 3, 3], [1, 0.4, 0.4]], { ...lit('#ffb13d', 1.4), section: SECTION.round }); }] },
   choke: { gun: 1, levels: [0, 1].map((l) => (s, at) => { s.limb([0, ...at(73 + l * 7, 6.5)], [0, ...at(80 + l * 7, 6.5)], [[0, 6, 6], [1, 5.6, 5.6]], { cell: 'armour', tint: DEEP, section: SECTION.round }); s.limb([0, ...at(78 + l * 7, 6.5)], [0, ...at(79.5 + l * 7, 6.5)], [[0, 7, 7], [1, 7, 7]], { ...trim, section: SECTION.round }); }) },
   tube: { gun: 1, levels: [(s, at) => { s.limb([0, ...at(64, 12)], [0, ...at(79, 12)], [[0, 5, 5], [0.9, 5, 5], [1, 3, 3]], { cell: 'armour', tint: LEAF, section: SECTION.round }); }, (s, at) => { for (const x of [4.6, -4.6]) s.limb([x, ...at(36, 13)], [x, ...at(48, 13)], [[0, 4, 4], [1, 4, 4]], { cell: 'armour', tint: LEAF, section: SECTION.round }); }] },
+  quickdraw: { gun: 1, levels: [0, 1].map((l) => (s, at) => { const x = l ? -4 : 4; s.slab([[0, 0], [9, 3], [7, 5.5], [10, 8], [0, 7]], 0.8, { cell: 'bone', tint: '#8fe6ff', glow: 0.3, at: [x, ...at(16, 10)], turn: [0, Math.PI / 2, 0] }); s.limb([x - 0.5, ...at(16, 7)], [x + 0.5, ...at(16, 7)], [[0, 4, 4], [1, 4, 4]], { ...trim, section: SECTION.round }); }) },
+  closetalker: { gun: 1, levels: [(s, at) => { for (const x of [2, -2]) { s.box([3, 4, 1.4], { cell: 'plain', tint: '#ffffff', at: [x, ...at(74, 3)] }); s.box([1.2, 2, 1.8], { cell: 'plain', tint: '#17131d', at: [x * 0.8, ...at(74.4, 3.4)] }); } }, (s, at) => { for (let i = 0; i < 5; i++) { const x = -4 + i * 2; s.limb([x, ...at(73, 10)], [x, ...at(75, 13.5)], [[0, 1.8, 1.8], [1, 0.1, 0.1]], { cell: 'bone', tint: '#f3e6bd' }); } }] },
+  mulcher: { gun: 1, levels: [0, 1].map((l) => (s, at) => { const x = l ? -5 : 5; s.limb([x - 1.4, ...at(46, 10)], [x + 1.4, ...at(46, 10)], [[0, 9, 9], [1, 9, 9]], { cell: 'armour', tint: DEEP, section: SECTION.round }); ring(s, 5, (a) => { const [y, z] = at(46, 10); s.limb([x, y + Math.sin(a) * 3.6, z + Math.cos(a) * 3.6], [x, y + Math.sin(a + 0.35) * 7, z + Math.cos(a + 0.35) * 7], [[0, 1.8, 1.8], [1, 0.2, 0.2]], metal); }); }) },
+  secondwind: { gun: 2, levels: [0, 1].map((l) => (s, at) => { for (const x of l ? [6.5, -6.5] : [3, -3]) s.slab([[0, 0], [2.4, 3], [1.6, 11], [-1.6, 11], [-2.4, 3]], 0.7, { cell: 'cloth', tint: l ? '#8fe6ff' : white, glow: 0.2, at: [x, ...at(16, l ? 8 : 5)], turn: [1.9, x * 0.05, 0] }); }) },
+  mint: { gun: 2, levels: [(s, at) => { for (const [x, along, t] of [[3.5, 32, -0.7], [-3.5, 35, 0.7], [0, 29, 0]]) s.slab(LEAFSHAPE(6, 9), 0.8, { cell: 'cloth', tint: '#5fe0a0', glow: 0.25, at: [x, ...at(along, 3)], turn: [0.3, 0, t], peak: 0.8 }); }] },
   tank: { gun: 2, levels: [0, 1].map((l) => (s, at) => { const x = l ? -8 : 8; s.limb([x, ...at(18, 9)], [x, ...at(36, 9)], [[0, 4, 4], [0.15, 7.5, 7.5], [0.85, 7.5, 7.5], [1, 4, 4]], { cell: 'armour', tint: white, section: SECTION.round }); s.limb([x, ...at(25, 9)], [x, ...at(29, 9)], [[0, 7.9, 7.9], [1, 7.9, 7.9]], { ...lit('#4fd0ff', 1.3), section: SECTION.round }); }) },
   coil: { gun: 2, levels: [0, 1, 2].map((l) => (s, at) => s.limb([0, ...at(37 + l * 4.4, 11)], [0, ...at(39 + l * 4.4, 11)], [[0, 17, 18], [1, 17, 18]], { ...lit('#4fd0ff', 1), section: SECTION.slabbed })) },
   bell: { gun: 2, part: 'nozzle', levels: [0, 1, 2].map((l) => (s, at) => ring(s, 7, (a) => { const b = a + l * 0.45, r = 7.5 + l * 0.6; s.slab([[-2.6, 0], [2.6, 0], [4.6, 8 + l], [0, 13 + l * 2], [-4.6, 8 + l]], 1, { cell: 'bone', tint: [gold, '#ff9a3a', PINK][l], at: [Math.sin(b) * r, at(63 - l * 2, 10)[0] + Math.cos(b) * r, at(63 - l * 2, 10)[1]], turn: [0, 0, -b], tip: -0.95 + l * 0.12, peak: 0.6 }); })) },
@@ -175,7 +241,7 @@ export function buildGear(id) {
   root.userData.material = material;
   return root;
 }
-export const FLOATS = new Set(['perfume', 'whatsapp', 'bee', 'petals']);
+export const FLOATS = new Set(['perfume', 'whatsapp', 'bee', 'petals', 'cloud']);
 
 /** Everything that can grow on one PlayerFigure. set(levels) shows what has been picked. */
 export class Outfit {
@@ -213,7 +279,7 @@ export class Outfit {
 }
 
 // Drawn on the first three guns. On another one these keep their distance to the muzzle, and the rest to the grip.
-const AT_MUZZLE = new Set(['seeds', 'bounce', 'choke', 'pepper', 'bell', 'tube']);
+const AT_MUZZLE = new Set(['seeds', 'bounce', 'choke', 'pepper', 'bell', 'tube', 'closetalker']);
 const DRAWN = [72, 75, 65]; // how far along the muzzle is on those three
 /** Everything that can be bolted to the guns someone carries (Rack.guns). */
 export class Bolts {

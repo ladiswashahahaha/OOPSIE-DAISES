@@ -2,6 +2,7 @@
 // No graphics in here: gadgetview.js draws what `state` says. main.js passes in `game`.
 import { raycast } from './world.js';
 import { KINDS } from './enemies.js';
+import { Tricks } from './tricks.js';
 
 const HOLD = 0.45;       // seconds between two bottles, so they don't all go off on one enemy
 const GRACE = 0.4;       // after the petals take a hit, the rest of that burst is stopped too
@@ -14,6 +15,7 @@ const TICK = 0.5;        // fire hurts this often
 const FLOATS = {
   bottle: [[-0.75, 1.7, 1], [0.75, 1.7, 1], [3.1, 1.5, 1.2]],
   chat: [[-0.78, 1.8, 1.6]],
+  cloud: [[2.5, 0.55, 2.35]], // over your shoulder, out of your sight
   bee: [[0.62, 1.8, 2.15], [-0.62, 1.8, 2.15], [2.6, 1.5, 2.1]],
 };
 /** near: less than 1 pulls them in. */
@@ -28,12 +30,14 @@ export const petalFade = (pitch) => 1 - 0.8 * Math.min(1, Math.max(0, (-pitch - 
 
 export class Gadgets {
   /**
-   * game: { foes(), solids(), player(), yaw(), eye(), aim(), strike(target, damage, at, quiet), sound(name, at), burst, boom(at, radius, look), beam(from, to), heal(amount), afflict(e, what, n)?: true if a friend's computer sees to it }
+   * game: { foes(), solids(), player(), yaw(), eye(), aim(), strike(target, damage, at, quiet), sound(name, at), burst, boom(at, radius, look), beam(from, to), heal(amount), afflict(e, what, n)?: true if a friend's computer sees to it,
+   *   health()?: { now, max }, charge(n)?: fills your gadget, load(slot, n)?: puts bullets back }
    */
-  constructor(game) { this.game = game; this.reset(); }
+  constructor(game) { this.game = game; this.tricks = new Tricks(this); this.reset(); }
   reset() {
     this.time = 0; this.bottles = []; this.hold = 0; this.stings = []; this.petals = 0; this.grace = 0;
     this.mail = 0; this.chat = new Map(); this.chatTime = 0; this.deliver = 0; this.passing = false; this.ping = 0; // chat: enemy -> damage it still has to hear about
+    this.tricks.reset();
     this.needles = 0; this.fires = new Map(); this.states = new Set(); this.mown = new Map(); this.nectar = 0;
   }
   /** stats: from upgrades.js. Call it after every upgrade. Everything new starts charged. */
@@ -45,6 +49,9 @@ export class Gadgets {
     this.mail = this.own.whatsapp ? 1 : 0; this.chat.clear();
     this.needles = 0;
   }
+
+  /** Is there a cloud? For gadgetview.js. */
+  get cloud() { return +!!this.own?.cloud; }
 
   /** Where bottle or bee n is now. */
   spot(kind, n) { return floatSpot(kind, n, this.time, this.game.player(), this.game.yaw()); }
@@ -65,6 +72,7 @@ export class Gadgets {
     if (own.perfume && this.hold <= 0) this.spray(p, foes);
     if (own.whatsapp) this.stepChat(dt, p, foes);
     this.stings = this.stings.map((wait, i) => (wait > 0 ? wait - dt : this.sting(i, p, foes) ? own.bee.every : 0.12));
+    this.tricks.step(dt, p, foes);
     if (own.mower && p.sliding && Math.hypot(p.vx, p.vz) > 7) this.mow(p, foes);
   }
 
@@ -183,12 +191,17 @@ export class Gadgets {
     this.game.sound('needles');
     this.blast(at, cactus.radius, cactus.damage * this.power, 6);
   }
-  killed() { if (this.own.nectar) this.game.heal(this.own.nectar.heal); }
+  /** at: where they were, if anyone knows. */
+  killed(at) { if (this.own.nectar) this.game.heal(this.own.nectar.heal); this.tricks.killed(at); }
   /** How much harder the guns hit at this speed. */
-  boost(speed) {
+  boost(speed) { return 1 + this.whirr(speed) + this.tricks.bonus(); }
+  whirr(speed) {
     const { dynamo } = this.own;
-    return dynamo ? 1 + dynamo.most * Math.max(0, Math.min(1, (speed - DYNAMO_FROM) / (DYNAMO_FULL - DYNAMO_FROM))) : 1;
+    return dynamo ? dynamo.most * Math.max(0, Math.min(1, (speed - DYNAMO_FROM) / (DYNAMO_FULL - DYNAMO_FROM))) : 0;
   }
+
+  /** See Tricks.shot: what a hit of one of your guns really does. */
+  shot(g, target, damage, crit, at) { return this.tricks.shot(g, target, damage, crit, at); }
 
   // ---------- Shared ----------
   clear(a, b) {
@@ -213,7 +226,7 @@ export class Gadgets {
   burn(dt, foes) {
     for (const [target, f] of this.fires) {
       f.wait -= dt;
-      if (target.alive === false || target.gone) { this.fires.delete(target); continue; }
+      if (target.alive === false || target.gone === true) { this.fires.delete(target); continue; }
       if (f.wait > 0) continue;
       f.wait += TICK;
       const at = target.body ? foes.centre(target) : f.at;

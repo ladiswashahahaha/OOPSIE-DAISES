@@ -79,7 +79,7 @@ export class Battle {
       enter: (kind, seed) => game.enter(kind ? BOSSES[kind].arena() : generateMap(seed)),
       fell: (id, kind, lava, at, by) => {
         this.kills++;
-        game.defeated(kind, !this.link || by === this.link.me);
+        game.defeated(kind, !this.link || by === this.link.me, at);
         game.play('pop', at);
         effects.burst(at, lava ? EMBERS : GORE[kind], 34, 9, 1.8);
       },

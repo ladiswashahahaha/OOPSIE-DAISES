@@ -29,7 +29,7 @@ export const WEAPONS = [
   // ---------- Secondaries ----------
   { ...secondary, id: 'shotgun', row: 1, zoom: 1.3, load: 'shells', barrel: 6.5, name: 'Shotgun', text: 'Kicks like a horse, both ways.', auto: false, delay: 0.95, pellets: 12, damage: 12.5, spread: 0.06, clip: 8, reload: 1.8, kick: 0.05, push: 12, shove: 1, sound: 'shotgun' },
   { ...secondary, id: 'double', row: 8, zoom: 1.25, load: 'break', barrel: 7.5, name: 'Double Trouble', text: 'Two shells right in the face, then a reload.', auto: false, delay: 0.22, pellets: 12, damage: 10.5, spread: 0.1, clip: 2, reload: 1.5, kick: 0.05, push: 9, shove: 1, skip: ['tube'], sound: 'double' },
-  { ...secondary, id: 'pumpkin', row: 9, zoom: 1.4, name: 'Pumpkin Launcher', text: 'Lobs a bomb. The blast throws you too, but never hurts you.', auto: false, delay: 1.05, pellets: 1, damage: 145, blast: 5.5, ride: 13, spread: 0, clip: 4, reload: 1.9, kick: 0.04, push: 3, shove: 11, shot: 'pumpkin', skip: ['choke'], sound: 'pumpkin' },
+  { ...secondary, id: 'pumpkin', row: 9, zoom: 1.4, name: 'Pumpkin Launcher', text: 'Lobs a bomb. The blast throws you too, but never hurts you.', auto: false, delay: 1.05, pellets: 1, damage: 145, blast: 5.5, ride: 13, spread: 0, clip: 4, reload: 1.9, kick: 0.04, push: 3, shove: 11, shot: 'pumpkin', skip: ['choke', 'closetalker'], sound: 'pumpkin' },
   // chain: how many more enemies it jumps to, how far, and the share of damage each next one takes.
   { ...secondary, id: 'lightning', row: 10, zoom: 1.5, name: 'Lightning Rod', text: 'A bolt that jumps from enemy to enemy. Shields mean nothing to it.', auto: false, delay: 0.95, pellets: 1, damage: 122, chain: { more: 4, range: 10, share: 0.7 }, spread: 0, clip: 5, reload: 1.6, kick: 0.03, push: 10, shove: 5, skip: ['choke'], sound: 'lightning' },
   { ...secondary, id: 'saw', row: 11, zoom: 1.4, name: 'Buzz Saw', text: 'A blade that cuts through everyone and bounces off walls.', auto: false, delay: 0.8, pellets: 1, damage: 95, bounces: 6, spread: 0, clip: 6, reload: 1.7, kick: 0.03, push: 8, shove: 4, shot: 'saw', skip: ['choke'], sound: 'saw' },
@@ -47,7 +47,7 @@ export const WEAPONS = [
   { ...gadget, id: 'molasses', row: 17, zoom: 1.35, name: 'Molasses Jar', text: 'A sticky cloud. Enemies and bullets crawl, you don\'t.', clip: 1, push: 0, sound: 'toss', use: 'jar', skip: ['gust'], air: { range: 6, force: 1, hold: 5, refillGround: 6, refillAir: 7 } },
   // nuke: the share of its full health that a boss loses, and the damage to practice daisies. In a fight nobody
   // else survives it, not even the ones still on their way: see fallout.js. It starts empty.
-  { ...gadget, id: 'nuke', row: 18, zoom: 1.35, name: 'Atom Blossom', text: 'A nuclear bomb. Takes forever to charge, then ends the whole wave.', clip: 1, push: 0, sound: 'toss', use: 'nuke', nuke: { damage: 2000, boss: 0.5 }, skip: ['bell', 'gust', 'frost', 'pollen'], air: { range: 3, force: 26, hold: 6, refillGround: 120, refillAir: 120 } },
+  { ...gadget, id: 'nuke', row: 18, zoom: 1.35, name: 'Atom Blossom', text: 'A nuclear bomb. Takes forever to charge, then ends the whole wave.', clip: 1, push: 0, sound: 'toss', use: 'nuke', nuke: { damage: 2000, boss: 0.5 }, skip: ['bell', 'gust', 'frost', 'pollen', 'secondwind', 'mint'], air: { range: 3, force: 26, hold: 6, refillGround: 120, refillAir: 120 } },
 ];
 export const weapon = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 /** What you start every run with, by slot. */
