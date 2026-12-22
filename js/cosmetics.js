@@ -26,8 +26,8 @@ const HOW = {
   nukes: (n) => (n === 1 ? 'Set off an Atom Blossom' : `Set off ${n} Atom Blossoms`),
   duels: (n) => `Take out ${n} opponents in Versus`,
   rounds: (n) => `Win ${n} rounds in Versus`,
-  wins: (n) => (n === 1 ? 'Win a Versus match' : `Win ${n} Versus matches`),
-  flawless: () => 'Win a Versus match without losing a round',
+  wins: (n) => (n === 1 ? 'Win 7 rounds in one Versus match' : `Win 7 rounds in one Versus match, ${n} times`),
+  flawless: () => 'Win 7 rounds in a row in Versus',
 };
 
 export const SLOTS = [['hat', 'Hats'], ['scarf', 'Scarves'], ['paint', 'Paint'], ['gun', 'Guns']];

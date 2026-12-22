@@ -1,19 +1,19 @@
 // Versus with friends: what the computers tell each other. The host's passes everything on.
 // What a match does with it is in versus.js.
 import { plain } from './wire.js';
-import { PVP } from './pvp.js';
 
 const EVERY = 0.05; // seconds between two messages about where everyone is
 /** What anybody may show on everybody's screen. */
 const SHOWS = new Set(['sound', 'bits', 'fired', 'gear', 'streak']);
 /** What a fighter can do to another besides hurting and shoving, and the most each number may be. */
 const DOES = { push: [60, 60, 60], warp: [1e4, 1e4, 1e4], chill: [10], mark: [1] };
+const HURT = 1e4; // versus.js decides how much of it counts
 const number = (n, most) => (Number.isFinite(n) ? Math.max(-most, Math.min(most, n)) : 0);
 /** Only what makes sense. It comes from someone else's computer. */
 export function tidy(what, args) {
   if (!Array.isArray(args)) return null;
   if (what === 'shove') return [{ x: number(args[0]?.x, 1.5), y: number(args[0]?.y, 1.5), z: number(args[0]?.z, 1.5) }, Math.max(0, number(args[1], 60))];
-  if (what === 'hurt') return [Math.max(0, number(args[0], PVP.most))];
+  if (what === 'hurt') return [Math.max(0, number(args[0], HURT))];
   if (!Object.hasOwn(DOES, what)) return null;
   const list = DOES[what].map((most, i) => number(args[i], most));
   return what === 'push' || what === 'warp' ? list : list.map((n) => Math.max(0, n));

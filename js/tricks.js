@@ -51,7 +51,7 @@ export class Tricks {
     if (g.near) damage *= 1 + g.near.close + (g.near.far - g.near.close) * Math.max(0, Math.min(1, (gap(at, { x: p.x, y: p.y + 1, z: p.z }) - 6) / 8));
     this.last = { slot: g.slot, g, time: this.time };
     if (target.look) return damage; // a bullet, not somebody
-    if (traits.drain) this.game.heal(Math.min(SIP, (this.game.foes().strength?.(damage) ?? damage) * traits.drain));
+    if (traits.drain) this.game.heal(Math.min(SIP, (this.game.foes().strength?.(damage, target) ?? damage) * traits.drain));
     if (this.own.cloud && this.sky.target !== target) { Object.assign(this.sky, { target, idle: 0 }); this.leave(); }
     return damage;
   }
