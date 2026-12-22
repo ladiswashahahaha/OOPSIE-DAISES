@@ -109,7 +109,7 @@ const portrait = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera
 let storage = null;
 try { storage = localStorage; } catch { /* storage may be blocked */ }
 const progress = new Progress(GOALS, storage);
-const bestiary = new Bestiary(art.tiles, progress, drawPicture, $);
+const bestiary = new Bestiary(art.tiles, progress, drawPicture, (wave) => launch(() => startWaves(wave)), $);
 function defeated(kind) {
   if (!progress.add(kind)) return;
   const toast = $('toast');
@@ -331,14 +331,16 @@ async function lockMouse() {
     $('notice').textContent = "The browser wouldn't hand over the mouse. Wait a second and try again. You need a computer with a mouse or trackpad.";
   }
 }
-for (const [id, what] of [['resume', null], ['play', 'waves'], ['playboss', 'boss'], ['playboss2', 'boss2'], ['practice', 'practice']]) {
-  $(id).addEventListener('click', () => { wanted = what; lockMouse(); });
-}
+/** what: a function that starts a game, or null to carry on with the one that is paused. */
+function launch(what) { wanted = what; lockMouse(); }
+$('resume').addEventListener('click', () => launch(null));
+$('play').addEventListener('click', () => launch(begin.waves));
+$('practice').addEventListener('click', () => launch(begin.practice));
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === document.body;
   if (locked) {
     $('result').hidden = true;
-    if (wanted) begin[wanted]();
+    wanted?.();
     wanted = null;
   }
   setPlaying(locked);
