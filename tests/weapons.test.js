@@ -25,7 +25,7 @@ function range({ build = new Build(), walls = [], health = 1000 } = {}) {
     shove(e, dir, force) { e.leap = null; const k = force / e.weight; e.body.vx += dir.x * k; e.body.vy += dir.y * k; e.body.vz += dir.z * k; e.body.grounded = false; }, punted: () => false,
   };
   const strike = (target, damage) => { log.hits.push([target, damage]); target.health -= damage; if (target.health <= 0) target.alive = false; };
-  const game = { foes: () => foes, solids: () => solids, player: () => player, yaw: () => 0, eye: () => ({ x: player.x, y: 1.6, z: player.z }), aim: () => AHEAD, floor: () => -20, strike, shove: foes.shove, nudge(e, x, y, z) { e.body.vx += x; e.body.vy += y; e.body.vz += z; }, sound: (n) => log.sounds.push(n), burst() {}, boom() {}, beam() {}, heal() {}, landed() {}, nuke: (at, left) => log.nuke.push(left) };
+  const game = { foes: () => foes, solids: () => solids, player: () => player, yaw: () => 0, eye: () => ({ x: player.x, y: 1.6, z: player.z }), aim: () => AHEAD, floor: () => -20, strike, health: () => log.health ?? 100, warp(e, at) { Object.assign(e.body, at, { grounded: false }); }, place(at, was) { Object.assign(player, at, { grounded: false }); log.placed = was; }, caught: () => { log.caught = (log.caught ?? 0) + 1; }, shove: foes.shove, nudge(e, x, y, z) { e.body.vx += x; e.body.vy += y; e.body.vz += z; }, sound: (n) => log.sounds.push(n), burst() {}, boom() {}, beam() {}, heal() {}, landed() {}, nuke: (at, left) => log.nuke.push(left) };
   const gadgets = game.gadgets = new Gadgets(game), arsenal = new Arsenal(game);
   gadgets.equip(build.stats);
   return {
@@ -38,7 +38,7 @@ function range({ build = new Build(), walls = [], health = 1000 } = {}) {
         arsenal.step(DT, false); gadgets.step(DT); stepPlayer(player, input, DT, map); player.events.length = 0;
       }
     },
-    shoot(dir = AHEAD) { const g = build.stats.guns.find((w) => w.id === build.loadout.find((id) => !START.includes(id))), from = { x: player.x, y: player.y + 1.2, z: player.z }; if (g.use) return arsenal.use(g, from, dir); if (g.shot) arsenal.launch(g, from, dir, 1); else if (g.chain) return arsenal.bolt(g, from, dir, 1); else arsenal.breathe(g, from, dir, 1); },
+    shoot(dir = AHEAD) { const g = build.stats.guns.find((w) => w.id === build.loadout.find((id) => !START.includes(id))), from = { x: player.x, y: player.y + 1.2, z: player.z }; if (g.use) return arsenal.use(g, from, dir); if (g.shot) arsenal.launch(g, from, dir, 1); else if (g.reap) return arsenal.reap(g, from, dir, 1); else if (g.chain) return arsenal.bolt(g, from, dir, 1); else arsenal.breathe(g, from, dir, 1); },
     hurt: (e) => log.hits.filter(([t]) => t === e).reduce((sum, [, d]) => sum + d, 0),
   };
 }
@@ -90,7 +90,7 @@ test('every mod on offer does something on the weapon it is for', () => {
 
 test('the rules of the three slots hold for every weapon, with every mod on it', () => {
   for (const w of WEAPONS) {
-    const g = maxed(w.id).stats.guns[w.slot], push = g.push + (g.ride ?? 0);
+    const g = maxed(w.id).stats.guns[w.slot], push = Math.abs(g.push) + (g.ride ?? 0);
     if (w.slot === 0) assert.ok(push / g.delay < 7, `${w.name} only slows a fall a little`);
     if (w.slot === 1) {
       assert.equal(g.push, w.push); assert.equal(g.delay, w.delay);
@@ -109,7 +109,7 @@ test('weapons in a slot are different, not better, and secondaries hit harder th
   const lasting = (g) => { // one target, close by, with reloads
     if (g.spin) { let t = 0, n = 0; while (n < g.clip) { const k = Math.min(1, t / g.spin.time); t += 1 / (1 / g.spin.from + (1 / g.delay - 1 / g.spin.from) * k); n++; } return (g.clip * g.damage) / (t + g.reload); }
     let sum = 0;
-    for (let n = 0; n < g.clip; n++) sum += g.pellets * g.damage * (g.focus ? 1 + (g.focus.most - 1) * Math.min(1, (n * g.delay) / g.focus.time) : 1);
+    for (let n = 0; n < g.clip; n++) sum += g.pellets * g.damage * (g.passes ?? 1) * (1 + (g.stick?.share ?? 0)) * (g.focus ? 1 + (g.focus.most - 1) * Math.min(1, (n * g.delay) / g.focus.time) : 1);
     const time = g.clip * g.delay + g.reload;
     return sum / time + (g.burn ? Math.min(1, g.burn.time / g.delay) * g.burn.dps : 0);
   };
@@ -259,4 +259,79 @@ test('in a fight the bomb ends the whole wave, also the ones still on their way,
   for (let t = 0; t < 3; t += DT) friend.b.fallout.step(DT);
   assert.ok(friend.told.filter((a) => a[0] === 'by').every((a) => a[1] === 2), 'counted for whoever threw it');
   const asked = []; fall({ guest: true, scorch: (at) => asked.push(at) }); assert.equal(asked.length, 1, 'a guest leaves it to the host');
+});
+
+test('a banana cuts on the way out and back, then lands in your hand', () => {
+  const f = range({ build: armed('banana') }), a = f.add('shooty', 0, -8), b = f.add('shooty', 0.5, -15);
+  f.shoot(); f.run(2.5, { still: true });
+  assert.equal(f.log.hits.filter(([t]) => t === a).length, 2); assert.equal(f.log.hits.filter(([t]) => t === b).length, 2);
+  assert.equal(f.log.caught, 1); assert.equal(f.arsenal.shots.length, 0);
+  const g = range({ build: armed('banana'), walls: [box(-9, 9, 0, 9, -11, -10)] }), hidden = g.add('shooty', 0, -14);
+  g.shoot(); g.run(2.5, { still: true }); assert.equal(g.hurt(hidden), 0); assert.equal(g.log.caught, 1);
+});
+
+test('a full pull of the bow goes through a crowd, a quick tap barely hurts one', () => {
+  const pull = (drawn) => {
+    const f = range({ build: armed('bow') }), list = [-10, -16, -22].map((z) => f.add('shooty', 0, z)), g = f.build.stats.guns[0];
+    f.arsenal.launch(g, { x: 0, y: 1.1, z: 0 }, AHEAD, 1, drawn); f.run(1, { still: true });
+    return list.map((e) => f.hurt(e));
+  };
+  const full = pull(1), tap = pull(0.05);
+  assert.ok(full.every((n) => n >= 80), full.join()); assert.ok(tap[0] > 5 && tap[0] < 45 && !tap[1] && !tap[2], tap.join());
+});
+
+test('burrs hold on, pop together when you reload or wait, and mine the walls', () => {
+  const f = range({ build: armed('burrs') }), e = f.add('shooty', 0, -8), friend = f.add('shooty', 2, -8);
+  for (let i = 0; i < 6; i++) { f.shoot(); f.run(0.12, { still: true }); }
+  const before = f.hurt(e); assert.ok(before > 20 && before < 35); assert.equal(f.hurt(friend), 0);
+  assert.ok(f.arsenal.popBurrs()); assert.ok(f.hurt(e) > before * 2.5); assert.ok(f.hurt(friend) > 10);
+  assert.ok(!f.arsenal.popBurrs()); f.run(0.1, { still: true }); assert.equal(f.arsenal.fields.length, 0);
+  f.shoot(); f.run(2.2, { still: true }); assert.equal(f.arsenal.fields.length, 0, 'on their own too');
+  const g = range({ build: armed('burrs'), walls: [box(-9, 9, 0, 9, -11, -10)] }); g.shoot(); g.run(1);
+  assert.equal(g.arsenal.fields.length, 1); const late = g.add('shooty', 0, -9); g.run(0.1, { still: true }); assert.ok(g.hurt(late) > 0);
+});
+
+test('a melon rolls along the floor, off walls and over shields, stronger every time', () => {
+  const f = range({ build: armed('melon') }), list = [-8, -14, -20].map((z) => f.add('shieldy', 0, z));
+  f.shoot(); f.run(1.2, { still: true });
+  const did = list.map((e) => f.hurt(e)); assert.ok(did[0] > 100 && did[1] > did[0] && did[2] > did[1], did.join());
+  const g = range({ build: armed('melon'), walls: [box(-9, 9, 0, 9, -13, -12)] }); g.shoot(); g.run(0.7, { still: true });
+  const [m] = g.arsenal.shots; assert.ok(m.vz > 0 && Math.abs(m.y - 0.55) < 0.2, `at ${m.y}`);
+  g.run(6, { still: true }); assert.equal(g.arsenal.shots.length, 0);
+});
+
+test('a gnome stands guard, shoots what it can see and gives up in the end', () => {
+  const f = range({ build: armed('gnome'), walls: [box(-9, 9, 0, 9, -21, -20)] }), hidden = f.add('shooty', 0, -24), e = f.add('shooty', 6, -10);
+  f.shoot({ x: 0, y: -0.2, z: -0.98 }); f.run(12, { still: true });
+  assert.ok(Math.abs(f.hurt(e) - weapon.gnome.damage) < 1, `did ${f.hurt(e)}`); assert.equal(f.hurt(hidden), 0); assert.equal(f.arsenal.fields.length, 0);
+  const many = range({ build: armed('gnome') }); for (let i = 0; i < 5; i++) { many.shoot({ x: 0, y: -0.5, z: -0.866 }); many.run(0.6); } assert.ok(many.arsenal.fields.length <= 4);
+});
+
+test('the scythe cuts everyone in front, round shields, and counts what it finished', () => {
+  const f = range({ build: armed('scythe'), health: 15 }), a = f.add('shieldy', 1.5, -3), b = f.add('shooty', -1.5, -3), behind = f.add('shooty', 0, 4), far = f.add('shooty', 0, -9);
+  f.horde.shots.push({ x: 0, y: 1.2, z: -3, vx: 0, vy: 0, vz: 5, look: 'dart', r: 0.1, life: 9, health: 1, damage: 1 });
+  assert.equal(f.shoot(), 2); assert.ok(!a.alive && !b.alive); assert.equal(f.hurt(behind) + f.hurt(far), 0); assert.equal(f.horde.shots[0].health, 0);
+});
+
+test('the Switcheroo trades places, and keeps its charge when nobody is there', () => {
+  const f = range({ build: armed('swap') }), e = f.add('shieldy', 0, -20);
+  assert.ok(f.shoot()); assert.ok(Math.abs(f.player.z + 20) < 0.1 && Math.abs(e.body.z) < 0.1); assert.equal(f.log.hits.length, 0);
+  assert.equal(range({ build: armed('swap') }).shoot(), false);
+});
+
+test('the Sundial takes you back 3 seconds, with your old health, and shoves whoever was close', () => {
+  const f = range({ build: armed('sundial') });
+  f.log.health = 90; f.run(1, { still: true }); f.log.health = 20;
+  f.run(2.5, { still: true, input: { ...idle, forward: 1 } });
+  assert.ok(f.player.z < -8); const e = f.add('shooty', 0, f.player.z - 2);
+  assert.ok(f.shoot()); assert.ok(Math.abs(f.player.z) < 0.1); assert.equal(f.log.placed, 90); assert.ok(e.body.vz < -5);
+  assert.equal(f.shoot(), false, 'nothing to go back to yet');
+});
+
+test('a bubble floats off with enemies and with you, and hurts nobody', () => {
+  const f = range({ build: armed('bubble') }), e = f.add('shooty', 0, -9);
+  f.shoot({ x: 0, y: -0.1, z: -0.995 }); f.run(2.6);
+  assert.ok(e.body.y > 3, `at ${e.body.y}`); assert.equal(f.log.hits.length, 0);
+  f.run(2); assert.equal(f.arsenal.fields.length, 0);
+  const you = range({ build: armed('bubble') }); you.shoot({ x: 0, y: -1, z: 0 }); you.run(2); assert.ok(you.player.y > 3, `you at ${you.player.y}`);
 });

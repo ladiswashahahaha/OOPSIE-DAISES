@@ -82,6 +82,7 @@ export class Bot extends Member {
     this.hitBy = { by, time: this.versus.time };
     if (what === 'shove') { this.leap = null; boostPlayer(this.body, args[0], args[1]); }
     else if (what === 'push') pushPlayer(this.body, ...args);
+    else if (what === 'warp') { const [x, y, z] = args; this.leap = null; Object.assign(this.body, { x, y, z, grounded: false, support: null, flight: null }); this.stuckAt = { x, z }; }
     else if (what === 'chill') [this.cold] = args;
     else if (what === 'mark') { [this.marked] = args; this.markTime = 5; }
     else if (what === 'hurt') {
@@ -219,6 +220,8 @@ export class Bot extends Member {
   reach(g = this.guns[this.gun]) {
     if (g.cone) return { near: g.cone.range * 0.5, far: 30 };
     if (g.pellets > 1) return { near: 6, far: 34 };
+    if (g.reap) return { near: 2.5, far: 30 };
+    if (g.shot === 'melon' || g.shot === 'gnome') return { near: 10, far: 28 };
     if (g.shot === 'pumpkin') return { near: 11, far: 30 };
     if (g.range) return { near: 12, far: Math.min(36, g.range * 0.8) };
     return g.scope ? { near: 26, far: 70 } : { near: 14, far: 45 };
@@ -228,7 +231,7 @@ export class Bot extends Member {
     for (let i = 0; i < 3; i++) this.wait[i] -= dt;
     this.rest = (this.rest ?? 0) - dt;
     const dist = target ? Math.hypot(target.body.x - this.body.x, target.body.y - this.body.y, target.body.z - this.body.z) : Infinity;
-    const [first, second] = this.guns, close = second.cone ? second.cone.range - 1.5 : second.pellets > 1 ? 14 : second.shot === 'pumpkin' ? 22 : 34;
+    const [first, second] = this.guns, close = second.reap ? second.reap.range + 1 : second.cone ? second.cone.range - 1.5 : second.shot === 'melon' || second.shot === 'gnome' ? 22 : second.pellets > 1 ? 14 : second.shot === 'pumpkin' ? 22 : 34;
     if (this.reloading !== undefined && this.reload <= 0) { this.ammo[this.reloading] = this.guns[this.reloading].clip; this.reloading = undefined; }
     // The secondary up close, the primary further off, and whichever is loaded in between.
     const want = dist < close && this.ammo[1] > 0 ? 1 : this.ammo[0] > 0 || this.ammo[1] <= 0 || dist > close * 2 ? 0 : 1;
@@ -238,7 +241,7 @@ export class Bot extends Member {
     if (!target || !this.sees || this.seen < this.skill.react) return;
     if (dist < 3.2 && this.punchWait <= 0) this.punch(target);
     if (dist < 7 && this.pushWait <= 0 && this.guns[2].use === 'blast' && Math.random() < dt * 0.6) this.puff(target);
-    if (this.reloading !== undefined || this.wait[this.gun] > 0 || this.rest > 0 || dist > (g.cone ? g.cone.range : g.range ?? 65)) return;
+    if (this.reloading !== undefined || this.wait[this.gun] > 0 || this.rest > 0 || dist > (g.cone?.range ?? g.reap?.range ?? g.range ?? 65)) return;
     if (this.off > 0.05 + 0.8 / dist) return;
     this.shoot(g);
     this.ammo[this.gun]--;
@@ -250,6 +253,7 @@ export class Bot extends Member {
     const from = this.eye(), aim = this.aim(), power = this.gadgets.boost(Math.hypot(this.body.vx, this.body.vz));
     let ends = [];
     if (g.shot) this.arsenal.launch(g, from, g.spread ? this.scatter(aim, g.spread) : aim, power);
+    else if (g.reap) this.ammo[this.gun] = Math.min(g.clip, this.ammo[this.gun] + this.arsenal.reap(g, from, aim, power));
     else if (g.chain) ends = this.arsenal.bolt(g, from, aim, power);
     else if (g.cone) ends = [along(from, aim, this.arsenal.breathe(g, from, aim, power))];
     else ends = this.bullets(g, from, aim, power);
