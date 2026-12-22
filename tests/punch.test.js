@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Fist, Returned, punchHits, swingPose, PUNCH } from '../js/punch.js';
+import { Fist, Returned, punchHits, swingPose, PUNCH, PARRY } from '../js/punch.js';
 import { Horde, KINDS } from '../js/enemies.js';
 import { Demolisher } from '../js/demolisher.js';
 import { buildLavaPit } from '../js/lavapit.js';
@@ -109,4 +109,20 @@ test("the Demolisher's lobbed magma can be sent back into him", () => {
   let struck = null;
   for (let t = 0; t < 2 && !struck; t += DT) sent.step(DT, foes, map.solids, (s, hit) => { struck = hit?.target; });
   assert.equal(struck, boss);
+});
+
+test('after a parry the next one has to wait, and a punch in between still hits', () => {
+  const fist = new Fist(), parries = [];
+  let hits = 0;
+  for (let t = 0; t < 6; t += DT) { // someone who never stops punching, with shots coming in all the time
+    fist.press();
+    const was = fist.parried;
+    if (fist.step(DT, () => true, () => { hits++; return true; }) === 'parry') { assert.ok(!was); parries.push(t); }
+    assert.ok(fist.ready >= 0 && fist.ready <= 1);
+  }
+  assert.ok(parries.length >= 3);
+  parries.slice(1).forEach((t, i) => assert.ok(t - parries[i] >= PARRY.every - DT, `${t - parries[i]} s apart`));
+  assert.ok(hits >= 3, `${hits} plain punches`);
+  fist.reset();
+  assert.equal(fist.ready, 1);
 });
