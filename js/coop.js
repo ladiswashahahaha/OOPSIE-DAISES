@@ -65,6 +65,7 @@ export class Coop {
     this.role = role; this.you.id = this.you.way = 0; this.you.name = cleanName(name); this.code = role === 'guest' ? tidyCode(code) : ''; this.welcome = false; this.note = role === 'host' ? 'Making a room…' : 'Knocking…';
     const room = this.room = new Room({
       open: (c) => { this.code = c; this.note = ''; this.game.changed(); },
+      trying: () => { this.note = 'No luck yet. Trying another way…'; this.game.changed(); },
       join: (id) => { if (this.role === 'guest') room.send(0, { k: 'hi', v: this.game.version, name: this.you.name }); },
       message: (id, m) => { if (this.room === room) this.hear(id, m); },
       leave: (id) => { if (this.room !== room) return; if (this.role === 'guest') this.drop('The host left, so the room is closed.'); else this.lost(id); },
