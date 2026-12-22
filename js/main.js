@@ -767,6 +767,7 @@ const GORE = ['#c1121f', '#8a0a14', '#e9e0d2', '#e9e0d2', '#e0a020', '#3d7a34'];
 function hurtTarget(target, damage, crit, at, quiet = false) {
   damage *= 1 + (target.marked || 0);
   const centre = foes.centre(target);
+  gadgets.heard(target, damage);
   const died = foes.damage(target, damage);
   if (died || !quiet) play(died ? 'pop' : crit ? 'crit' : 'hit');
   effects.burst(at, ['#c1121f', '#8a0a14', '#e9e0d2'], 6, 4);
@@ -1066,6 +1067,7 @@ function updateHud(dt) {
 function showGear() {
   const { own } = gadgets, rows = [];
   if (own.perfume) rows.push(['Perfume', gadgets.bottles.reduce((a, b) => a + Math.floor(b), 0) + '/' + gadgets.bottles.length, Math.max(...gadgets.bottles.map((b) => (b < 1 ? b : 0)), +gadgets.bottles.every((b) => b >= 1))]);
+  if (own.whatsapp) rows.push(['WhatsApp', gadgets.chat.size ? `${gadgets.chat.size} in chat` : gadgets.mail >= 1 ? 'ready' : 'typing...', gadgets.chat.size ? gadgets.chatTime / own.whatsapp.time : gadgets.mail]);
   if (own.petals) rows.push(['Petals', gadgets.petals >= 1 ? 'ready' : 'growing', gadgets.petals]);
   if (own.cactus) rows.push(['Cactus', gadgets.needles <= 0 ? 'ready' : 'growing', 1 - Math.max(0, gadgets.needles) / own.cactus.wait]);
   if (own.dynamo) rows.push(['Dynamo', `+${Math.round((gadgets.boost(Math.hypot(player.vx, player.vz)) - 1) * 100)}%`, (gadgets.boost(Math.hypot(player.vx, player.vz)) - 1) / own.dynamo.most]);

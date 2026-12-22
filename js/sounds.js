@@ -296,6 +296,8 @@ export const RECIPES = {
 
   // ---------- Special equipment ----------
   sonic: sound(1.2, -10, (k) => { k.crack(0, 2, 0.05); k.thump(0, 150, 26, 2.8, 0.55); k.hiss(0, 'bandpass', 4200, 420, 2, 0.4, { over: 0.22, q: 1.4 }); k.metal(0, 330, 0.4, 0.7); for (let i = 0; i < 8; i++) k.crack(some(0.03, 0.25), some(0.3, 0.9), 0.02); }, { drive: 4, takes: 2, room: 0.34 }),
+  // Two dull knocks on a wet pipe, so it says 'message' without being anybody's ringtone.
+  message: sound(0.6, -15, (k) => { for (const [t, high] of [[0, 1], [0.11, 0.72]]) { k.clack(t, 620 * high, 1.1); k.thump(t, 210 * high, 70, 1.8, 0.12); k.wet(t + 0.01, 0.6, 0.1, 4); k.metal(t, 300 * high, 0.35, 0.3); } k.hiss(0.02, 'bandpass', 3800, 900, 0.9, 0.2); }, { drive: 3.5, takes: 2, room: 0.16 }),
   refill: sound(0.4, -27, (k) => { k.hiss(0, 'bandpass', 500, 1500, 0.8, 0.05, { q: 2.5, attack: 0.16 }); k.clack(0.17, 1000, 0.8); }, { room: 0.08 }),
   sting: sound(0.2, -23, (k) => { k.crack(0, 1, 0.015); k.hiss(0, 'bandpass', 3000, 1100, 1.3, 0.06, { q: 1.6 }); k.growl(0, 260, 140, 0.4, 0.07, { cut: 2600, rough: 90, attack: 0.002 }); }, { drive: 4, takes: 3, wander: 0.06 }),
   petalsBreak: sound(0.8, -13, (k) => { k.crack(0, 1.8, 0.04); k.metal(0, 720, 0.7, 0.6); k.thump(0, 150, 42, 1.8, 0.22); for (let i = 0; i < 9; i++) k.clack(some(0.02, 0.35), some(1500, 3200), some(0.15, 0.4)); }, { drive: 3, takes: 2, room: 0.24 }),
