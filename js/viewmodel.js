@@ -44,6 +44,8 @@ export class ViewModel {
     this.pivot = new THREE.Vector3(); this.turned = new THREE.Vector3(); this.grip = new THREE.Vector3();
     this.fist = new THREE.Vector3(); this.elbow = new THREE.Vector3();
   }
+  /** Where the hand goes to look straight along the top of a gun, just over its highest point. */
+  sight(gun, into) { return into.set(0, -((16 - this.guns[gun].top) * PIXEL + 0.012) * SCALE, -0.6); }
   /** A place on a gun's picture, in the gun's own space. */
   at(gun, [side, along, down], into = new THREE.Vector3()) {
     return into.set(side * PIXEL, (16 - down) * PIXEL, (this.guns[gun].right - along) * PIXEL);
