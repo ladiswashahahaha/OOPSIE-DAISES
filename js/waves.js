@@ -7,7 +7,11 @@ const ROSTER = [
   { kind: 'zoomy', from: 1, weight: 5, cost: 1 },
   { kind: 'explody', from: 2, weight: 3, cost: 1.3 },
   { kind: 'shooty', from: 3, weight: 3, cost: 1.5 },
+  { kind: 'floaty', from: 3, weight: 3.5, cost: 1.5 },
+  { kind: 'spinny', from: 4, weight: 3.5, cost: 1.8 },
   { kind: 'shieldy', from: 5, weight: 2, cost: 2.5 },
+  { kind: 'splitty', from: 6, weight: 2.5, cost: 2.2 },
+  { kind: 'seeky', from: 7, weight: 2.5, cost: 1.9 },
 ];
 
 /** Everything about wave n. Health and damage never stop growing; the rest levels off. */
