@@ -9,7 +9,6 @@ import { Gadgets } from './gadgets.js';
 import { Build, offer, offerWeapons } from './upgrades.js';
 import { ITEMS } from './cosmetics.js';
 import { Member } from './coop.js';
-import { PUNCH } from './punch.js';
 import { Side, RULES, centreOf, rayFighters } from './versus.js';
 
 export const NAMES = ['Basil', 'Fern', 'Herb', 'Moss', 'Petunia', 'Thistle', 'Reed', 'Rosemary', 'Sprout', 'Nettle', 'Clover', 'Bud', 'Ivy', 'Parsley'];
@@ -22,6 +21,7 @@ export const SKILLS = {
 };
 const SKIPS = new Set(['bounce', 'popper', 'fireflies', 'mower', 'spring', 'arms', 'back',
   'clover', 'garland', 'penny', 'corpse', 'cloud', 'skates', 'pinwheel', 'laststraw', 'slipload', 'quickdraw', 'closetalker', 'mulcher']); // upgrades a bot has no use for
+const HARD = new Set(['chomper', 'patty', 'beanstalk']); // fists that take more thought than a bot has
 const still = { forward: 0, right: 0, jump: false, slide: false, yaw: 0 };
 const pickOf = (list) => list[Math.floor(Math.random() * list.length)];
 const gap = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -41,7 +41,7 @@ export class Bot extends Member {
     });
     this.arsenal = new Arsenal({
       foes: () => this.side, solids: () => this.map.solids, player: () => this.body, floor: () => -60, gadgets: this.gadgets, strike,
-      shove: (t, dir, force) => this.side.shove(t, dir, force), nudge: (t, x, y, z) => this.side.push(t, x, y, z), sound() {}, burst() {}, boom() {}, landed() {},
+      shove: (t, dir, force) => this.side.shove(t, dir, force), nudge: (t, x, y, z) => this.side.push(t, x, y, z), sound() {}, burst() {}, boom() {}, landed() {}, look: () => ({ from: this.eye(), dir: this.aim() }),
     });
     this.equip();
   }
@@ -53,7 +53,7 @@ export class Bot extends Member {
     const build = new Build(), old = this.build; // never changed, only replaced, like everyone's
     Object.assign(build, { levels: { ...old.levels }, loadout: [...old.loadout], passed: old.passed });
     for (const list of Object.values(offer(build))) { const u = pickOf(list.filter((o) => !SKIPS.has(o.id) && !o.on && o.gun !== 2)); if (u) build.take(u.id); }
-    if (Math.random() < 0.6) build.swap(pickOf(offerWeapons(build).slice(0, 2)).id);
+    if (Math.random() < 0.6) build.swap(pickOf(offerWeapons(build).filter((w) => w.slot !== 2 && !HARD.has(w.id))).id);
     this.build = build;
     this.equip();
   }
@@ -221,7 +221,6 @@ export class Bot extends Member {
   reach(g = this.guns[this.gun]) {
     if (g.cone) return { near: g.cone.range * 0.5, far: 30 };
     if (g.pellets > 1) return { near: 6, far: 34 };
-    if (g.reap) return { near: 2.5, far: 30 };
     if (g.shot === 'melon' || g.shot === 'gnome') return { near: 10, far: 28 };
     if (g.shot === 'pumpkin') return { near: 11, far: 30 };
     if (g.range) return { near: 12, far: Math.min(36, g.range * 0.8) };
@@ -232,7 +231,7 @@ export class Bot extends Member {
     for (let i = 0; i < 3; i++) this.wait[i] -= dt;
     this.rest = (this.rest ?? 0) - dt;
     const dist = target ? Math.hypot(target.body.x - this.body.x, target.body.y - this.body.y, target.body.z - this.body.z) : Infinity;
-    const [first, second] = this.guns, close = second.reap ? second.reap.range + 1 : second.cone ? second.cone.range - 1.5 : second.shot === 'melon' || second.shot === 'gnome' ? 22 : second.pellets > 1 ? 14 : second.shot === 'pumpkin' ? 22 : 34;
+    const [first, second] = this.guns, close = second.cone ? second.cone.range - 1.5 : second.shot === 'melon' || second.shot === 'gnome' ? 22 : second.pellets > 1 ? 14 : second.shot === 'pumpkin' ? 22 : 34;
     if (this.reloading !== undefined && this.reload <= 0) { this.ammo[this.reloading] = this.guns[this.reloading].clip; this.reloading = undefined; }
     // The secondary up close, the primary further off, and whichever is loaded in between.
     const want = dist < close && this.ammo[1] > 0 ? 1 : this.ammo[0] > 0 || this.ammo[1] <= 0 || dist > close * 2 ? 0 : 1;
@@ -240,9 +239,10 @@ export class Bot extends Member {
     const g = this.gun === 1 ? second : first;
     if (this.reloading === undefined && (this.ammo[this.gun] <= 0 || (!this.sees && this.ammo[this.gun] < g.clip * 0.5))) { this.reloading = this.gun; this.reload = g.reload; }
     if (!target || !this.sees || this.seen < this.skill.react) return;
-    if (dist < 3.2 && this.punchWait <= 0) this.punch(target);
+    const { fist } = this.stats, arm = fist.far ? fist.far * 0.6 : fist.dash ? 6 : fist.blast ? 4 : 3.2;
+    if (dist < arm && this.punchWait <= 0 && this.off < 0.3) this.punch(target, dist);
     if (dist < 7 && this.pushWait <= 0 && this.guns[2].use === 'blast' && Math.random() < dt * 0.6) this.puff(target);
-    if (this.reloading !== undefined || this.wait[this.gun] > 0 || this.rest > 0 || dist > (g.cone?.range ?? g.reap?.range ?? g.range ?? 65)) return;
+    if (this.reloading !== undefined || this.wait[this.gun] > 0 || this.rest > 0 || dist > (g.cone?.range ?? g.range ?? 65)) return;
     if (this.off > 0.05 + 0.8 / dist) return;
     this.shoot(g);
     this.ammo[this.gun]--;
@@ -254,7 +254,6 @@ export class Bot extends Member {
     const from = this.eye(), aim = this.aim(), power = this.gadgets.boost(Math.hypot(this.body.vx, this.body.vz));
     let ends = [];
     if (g.shot) this.arsenal.launch(g, from, g.spread ? this.scatter(aim, g.spread) : aim, power);
-    else if (g.reap) this.ammo[this.gun] = Math.min(g.clip, this.ammo[this.gun] + this.arsenal.reap(g, from, aim, power));
     else if (g.chain) ends = this.arsenal.bolt(g, from, aim, power);
     else if (g.cone) ends = [along(from, aim, this.arsenal.breathe(g, from, aim, power))];
     else ends = this.bullets(g, from, aim, power);
@@ -283,12 +282,17 @@ export class Bot extends Member {
     }
     return ends;
   }
-  punch(target) {
-    const aim = this.aim();
+  punch(target, dist) {
+    const aim = this.aim(), { fist, punch } = this.stats, b = this.body, far = Math.hypot(b.vx, b.vz);
     this.punchWait = 1.6;
-    this.side.shove(target, { x: aim.x, y: 0.3, z: aim.z }, PUNCH.shove);
-    this.side.damage(target, PUNCH.damage * this.stats.punch.damage);
-    this.versus.show(this.id, 'sound', ['punch', this.eye()]);
+    if (fist.dash && dist > 3) { // only where there is floor to land on
+      if (!b.grounded || !this.legs.floorAlong(b, aim.x, aim.z, 9)) return;
+      boostPlayer(b, { x: aim.x, y: 0, z: aim.z }, fist.dash.push * (far > 6 ? 0.6 : 1));
+    }
+    this.side.shove(target, { x: aim.x, y: 0.3, z: aim.z }, fist.shove);
+    this.side.damage(target, fist.damage * punch.damage);
+    this.versus.show(this.id, 'sound', [fist.hit, this.eye()]);
+    this.versus.show(this.id, 'fired', [3, this.eye(), aim, fist.far ? [centreOf(target)] : []]);
   }
   /** Its air blaster, in your face. */
   puff(target) {

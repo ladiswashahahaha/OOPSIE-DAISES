@@ -11,6 +11,11 @@ import { traceable } from './retro.js';
 
 const NOTES = { down: 'down', out: 'back next wave', garden: 'in the Garden', late: 'joining' };
 const SPOT = 45; // metres: from closer than this you can read the name of someone on the other team, if you can see them
+/** What a fist looks like as it goes by, yours or a friend's. */
+export function showFist(effects, kit, from, dir, to) {
+  if (kit.dash) effects.slash(from, dir, kit.dash.range);
+  if (kit.far && to) { effects.tracer(from, to, '#ffd23f'); effects.burst(to, ['#ff4a5a', '#ffffff', '#ffd23f'], 14, 8, 1); }
+}
 const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
 const vec = (v) => new THREE.Vector3(v.x, v.y, v.z);
 const point = (v) => { if (![v?.x, v?.y, v?.z].every(Number.isFinite)) throw new Error('not a place'); return v; };
@@ -87,6 +92,7 @@ export class Crew {
 
   /** A friend fired. slot: which gun. ends: where bullets or lightning went. */
   fired(id, slot, from, dir, ends) {
+    if (slot === 3) { this.punched(id, from, dir, ends); return; }
     const s = this.seen.get(id), g = s?.guns[slot], { effects, battle } = this.game, kit = this.game.hostile(id) !== false ? this.arsenal : this.friendly;
     if (!g) return;
     point(from); point(dir);
@@ -94,11 +100,25 @@ export class Crew {
     const muzzle = vec(from).addScaledVector(vec(dir), 0.9); muzzle.y -= 0.25;
     if (g.use === 'blast') effects.airBlast(muzzle, vec(dir), g.air.range);
     else if (g.use) { if (g.use === 'rewind' || g.use === 'swap') effects.burst(from, ['#ffffff', '#ffd23f', '#ff5fb0'], 20, 7); else if (!['hook', 'dash'].includes(g.use)) kit.use(g, from, dir); }
-    else if (g.reap) effects.slash(muzzle, vec(dir), g.reap.range);
-    else if (g.shot) kit.launch({ ...g, ride: 0 }, from, dir, 1).home = () => s.member.body;
+    else if (g.shot) {
+      const { member: m } = s, thing = kit.launch({ ...g, ride: 0 }, from, dir, 1), c = () => Math.cos(m.pitch);
+      thing.home = () => m.body;
+      if (g.steer) thing.look = () => ({ from: { x: m.body.x, y: m.body.y + 1.6, z: m.body.z }, dir: { x: -Math.sin(m.yaw) * c(), y: Math.sin(m.pitch), z: -Math.cos(m.yaw) * c() } });
+    }
     else if (g.cone) { if (ends[0]) effects.flame(muzzle, vec(point(ends[0])), undefined, g.delay); }
     else if (g.chain) effects.lightning([muzzle, ...ends.slice(0, 8).map((p) => vec(point(p)))]);
     else for (const p of ends.slice(0, 16)) effects.tracer(muzzle, vec(point(p)), g.beam);
+  }
+
+  /** A friend swings their fist. ends: where a glove on a spring went, or [] . A bomb they spit out starts at their mouth: ends is ['spit']. */
+  punched(id, from, dir, ends) {
+    const s = this.seen.get(id), { effects, battle } = this.game, kit = s?.build.stats.fist;
+    if (!kit) return;
+    point(from); point(dir);
+    s.hitting = 1;
+    battle.game.play(kit.sound, from);
+    if (ends[0] === 'spit' && kit.gulp) { (this.game.hostile(id) !== false ? this.arsenal : this.friendly).launch({ ...kit.gulp, shot: 'gulp' }, from, dir, 1); return; }
+    showFist(effects, kit, vec(from).add(new THREE.Vector3(0, -0.35, 0)), vec(dir), ends[0] && vec(point(ends[0])));
   }
 
   /** Before drawing. members: from coop.js. camera: for putting the names in the right place. */
@@ -107,7 +127,7 @@ export class Crew {
       const s = this.of(m), here = !!m.now && (m.state === 'up' || m.state === 'down');
       s.figure.root.visible = here;
       s.fallen = m.state === 'down' || this.game.battle.dream.phase === 'mercy' ? Math.min(1, s.fallen + dt * 2.2) : 0;
-      if (here) s.figure.update(m.body, { yaw: m.yaw, pitch: s.fallen ? 0 : m.pitch, gun: m.gun, down: s.fallen ** 2 }, dt, time);
+      if (here) s.figure.update(m.body, { yaw: m.yaw, pitch: s.fallen ? 0 : m.pitch, gun: m.gun, down: s.fallen ** 2, punch: s.hitting = Math.max(0, (s.hitting ?? 0) - dt * 3) }, dt, time);
       if (here && m.hook) { s.vine = (s.vine ?? 0) - dt; if (s.vine <= 0) { s.vine = 0.05; const [x, y, z] = m.hook; this.game.effects.tracer(new THREE.Vector3(m.body.x, m.body.y + 1.2, m.body.z), new THREE.Vector3(x, y, z), '#5fae2e'); } }
       this.name(m, s, here, camera);
       const full = Math.max(0, Math.min(1, m.state === 'down' ? m.bleed / REVIVE.bleed : m.state === 'up' ? m.health / m.maxHealth : 0)), state = `${m.name}|${m.state}|${full.toFixed(2)}`;

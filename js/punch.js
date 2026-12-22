@@ -30,28 +30,32 @@ const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 /** Your left fist: when it swings, when it lands and how long it can parry. */
 export class Fist {
   constructor() { this.reset(); }
-  reset() { this.time = Infinity; this.asked = 0; this.landed = true; this.until = 0; this.parried = false; this.wait = 0; this.chase = 0; }
+  reset() { this.time = this.guard = Infinity; this.asked = 0; this.landed = true; this.until = 0; this.parried = false; this.wait = 0; this.chase = 0; this.opened = false; }
   press() { this.asked = 0.15; } // pressed a moment too early still counts
   /** How far the next parry has come, 0 to 1. 1 is ready. */
   get ready() { return 1 - Math.max(0, this.wait) / PARRY.every; }
   /**
    * parry() and land() do the work and return whether they caught anything.
-   * Returns 'swing', 'parry', 'hit' or null.
+   * Returns 'swing', 'parry', 'hit' or null. kit: what is on the hand, from fists.js. A fast one doesn't parry more
+   * often: guard is the time since this fist last opened a chance to, and opened says if this swing did.
    */
-  step(dt, parry, land) {
-    this.time += dt; this.wait -= dt;
+  step(dt, parry, land, { every, lands } = PUNCH) {
+    this.time += dt; this.guard += dt; this.wait -= dt; this.opened = false;
     let news = null;
     if (this.asked > 0) {
       this.asked -= dt;
-      if (this.time >= PUNCH.every) { this.time = 0; this.asked = 0; this.landed = false; this.parried = false; this.until = PARRY.window; this.chase = 0; news = 'swing'; }
+      if (this.time >= every) {
+        this.time = 0; this.asked = 0; this.landed = false; this.chase = 0; news = 'swing';
+        if (this.guard >= PUNCH.every) { this.guard = 0; this.parried = false; this.until = PARRY.window; this.opened = true; }
+      }
     }
-    if (this.time <= this.until && (this.parried || this.wait <= 0) && parry()) {
+    if (this.guard <= this.until && (this.parried || this.wait <= 0) && parry()) {
       this.landed = true; // the fist is busy with the shot
-      if (!this.parried) { this.parried = true; this.wait = PARRY.every; this.time = Math.max(this.time, PUNCH.lands); this.until = this.time + PARRY.more; return 'parry'; } // one pause per punch, even for a whole burst
+      if (!this.parried) { this.parried = true; this.wait = PARRY.every; this.time = Math.max(this.time, lands); this.guard = Math.max(this.guard, lands); this.until = this.guard + PARRY.more; return 'parry'; } // one pause per punch, even for a whole burst
     }
-    if (!this.landed && this.time >= PUNCH.lands) { // chase: how much longer it may take to arrive, when you fly at someone
+    if (!this.landed && this.time >= lands) { // chase: how much longer it may take to arrive, when you fly at someone
       const hit = land();
-      if (hit || this.time >= PUNCH.lands + this.chase) this.landed = true;
+      if (hit || this.time >= lands + this.chase) this.landed = true;
       if (hit) return 'hit';
     }
     return news;
@@ -69,8 +73,18 @@ const SWING = [
   { t: 0.35, at: [-0.12, -0.24, -0.48], away: 0.6, roll: 0.45, lean: 0.2 },    // drops and comes back in an arc
   { t: 0.52, at: [-0.2, -0.3, -0.4], away: 0, roll: 0, lean: 0 },
 ];
-/** One value on a smooth curve through the moments of SWING, without stops or corners. */
-function along(t, read) {
+// The scythe goes across instead: from out on the left, past your face, to the right.
+const SWEEP = [
+  { t: 0, at: [-0.27, -0.27, -0.3], away: 0, roll: 0, lean: 0 },
+  { t: 0.04, at: [-0.42, -0.1, -0.4], away: 0.9, roll: 0.7, lean: -0.5, turn: 0.9 },
+  { t: 0.11, at: [-0.08, -0.12, -0.55], away: 1, roll: 0.75, lean: 0.6, turn: 0.1 },
+  { t: 0.18, at: [0.22, -0.17, -0.5], away: 1, roll: 0.8, lean: 1, turn: -0.8 },
+  { t: 0.28, at: [0.24, -0.24, -0.42], away: 0.9, roll: 0.75, lean: 0.7, turn: -1.1 },
+  { t: 0.42, at: [-0.1, -0.36, -0.36], away: 0.5, roll: 0.4, lean: 0.2, turn: -0.5 },
+  { t: 0.56, at: [-0.22, -0.32, -0.38], away: 0, roll: 0, lean: 0 },
+];
+/** One value on a smooth curve through the moments of a swing, without stops or corners. */
+function along(SWING, t, read) {
   const n = SWING.length;
   let i = 0;
   while (i < n - 2 && SWING[i + 1].t < t) i++;
@@ -78,12 +92,15 @@ function along(t, read) {
   const a = SWING[i], b = SWING[i + 1], span = b.t - a.t, k = (t - a.t) / span, k2 = k * k, k3 = k2 * k;
   return (2 * k3 - 3 * k2 + 1) * read(a) + (k3 - 2 * k2 + k) * span * slope(i) + (3 * k2 - 2 * k3) * read(b) + (k3 - k2) * span * slope(i + 1);
 }
-/** The pose this long after pressing the key, or null once the hand is back on the gun. */
-export function swingPose(t) {
-  if (!(t >= 0 && t < SWING.at(-1).t)) return null;
+/** The pose this long after pressing the key, or null once the hand is back on the gun. kit: what is on that hand, from fists.js. */
+export function swingPose(t, kit = PUNCH) {
+  const path = kit.dash ? SWEEP : SWING, land = path === SWING ? PUNCH.lands : 0.11;
+  if (kit.flurry && t >= 0) t = Math.min(t, 0.52) * (t < kit.lands ? PUNCH.lands / kit.lands : 1) + (t < kit.lands ? 0 : PUNCH.lands - kit.lands);
+  else if (kit.lands > land && t >= 0) t = t < kit.lands ? (t / kit.lands) ** 1.8 * land : t - kit.lands + land; // a heavy one winds up
+  if (!(t >= 0 && t < path.at(-1).t)) return null;
   return {
-    at: [0, 1, 2].map((n) => along(t, (s) => s.at[n])),
-    away: Math.max(0, Math.min(1, along(t, (s) => s.away))), roll: along(t, (s) => s.roll), lean: along(t, (s) => s.lean),
+    at: [0, 1, 2].map((n) => along(path, t, (s) => s.at[n])),
+    away: Math.max(0, Math.min(1, along(path, t, (s) => s.away))), roll: along(path, t, (s) => s.roll), lean: along(path, t, (s) => s.lean), turn: along(path, t, (s) => s.turn ?? 0),
   };
 }
 

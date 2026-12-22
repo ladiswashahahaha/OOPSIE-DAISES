@@ -189,6 +189,18 @@ export const RECIPES = {
     k.crack(0, 1.6, 0.03); k.hiss(0, 'lowpass', 2600, 300, 2.2, 0.13, { over: 0.07 }); k.thump(0, 165, 34, 2.8, 0.3);
     k.wet(0, 0.7, 0.09, 4); k.metal(0, 240, 0.35, 0.35);
   }, { drive: 4, takes: 2, room: 0.18 }),
+  // The other fists, see fists.js. reaped: the scythe goes through someone. windup: a heavy mitt on its way.
+  reaped: sound(0.6, -11, (k) => { k.crack(0, 1.5, 0.025); k.metal(0, 880, 0.8, 0.35); k.wet(0, 1.3, 0.14, 7); k.thump(0, 150, 40, 2.4, 0.22); k.hiss(0, 'bandpass', 3800, 1200, 1, 0.12, { q: 1.6 }); }, { drive: 3.8, takes: 3, room: 0.18 }),
+  windup: sound(0.5, -17, (k) => { k.whoosh(0, 130, 700, 2.2, 0.16, 0.1, 1); k.growl(0, 48, 120, 0.9, 0.08, { cut: 500, cutTo: 1500, rough: 23, attack: 0.16 }); }, { drive: 3, takes: 2, room: 0.1 }),
+  thunder: sound(1.3, -8, (k) => { k.crack(0, 2.4, 0.05); k.crack(0.05, 1.4, 0.05); k.thump(0, 130, 26, 3.4, 0.55); k.hiss(0, 'lowpass', 4200, 140, 2.4, 0.6, { over: 0.4 }); k.metal(0, 190, 0.5, 0.5); }, { drive: 4.6, takes: 2, room: 0.34 }),
+  slap: sound(0.25, -15, (k) => { k.crack(0, 1.9, 0.018); k.hiss(0, 'bandpass', 1900, 800, 1.3, 0.045); k.thump(0, 260, 95, 1.2, 0.06); }, { drive: 3.8, takes: 5, room: 0.12, wander: 0.09 }),
+  chomp: sound(0.45, -12, (k) => { k.crack(0, 1.4, 0.02); k.clack(0, 340, 1.2); k.clack(0.02, 520, 0.8); k.wet(0.02, 1.5, 0.16, 8); k.thump(0, 170, 45, 2.3, 0.18); }, { drive: 4, takes: 3, room: 0.14 }),
+  gulp: sound(0.7, -13, (k) => { k.wet(0.05, 1.4, 0.18, 6); k.voice(0.08, 150, 70, 1.2, 0.2, { mouth: [360, 800, 2100], rough: 27, attack: 0.03 }); k.thump(0.22, 90, 150, 1.8, 0.14); }, { drive: 3.4, takes: 2, room: 0.1 }),
+  spit: sound(0.6, -12, (k) => { k.crack(0, 1.2, 0.02); k.wet(0, 1.5, 0.1, 6); k.hiss(0, 'bandpass', 1500, 500, 1.6, 0.12); k.thump(0, 200, 48, 2.2, 0.18); k.voice(0, 190, 110, 0.9, 0.12, { mouth: [620, 1100, 2400], rough: 37, attack: 0.01 }); }, { drive: 3.8, takes: 2, room: 0.14 }),
+  uppercut: sound(0.7, -10, (k) => { k.crack(0, 1.8, 0.03); k.thump(0, 70, 210, 2.4, 0.2); k.thump(0, 160, 36, 2.4, 0.26); k.hiss(0, 'lowpass', 2800, 400, 1.8, 0.12); k.whoosh(0.04, 300, 2000, 1.2, 0.08, 0.16); }, { drive: 4, takes: 2, room: 0.2 }),
+  spring: sound(0.6, -15, (k) => { k.clack(0, 700, 1); for (let i = 0; i < 6; i++) k.metal(i * 0.032, 420 + i * 95, 0.32, 0.09); k.whoosh(0, 400, 1800, 1.3, 0.05, 0.12); k.thump(0, 210, 80, 1.3, 0.08); }, { drive: 3.2, takes: 3, room: 0.14 }),
+  pigeon: sound(0.6, -14, (k) => { k.crack(0, 0.9, 0.015); k.thump(0, 170, 50, 1.9, 0.16); for (let i = 0; i < 4; i++) k.hiss(0.03 + i * 0.07, 'bandpass', 900, 500, 1.1 - i * 0.2, 0.05, { q: 1.2 }); k.voice(0.02, 330, 250, 0.8, 0.14, { mouth: [500, 900, 2200], rough: 24, attack: 0.02 }); }, { drive: 3.2, takes: 3, room: 0.14 }),
+  cooBoom: sound(1, -9, (k) => { k.crack(0, 2, 0.05); k.thump(0, 125, 30, 3, 0.4); k.hiss(0, 'lowpass', 3000, 200, 2, 0.4, { over: 0.2 }); k.hiss(0.05, 'bandpass', 1400, 700, 0.6, 0.25); }, { drive: 4.2, takes: 2, room: 0.26 }),
   shoved: sound(0.4, -17, (k) => { k.hiss(0, 'lowpass', 900, 200, 1.6, 0.16); k.thump(0, 120, 42, 1.8, 0.2); k.whoosh(0.01, 500, 200, 0.7, 0.03, 0.2); }, { takes: 2 }),
   clang: sound(0.8, -18, (k) => { k.crack(0, 1.6, 0.025); k.hiss(0, 'bandpass', 1300, 900, 1.2, 0.07); k.metal(0, 395, 0.8, 0.7); k.thump(0, 180, 70, 0.7, 0.09); }, { drive: 2.8, takes: 3, room: 0.24, wander: 0.07 }),
   // The Atom Blossom: it lands, it counts, it goes off. nukeReady is the gun telling you it is full at last.

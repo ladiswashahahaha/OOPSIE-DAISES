@@ -29,7 +29,10 @@ const CLOSE = 0.5;        // gadgets float closer to you in here, so they fit in
 const BESIDE = [[-0.64, 0, -1.02], [0.64, 0, -1.02], [0, 0.85, -1.75]]; // where friends stand: either side of you, and on a crate behind you
 const ROOM = 1.3;         // how much further back you look from when friends are here
 const QUIET = 0.45;       // how loud the work on a friend is
-const holds = (what) => what?.kind === 'weapon' || what?.kind === 'swap'; // something with a gun in hand
+const holds = (what) => what?.kind === 'weapon' || (what?.kind === 'swap' && weapon[what.id].slot < 3); // something with a gun in hand
+const onFist = (what) => what?.kind === 'swap' && !holds(what);
+const placeOn = ({ id }) => (weapon[id].worn ? 'back' : 'arms'); // where you see a fist: some hang on your back
+const FIST_SPOT = { arms: ['foreL', [0, -0.27, 0]], back: ['body', [0, 0.3, -0.24]] };
 const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 const spring = (k) => (k >= 1 ? 1 : 1 + 1.1 * Math.cos(k * 11) * (1 - k) ** 3); // overshoots, then settles
 
@@ -187,7 +190,7 @@ export class Garage {
     const swap = what?.kind === 'swap', shown = what && !swap ? { ...without(this.levels, what.id), [what.id]: (this.levels[what.id] ?? 0) + 1 } : this.levels;
     this.outfit.set(shown, swap ? this.withWeapon(what.id) : this.loadout); this.shown = shown;
     if (what?.kind === 'weapon') this.gun = MODS.find((m) => m.id === what.id).gun;
-    if (swap) this.gun = weapon[what.id].slot;
+    if (holds(what) && swap) this.gun = weapon[what.id].slot;
   }
   /** Sends in the arms. Calls done() when the part is on. */
   install(done) {
@@ -201,7 +204,7 @@ export class Garage {
   /** Where the part is, in the room. */
   placeOf(what, into, who = this) {
     if (holds(what)) return who.figure.joints.gun.localToWorld(into.set(0, 0, 0.45));
-    if (what.kind === 'body') { const [joint, at] = SPOTS[what.id]; return who.figure.joints[joint].localToWorld(into.set(...at)); }
+    if (what.kind === 'body' || onFist(what)) { const [joint, at] = onFist(what) ? FIST_SPOT[placeOn(what)] : SPOTS[what.id]; return who.figure.joints[joint].localToWorld(into.set(...at)); }
     if (what.id === 'perfume' || what.id === 'bee') { const count = Math.max(0, (who.shown?.[what.id] ?? 1) - 1), s = floatSpot(what.id === 'bee' ? 'bee' : 'bottle', Math.min(2, count), this.time, who.body, who.facing, CLOSE); return into.set(s.x, s.y, s.z); }
     if (what.id === 'cloud') { const s = floatSpot('cloud', 0, this.time, who.body, who.facing, CLOSE); return into.set(s.x, s.y, s.z); }
     if (what.id === 'whatsapp') { const s = floatSpot('chat', 0, this.time, who.body, who.facing, CLOSE); return into.set(s.x, s.y, s.z); }
@@ -259,7 +262,7 @@ export class Garage {
     if (hot && !this.job) { this.weld.position.copy(at); this.weld.position.z += 0.35; this.weld.intensity = 2 + Math.random() * 5; }
     if (!job.fitted && job.time > INSTALL.fit) {
       job.fitted = true;
-      if (job.kind === 'swap') { m.loadout[job.slot] = job.id; m.outfit.set(m.shown, m.loadout); job.fresh = [m.figure.guns[job.slot].model]; } else {
+      if (job.kind === 'swap') { m.loadout[job.slot] = job.id; m.outfit.set(m.shown, m.loadout); job.fresh = [m.figure.rack.in(job.slot).model]; } else {
         m.shown = { ...without(m.shown, job.id), [job.id]: job.level }; m.outfit.set(m.shown);
         job.fresh = m.outfit.latest(job.id, job.level);
       }
@@ -275,7 +278,7 @@ export class Garage {
   viewOf(what) {
     if (!what) return null;
     if (holds(what)) return VIEW.gun;
-    if (what.kind === 'body') return VIEW[what.id];
+    if (what.kind === 'body' || onFist(what)) return VIEW[onFist(what) ? placeOn(what) : what.id];
     return FLOATS.has(what.id) ? VIEW.float : [WORN_TURN[what.id] ?? 0, VIEW.worn[1]];
   }
   /** Turns the character by hand. */
@@ -356,7 +359,7 @@ export class Garage {
         job.fitted = true;
         if (job.kind === 'swap') {
           this.outfit.set(this.levels, this.loadout = this.withWeapon(job.id));
-          job.fresh = [this.figure.guns[weapon[job.id].slot].model];
+          job.fresh = [this.figure.rack.in(weapon[job.id].slot).model];
         } else {
           const level = (this.levels[job.id] ?? 0) + 1;
           this.levels = { ...without(this.levels, job.id), [job.id]: level };

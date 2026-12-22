@@ -28,7 +28,9 @@ const PARTS = {
   burrs: box('mag', 33, 45, 15),
   melon: (x, y) => (y >= 13 && within(x, y, 37.5, 18.5, 8, 7) ? 'mag' : null),
   gnome: box('mag', 32, 43, 14),
-  scythe: box('mag', 33, 42, 14),
+  pigeon: box('mag', 32, 43, 14),
+  jack: (x, y) => (x >= 34 ? 'glove' : null),
+  scythe: () => null, fist: () => null, thunder: () => null, patty: () => null, chomper: () => null, beanstalk: () => null,
 };
 
 /** Cuts one gun out of the sheet: the shapes of its pieces, ready to be made into any number of models. */
@@ -133,20 +135,32 @@ export function turnPart(part, right, axis, angle, along, down) {
   if (axis === 'x') part.position.set(0, y - (y * c - z * s), z - (y * s + z * c)); else part.position.set(y * s, y - y * c, 0);
 }
 
-/** The three guns someone carries. guns[slot] is from buildGun; equip() swaps them inside `parent`. */
+/** The three guns someone carries. guns[slot] is from buildGun; equip() swaps them inside `parent`. fist: what is on their hand, inside `hand`. A bare fist shows nothing. */
 export class Rack {
-  constructor(sheet, parent) { Object.assign(this, { sheet, parent, guns: [], kept: {}, skin: 'factory' }); }
-  build(id) { const g = buildGun(this.sheet, id); if (this.skin !== 'factory') paintGun(this.sheet, g, this.skin); return g; }
+  constructor(sheet, parent, hand = null) { Object.assign(this, { sheet, parent, hand, guns: [], fist: null, kept: {}, skin: 'factory' }); }
+  in(slot) { return slot === 3 ? this.fist : this.guns[slot]; }
+  build(id) { const g = buildGun(this.sheet, id); if (this.skin !== 'factory' && g.info.slot < 3) paintGun(this.sheet, g, this.skin); return g; }
   /** skin: from cosmetics.js. Goes on every gun, also on the ones picked up later. */
   paint(skin) {
     if (this.skin === skin) return;
     this.skin = skin;
-    for (const g of Object.values(this.kept)) paintGun(this.sheet, g, skin);
+    for (const g of Object.values(this.kept)) if (g.info.slot < 3) paintGun(this.sheet, g, skin);
   }
   /** Returns whether anything changed. */
   equip(loadout) {
     let changed = false;
     loadout.forEach((id, slot) => {
+      if (slot === 3) {
+        if (!this.hand || this.fist?.id === id) return;
+        this.fist?.model.removeFromParent(); // it may hang on your back
+        this.fist = this.kept[id] ??= this.build(id);
+        const { model, right, info: { grip: [side, along, down] } } = this.fist;
+        model.position.set(-side * PIXEL, -(16 - down) * PIXEL, -(right - along) * PIXEL); // the hand is at 0,0,0
+        model.visible = id !== 'fist'; model.scale.setScalar(1);
+        this.hand.add(model);
+        changed = true;
+        return;
+      }
       if (this.guns[slot]?.id === id) return;
       if (this.guns[slot]) this.parent.remove(this.guns[slot].model);
       this.guns[slot] = this.kept[id] ??= this.build(id);

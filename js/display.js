@@ -33,14 +33,15 @@ export class GunPanel {
     $('guns').append(this.punch);
   }
   /** keys: what to press for each gun, and for the punch. Call it when either changes. */
-  carry(guns, keys, punchKey) {
+  carry(guns, keys, punchKey, fist) {
     this.slots = guns.map((g, i) => {
       const li = el('li', '', keys[i]), canvas = el('canvas');
       drawGun(this.sheet, g.row ?? i, canvas, 0, g.tint);
       li.append(canvas); li.setAttribute('aria-label', g.name);
       return li;
     });
-    this.punch.replaceChildren(punchKey, el('br'), 'Punch');
+    const hand = el('canvas'); drawGun(this.sheet, fist.row, hand);
+    this.punch.replaceChildren(punchKey, hand); this.punch.setAttribute('aria-label', fist.name);
     this.$('guns').replaceChildren(...this.slots, this.punch);
     this.shown = {};
   }

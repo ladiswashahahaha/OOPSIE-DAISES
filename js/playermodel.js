@@ -84,7 +84,7 @@ function shape({ white, under, glove, gold, eye, petal = white }) {
   return s.finish();
 }
 
-const GUN_SIZE = 0.85;
+const GUN_SIZE = 0.85, FIST_SIZE = 1;
 const at = new THREE.Vector3(), pole = new THREE.Vector3(), loose = new THREE.Quaternion(), angle = new THREE.Euler();
 
 export class PlayerFigure {
@@ -95,11 +95,18 @@ export class PlayerFigure {
     this.hang(scarfOf('poppy', colours.red));
     this.root.rotation.order = 'YXZ';
     if (gunSheet) {
-      this.rack = new Rack(gunSheet, this.joints.gun);
+      this.fist = new THREE.Group(); // what is on the left hand
+      this.fist.position.set(0, -0.29, 0); this.fist.rotation.set(-Math.PI / 2, 0, Math.PI); this.fist.scale.setScalar(FIST_SIZE);
+      this.joints.foreL.add(this.fist);
+      this.back = new THREE.Group(); // where it hangs while you don't need it, if it is that kind
+      this.back.position.set(-0.02, 0.3, -0.2); this.back.rotation.set(0, Math.PI / 2, 0.9, 'YXZ'); this.back.scale.setScalar(FIST_SIZE);
+      this.joints.body.add(this.back);
+      this.rack = new Rack(gunSheet, this.joints.gun, this.fist);
       this.guns = this.rack.guns;
       this.rack.equip(START);
     }
     this.joints.gun.scale.setScalar(GUN_SIZE);
+    this.hit = new THREE.Vector3();
     this.stride = 0; this.air = 0; this.low = 0; this.go = 0; this.ahead = 0; this.aside = 0; this.flap = 0;
   }
   /** Adds a hat or a scarf. */
@@ -123,9 +130,9 @@ export class PlayerFigure {
     this.hang(hatOf(hat)); this.hang(scarfOf(scarf, own));
   }
   /**
-   * body: from player.js. how: { yaw, pitch, gun, down: 0 to 1 as it collapses, armed: 0 for empty hands }
+   * body: from player.js. how: { yaw, pitch, gun, down: 0 to 1 as it collapses, armed: 0 for empty hands, punch: 1 to 0 as the left fist goes out and comes back }
    */
-  update(body, { yaw = 0, pitch = 0, gun = 0, down = 0, armed = 1 }, dt, time) {
+  update(body, { yaw = 0, pitch = 0, gun = 0, down = 0, armed = 1, punch = 0 }, dt, time) {
     const j = this.joints, ease = 1 - Math.exp(-12 * dt), to = (from, goal) => from + (goal - from) * ease;
     const speed = Math.hypot(body.vx, body.vz);
     this.root.position.set(body.x, body.y, body.z);
@@ -170,6 +177,10 @@ export class PlayerFigure {
     j.gun.updateMatrix();
     reach(j.armR, j.foreR, [ARM[0], 0.3], place(g.info.grip).applyMatrix4(j.gun.matrix), pole.set(-0.75, -1, -0.5));
     reach(j.armL, j.foreL, [ARM[0], 0.3], place(g.info.hold).applyMatrix4(j.gun.matrix), pole.set(0.7, -1, -0.1));
+    const out = punch > 0 ? Math.sin(Math.min(1, (1 - punch) * 2.4) * Math.PI * 0.5) * Math.min(1, punch * 2.2) : 0;
+    if (out > 0) reach(j.armL, j.foreL, [ARM[0], 0.3], this.hit.copy(at).lerp(pole.set(-0.02, 0.36 + pitch * 0.4, 0.72), out), pole.set(0.9, -0.6, -0.1));
+    const { model, info } = this.rack.fist, home = info.worn && out < 0.1 ? this.back : this.fist;
+    if (model.parent !== home) home.add(model);
     if (armed < 1) for (const [n, side] of [['L', 1], ['R', -1]]) { // arms hang a little away from the body
       j['arm' + n].quaternion.slerp(loose.setFromEuler(angle.set(0.08 + breath * 0.02, 0, (0.42 + breath * 0.015) * side)), 1 - armed);
       j['fore' + n].quaternion.slerp(loose.setFromEuler(angle.set(-0.5, 0, -0.12 * side)), 1 - armed);

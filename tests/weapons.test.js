@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WEAPONS, SPECIALS, GUNS, START, weapon } from '../js/guns.js';
-import { ALL, MODS, Build, fits, offerMods, offerWeapons } from '../js/upgrades.js';
+import { ALL, MODS, Build, fits, offerMods, offerWeapons, FIST_CHANCE } from '../js/upgrades.js';
 import { Arsenal, NUKE } from '../js/arsenal.js';
+import { FISTS } from '../js/fists.js';
 import { Fallout } from '../js/fallout.js';
 import { Gadgets } from '../js/gadgets.js';
 import { Horde } from '../js/enemies.js';
@@ -49,23 +50,25 @@ test('every slot has a pool, and every weapon has its own name, words and pictur
   assert.deepEqual(GUNS.map((g) => g.slot), [0, 1, 2]);
 });
 
-test('the Garden offers one new weapon per slot, never one you have or just turned down', () => {
+test('the Garden offers one new gun per slot, now and then a fist instead of one, never something you have or just turned down', () => {
   const rng = makeRng('swap'), b = new Build(), seen = new Set();
-  let last = [];
-  for (let visit = 0; visit < 80; visit++) {
+  let last = [], fists = 0;
+  for (let visit = 0; visit < 200; visit++) {
     const list = offerWeapons(b, () => rng.next());
-    assert.deepEqual(list.map((w) => w.slot), [0, 1, 2]);
+    const odd = list.filter((w) => w.slot === 3); fists += odd.length;
+    assert.ok(odd.length < 2 && list.every((w, i) => w.slot === i || w.slot === 3));
     for (const w of list) { assert.ok(!b.loadout.includes(w.id) && !last.includes(w.id), w.name); seen.add(w.id); }
     last = list.map((w) => w.id);
     if (visit % 2) b.swap(rng.pick(list).id);
   }
-  assert.equal(seen.size, WEAPONS.length);
+  assert.equal(seen.size, WEAPONS.length + FISTS.length);
+  assert.ok(Math.abs(fists / 200 - FIST_CHANCE) < 0.12);
 });
 
 test('swapping only changes that slot, keeps your mods, and never leaks into another run', () => {
   const before = structuredClone(WEAPONS), b = new Build();
   b.take('seeds'); b.take('bounce'); b.swap('wasps');
-  assert.deepEqual(b.loadout, ['wasps', 'shotgun', 'blaster']);
+  assert.deepEqual(b.loadout, ['wasps', 'shotgun', 'blaster', 'fist']);
   assert.ok(Math.abs(b.stats.guns[0].damage / weapon.wasps.damage - 1.14) < 1e-9);
   assert.equal(b.stats.guns[0].bounce, undefined, 'bouncing does nothing on wasps');
   assert.deepEqual(b.asleep('wasps'), ['Bouncing Beans']);
@@ -307,10 +310,14 @@ test('a gnome stands guard, shoots what it can see and gives up in the end', () 
   const many = range({ build: armed('gnome') }); for (let i = 0; i < 5; i++) { many.shoot({ x: 0, y: -0.5, z: -0.866 }); many.run(0.6); } assert.ok(many.arsenal.fields.length <= 4);
 });
 
-test('the scythe cuts everyone in front, round shields, and counts what it finished', () => {
-  const f = range({ build: armed('scythe'), health: 15 }), a = f.add('shieldy', 1.5, -3), b = f.add('shooty', -1.5, -3), behind = f.add('shooty', 0, 4), far = f.add('shooty', 0, -9);
-  f.horde.shots.push({ x: 0, y: 1.2, z: -3, vx: 0, vy: 0, vz: 5, look: 'dart', r: 0.1, life: 9, health: 1, damage: 1 });
-  assert.equal(f.shoot(), 2); assert.ok(!a.alive && !b.alive); assert.equal(f.hurt(behind) + f.hurt(far), 0); assert.equal(f.horde.shots[0].health, 0);
+test('the pigeon goes where you look, round a corner if it has to, and hits harder the longer it flies', () => {
+  const f = range({ build: armed('pigeon'), walls: [box(-3, 3, 0, 9, -11, -10)] }), e = f.add('shooty', 0, -20);
+  let dir = { x: 0.6, y: 0, z: -0.8 };
+  f.arsenal.game.look = () => ({ from: { x: 0, y: 1.2, z: 0 }, dir });
+  f.shoot(dir); f.run(0.55, { still: true });
+  const [bird] = f.arsenal.shots, d = Math.hypot(e.body.x - bird.x, e.body.z - bird.z); bird.look = () => ({ from: bird, dir: { x: (e.body.x - bird.x) / d, y: 0, z: (e.body.z - bird.z) / d } });
+  f.run(1.5, { still: true });
+  assert.ok(f.hurt(e) > weapon.pigeon.damage, `did ${f.hurt(e)}`); assert.equal(f.arsenal.shots.length, 0);
 });
 
 test('the Switcheroo trades places, and keeps its charge when nobody is there', () => {

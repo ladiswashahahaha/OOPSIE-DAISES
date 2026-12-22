@@ -2,6 +2,8 @@
 // Numbers only, no graphics. parts.js holds what they look like, gadgets.js how the gadgets work.
 import { TUNING } from './player.js';
 import { WEAPONS, START, weapon } from './guns.js';
+import { FISTS } from './fists.js';
+import { PUNCH } from './punch.js';
 import { BOOSTS } from './boosts.js';
 
 export const BASE = { health: 100, regenWait: 3, regenRate: 15 };
@@ -36,7 +38,7 @@ export const BODY = [
   {
     id: 'arms', part: 'Arms', name: 'Thorn Fists', max: 4, text: 'Knuckles full of thorns. Punches hit harder, throw further and reach further.',
     change(s, l) { s.punch.damage *= 1 + 0.35 * l; s.punch.shove *= 1 + 0.12 * l; s.punch.reach *= 1 + 0.06 * l; },
-    facts: (s) => [['Punch damage', Math.round(s.punch.damage * 100)], ['Punch reach', percent(s.punch.reach - 1)]],
+    facts: (s) => [['Punch damage', Math.round(s.punch.damage * s.fist.damage)], ['Punch reach', percent(s.punch.reach - 1)]],
   },
   {
     id: 'legs', part: 'Legs', name: 'Racing Stems', max: 4, text: 'Pistons in the thighs. You run faster, on the ground and in the air.',
@@ -81,7 +83,7 @@ export const GROWTHS = [
   growth('arms', 'glove', 'Golden Glove', 'Land a punch or a parry, and your guns hit harder for 4 seconds. Parries heal half.', (s) => { s.traits.glove = 0.2; s.parryHeal = 0.5; },
     (s) => [['Guns, after a punch', percent(s.traits.glove ?? 0)], ['A parry heals', `${s.parryHeal * 100}%`]]),
   growth('arms', 'lunge', 'Lunge Vine', 'Punching throws you at whoever you look at, from far away. The punch itself is softer.', (s) => { s.traits.lunge = 12; s.punch.damage *= 0.75; },
-    (s) => [['Lunge from', s.traits.lunge ? `${s.traits.lunge} m` : 'no'], ['Punch damage', Math.round(s.punch.damage * 100)]]),
+    (s) => [['Lunge from', s.traits.lunge ? `${s.traits.lunge} m` : 'no'], ['Punch damage', Math.round(s.punch.damage * s.fist.damage)]]),
   growth('legs', 'skater', 'Skater Stems', 'Slides hardly slow down and turn much sharper. You run a bit slower.', (s) => { s.tuning.slideDrag *= 0.15; s.tuning.slideSteer *= 2.6; s.tuning.runSpeed *= 0.94; },
     (s) => [['Slide drag', `${(s.tuning.slideDrag * 3.6).toFixed(1)} km/h`], ['Running speed', `${Math.round(s.tuning.runSpeed * 3.6)} km/h`]]),
   growth('legs', 'hopper', 'Hopper Stems', 'Every jump right after landing adds a lot more speed. You run slower.', (s) => { s.tuning.hopGain *= 2.8; s.tuning.runSpeed *= 0.9; },
@@ -232,7 +234,8 @@ function add(levels, loadout, boosts = [], paid = 0) {
     maxHealth: BASE.health, regenWait: BASE.regenWait, regenRate: BASE.regenRate, armour: 1, airJumps: 0,
     punch: { damage: 1, shove: 1, reach: 1 }, tuning: { ...TUNING }, gadgets: {}, gadgetPower: 1, echoes: 0,
     traits: {}, wallJumps: 0, parryHeal: 1, // from the second growths
-    guns: loadout.map((id) => weapon[id]).map((g) => ({ ...g, ...(g.air && { air: { ...g.air } }) })),
+    guns: loadout.slice(0, 3).map((id) => weapon[id]).map((g) => ({ ...g, ...(g.air && { air: { ...g.air } }) })),
+    fist: weapon[loadout[3]], // punch says how much harder, further and wider it hits
   };
   for (const u of ALL) if (levels[u.id]) u.change(s, levels[u.id]);
   for (const id of boosts) BOOSTS[id].change(s);
@@ -275,12 +278,13 @@ export class Build {
   swap(id) { this.loadout = this.with(id); this.stats = this.sum(); }
   /** What would change by swapping: [{ name, now, next }], with your mods counted in. */
   compareSwap(id) {
-    const { slot } = weapon[id], now = gunFacts(this.stats.guns[slot]), next = gunFacts(this.sum(this.levels, this.with(id)).guns[slot]);
+    const { slot } = weapon[id], facts = (s) => (slot === 3 ? fistFacts(s) : gunFacts(s.guns[slot])), now = facts(this.stats), next = facts(this.sum(this.levels, this.with(id)));
     return next.map(([name, value], i) => ({ name, now: now[i][1], next: value })).filter((f) => f.now !== f.next);
   }
   /** Names of mods you have that would do nothing on this weapon. They come back if you swap again. */
   asleep(id) { return MODS.filter((m) => m.gun === weapon[id].slot && this.level(m.id) && !fits(m, this.with(id))).map((m) => m.name); }
 }
+const fistFacts = ({ fist: f, punch }) => [['Damage', Math.round(f.damage * punch.damage)], ['Per second', (1 / f.every).toFixed(1)], ['Reach', `${((f.far ?? f.blast?.range ?? f.dash?.range ?? PUNCH.reach * f.reach) * punch.reach).toFixed(1)} m`]];
 function gunFacts(g) {
   if (g.air) return [['Charges', g.clip], ['Refill, ground', seconds(g.air.refillGround)], ['Refill, air', seconds(g.air.refillAir)]];
   const each = `${Math.round(g.damage * 10) / 10}`;
@@ -292,9 +296,13 @@ function some(list, count, random) {
   while (left.length && out.length < count) out.push(left.splice(Math.floor(random() * left.length), 1)[0]);
   return out;
 }
-/** One weapon for every slot, that you don't have and didn't just turn down. */
+/** How often one of the three weapons on offer is something for your fist instead. */
+export const FIST_CHANCE = 0.4;
+/** One gun for every slot, that you don't have and didn't just turn down. Now and then a fist takes the place of one of them. */
 export function offerWeapons(build, random = Math.random) {
-  const list = [0, 1, 2].map((slot) => some(WEAPONS.filter((w) => w.slot === slot && !build.loadout.includes(w.id) && !build.passed.includes(w.id)), 1, random)[0]);
+  const fresh = (list) => some(list.filter((w) => !build.loadout.includes(w.id) && !build.passed.includes(w.id)), 1, random)[0];
+  const list = [0, 1, 2].map((slot) => fresh(WEAPONS.filter((w) => w.slot === slot)));
+  if (random() < FIST_CHANCE) list[Math.floor(random() * 3)] = fresh(FISTS);
   build.passed = list.map((w) => w.id);
   return list;
 }
