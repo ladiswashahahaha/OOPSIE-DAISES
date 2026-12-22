@@ -7,7 +7,7 @@ import { Rack, buildGun, PIXEL } from './gunmodels.js';
 import { SLOTS, START, weapon } from './guns.js';
 import { Gardener } from './gardener.js';
 import { GardenerFigure } from './gardenermodel.js';
-import { offer, offerWeapons, offerMods, BODY, ALL } from './upgrades.js';
+import { offer, offerWeapons, offerMods, BODY, GROWTHS, ALL } from './upgrades.js';
 
 const AREAS = { body: 'gardenbody', weapon: 'gardenguns', equipment: 'gardenitems', swap: 'gardenswap' };
 const PICKS = 3; // body, weapon and equipment; swapping a weapon is up to you
@@ -60,7 +60,7 @@ export class Garden {
     view.addEventListener('pointerdown', (e) => { if (e.target === view) { from = { x: e.clientX, moved: 0 }; view.setPointerCapture(e.pointerId); } });
     view.addEventListener('pointermove', (e) => { if (!from) return; const dx = e.clientX - from.x; from.x = e.clientX; from.moved += Math.abs(dx); if (from.moved > 4) this.garage.drag(dx); });
     view.addEventListener('pointerup', (e) => {
-      if (from && from.moved <= 4) { const id = this.garage.pick(e.clientX / innerWidth, e.clientY / innerHeight); if (id && this.offers.body.includes(byId[id])) this.choose('body', id); }
+      if (from && from.moved <= 4) { const id = this.garage.pick(e.clientX / innerWidth, e.clientY / innerHeight); if (id) this.press(id); }
       from = null;
     });
     $('gardengo').addEventListener('click', () => { if (this.ready) this.leave(); });
@@ -128,9 +128,13 @@ export class Garden {
     const pips = (u) => { const p = el('span', 'pips'), have = this.build.level(u.id); if (u.max !== Infinity) for (let i = 0; i < u.max; i++) p.append(el('i', i < have ? 'on' : '')); p.setAttribute('aria-label', u.max === Infinity ? '' : `level ${have} of ${u.max}`); return p; };
 
     $('spots').replaceChildren(...BODY.filter((u) => !u.spare || offers.body.includes(u)).map((u) => {
-      const b = option('body', u, el('button', 'spot'));
-      b.append(el('i'), el('span', '', u.part), pips(u));
-      if (!offers.body.includes(u)) { b.disabled = true; b.classList.add('full'); }
+      const b = el('button', 'spot'), mine = GROWTHS.find((g) => g.on === u.id && this.build.level(g.id)), second = this.secondOf(u.id);
+      (this.buttons.body ??= {})[u.id] = b;
+      b.addEventListener('click', () => this.press(u.id)); b.addEventListener('pointerenter', () => { if (!b.disabled) this.play('hover'); });
+      const marks = pips(u);
+      if (mine || second) marks.append(el('i', `second${mine ? ' on' : ''}${second ? ' open' : ''}`));
+      b.append(el('i'), el('span', '', u.part), marks);
+      if (!offers.body.includes(u) && !second) { b.disabled = true; b.classList.add('full'); }
       return b;
     }));
 
@@ -162,6 +166,14 @@ export class Garden {
     for (const kind of Object.keys(AREAS)) { $(AREAS[kind]).classList.remove('done'); this.explain(kind, null); }
     this.showGo();
   }
+  /** The second growth on offer for a body part, if there is one. */
+  secondOf(part) { return this.offers.body.find((u) => u.on === part); }
+  /** Presses a body part: shows its own upgrade first, or the second growth once that is full. */
+  press(part) {
+    const u = this.offers.body.includes(byId[part]) ? byId[part] : this.secondOf(part);
+    if (u) this.choose('body', this.partOf(this.chosen?.id) === part ? this.chosen.id : u.id);
+  }
+  partOf(id) { return byId[id]?.on ?? id; }
   /** The three guns you carry, each with its mods. */
   fillMods() {
     const { offers, build, done } = this;
@@ -190,7 +202,7 @@ export class Garden {
     this.chosen = kind && !(old?.id === id) ? { kind, id } : null; // pressing it again lets go
     if (this.chosen || old) this.play(this.chosen ? 'select' : 'hover');
     for (const k of Object.keys(AREAS)) if (!this.done[k]) {
-      for (const [key, b] of Object.entries(this.buttons[k])) b.setAttribute('aria-pressed', this.chosen?.id === key);
+      for (const [key, b] of Object.entries(this.buttons[k])) b.setAttribute('aria-pressed', this.partOf(this.chosen?.id) === key);
       this.explain(k, this.chosen?.kind === k ? id : null);
     }
     this.garage.choose(this.chosen);
@@ -208,12 +220,22 @@ export class Garden {
       change.append(`${f.now}`, el('i', '', ' \u25b8 '), el('b', '', f.next));
       facts.append(el('dt', '', f.name), change);
     }
-    const parts = [el('h3', '', u.name), ...(kind === 'equipment' ? [] : [el('p', '', u.text)]), facts];
+    const parts = [...(kind === 'body' && !this.done.body ? this.either(u) : []), el('h3', '', u.name), ...(kind === 'equipment' ? [] : [el('p', '', u.text)]), facts];
     const swap = kind === 'swap', asleep = swap ? this.build.asleep(u.id) : [];
     if (asleep.length) parts.push(el('p', 'asleep', `No use here: ${asleep.join(', ')}`));
+    const rival = !this.done[kind] && this.build.rival?.(u.id);
+    if (rival) parts.push(el('p', 'asleep', `Replaces ${rival.name}`));
     if (this.done[kind]) parts.push(el('strong', 'installed', swap ? 'Yours' : 'Installed'));
     else { const b = el('button', 'confirm', swap ? `Replace ${weapon[this.build.loadout[u.slot]].name}` : 'Confirm'); b.addEventListener('click', () => this.confirm()); parts.push(b); }
     box.replaceChildren(...parts);
+  }
+  /** Two tabs, when a body part has two things it could grow. */
+  either(u) {
+    const part = this.partOf(u.id), both = [byId[part], this.secondOf(part)].filter((o) => this.offers.body.includes(o));
+    if (both.length < 2) return [];
+    const tabs = el('div', 'either');
+    tabs.append(...both.map((o) => { const b = el('button', o.on ? 'second' : '', o.name); b.setAttribute('aria-pressed', o === u); b.addEventListener('click', () => { if (o !== u) this.choose('body', o.id); }); return b; }));
+    return [tabs];
   }
   confirm() {
     const { chosen, garage, $ } = this;
@@ -223,8 +245,9 @@ export class Garden {
     this.done[kind] = id; this.chosen = null;
     if (swap) this.build.swap(id); else { this.build.take(id); this.picked++; }
     this.pickedOne();
-    for (const [key, b] of Object.entries(this.buttons[kind])) { b.disabled = true; b.classList.toggle('taken', key === id); }
-    this.buttons[kind][id].querySelectorAll('.pips i')[this.build.level(id) - 1]?.classList.add('on');
+    for (const [key, b] of Object.entries(this.buttons[kind])) { b.disabled = true; b.classList.toggle('taken', key === this.partOf(id)); }
+    const marks = this.buttons[kind][this.partOf(id)];
+    (byId[id].on ? marks.querySelector('.pips .second') : marks.querySelectorAll('.pips i:not(.second)')[this.build.level(id) - 1])?.classList.add('on');
     if (swap) { // a mod that does nothing on the new weapon makes room for one that does
       const { slot } = weapon[id], { offers, done } = this, old = offers.weapon.filter((m) => m.gun === slot);
       if (!done.weapon) offers.weapon = [0, 1, 2].flatMap((gun) => (gun === slot ? offerMods(this.build, gun, Math.random, old) : offers.weapon.filter((m) => m.gun === gun)));

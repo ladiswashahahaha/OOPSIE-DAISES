@@ -68,6 +68,7 @@ export class Arsenal {
     return best;
   }
   hurt(target, g, damage, at, crit = false, quiet = false) {
+    damage = this.game.gadgets.shot?.(g, target, damage, crit, at) ?? damage;
     this.game.strike(target, damage, at, crit, quiet);
     if (g.burn && !target.look && target.alive !== false) this.game.gadgets.ignite(target, g.burn, at);
   }
