@@ -90,6 +90,7 @@ export class Boss {
     this.strikes = this.strikes.filter((s) => s.t < s.time + 0.3);
   }
   harm(dt, player) {
+    this.shotWait = (this.shotWait ?? 0) - dt;
     for (const w of this.waves) {
       if (w.hit || Math.abs(flat(w, player) - w.r) > 0.9) continue;
       const ground = this.nav.ground(player.x, player.z, player.y);
@@ -101,6 +102,8 @@ export class Boss {
       if (apart(player, b) > 0.95) continue;
       b.life = 0;
       this.api.spent(b);
+      if (this.shotWait > 0) continue; // a whole burst at once counts as one, so point-blank doesn't kill on the spot
+      this.shotWait = 0.1;
       this.api.hurt(b.damage * this.power, { x: b.x - b.vx, z: b.z - b.vz }, {});
     }
     for (const s of this.strikes) {

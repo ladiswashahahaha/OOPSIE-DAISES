@@ -1,8 +1,9 @@
 // The Overseer's arena: a round of stone terraces hanging in a storm, open to the sky, with pillars to hide behind.
 import { SectionBuilder } from './mapgen.js';
 
+// bounce: how fast the storm throws you back up, enough to reach the terraces again.
 export function buildObservatory() {
-  const map = { seed: 'THE OBSERVATORY', boss: 'overseer', sea: 'storm', lavaLevel: -12, cells: [{ x: 0, z: 0, y: 0 }], solids: [], pads: [], spots: [], spawns: [] };
+  const map = { seed: 'THE OBSERVATORY', boss: 'overseer', sea: 'storm', lavaLevel: -12, bounce: 24.5, cells: [{ x: 0, z: 0, y: 0 }], solids: [], pads: [], spots: [], spawns: [] };
   const themes = ['plates', 'concrete', 'plates', 'steel'];
   const middle = new SectionBuilder(map, 0, 0, 0);
   middle.floor(0, 0, 18, 18);

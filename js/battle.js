@@ -360,7 +360,7 @@ export class Battle {
   }
   /** The air blaster went off: some bosses care. */
   airBlast(from, aim) { if (this.link?.guest) this.link.airBlast(from, aim); else this.boss?.airBlast?.(from, aim); }
-  centre(t) { if (t.boss || t.look) return t; if (t.centre) return t.centre(); return t === this.boss ? t.place({ x: 0, y: 14, z: 7 }) : this.horde.centre(t); }
+  centre(t) { if (t.centre) return t.centre(); if (t.boss || t.look) return t; return t === this.boss ? t.place({ x: 0, y: 14, z: 7 }) : this.horde.centre(t); }
   damage(t, amount) {
     if (this.link?.guest && !t.look) return this.link.damage(t, amount);
     if (t.boss) return t.boss.damage(amount, t); // one part of a boss
@@ -393,6 +393,12 @@ export class Battle {
   }
 
   /** A plain push, for bullets. */
+  /** Puts an enemy somewhere else. */
+  warp(e, { x, y, z }) {
+    if (this.link?.guest) this.link.warp(e, { x, y, z });
+    e.leap = null;
+    Object.assign(e.body, { x, y, z, grounded: false, support: null, flight: null });
+  }
   push(e, x, y, z) { if (this.link?.guest) this.link.push(e, x, y, z); else pushPlayer(e.body, x, y, z); }
 
   // ---------- Punched and parried ----------

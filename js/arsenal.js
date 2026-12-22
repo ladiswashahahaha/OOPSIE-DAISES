@@ -12,6 +12,13 @@ const DASH = { time: 0.26, grace: 0.32 };
 const SLOW = 0.35;                                            // how fast things still move in molasses
 export const NUKE = { fuse: 3, speed: 130, reach: 280 };        // fuse: seconds from landing until it goes off. speed: of the wave that hurts
 const OPENING = { nuke: 'nukeArm', tulip: 'tulipOpen', jar: 'jarBreak', shroom: 'shroomGrow' };
+const BANANA = { out: 0.65, speed: 62, home: 46, life: 4, catch: 1.7 }; // out: seconds before it turns round
+const ARROW = { speed: 60, more: 70, drop: 7, life: 3 };         // more: extra speed with a full pull
+const BURR = { speed: 85, life: 1.2, most: 60, trap: 9, near: 1.9 }; // trap: seconds that one on a wall waits. near: what sets it off
+const MELON = { speed: 31, size: 0.55, life: 4.5, again: 0.7, more: 0.2 }; // more: how much stronger it gets with every hit
+const GNOMES = 3;
+const REWIND = 3;                                             // seconds
+const DRIFT = 3.5;                                            // how fast a bubble floats off, metres per second
 const SHROOMS = 2;                                            // more than this and the oldest one wilts
 
 const size = (v) => Math.hypot(v.x, v.y, v.z);
@@ -24,23 +31,30 @@ export class Arsenal {
   /**
    * game: { foes(), solids(), player(), floor(), strike(target, damage, at, crit, quiet), shove(e, dir, force), nudge(e, x, y, z), sound(name, at), burst,
    *   boom(at, radius, look), beam(from, to, colour), landed(g, at, hit), gadgets, guest()?: true if a friend's computer moves the enemies,
+   *   warp(e, at): puts an enemy somewhere else, place(at, health): puts you somewhere else, health(): yours,
+   *   caught(g): a banana is back in your hand, streak(from, to, colour): a line of light,
    *   nuke(at, left): a nuclear bomb ticks, left seconds to go, or goes off at 0,
    *   scorch(at)?: hands the harm it does to the battle, and returns true if there is one }
    */
   constructor(game) { this.game = game; this.shrooms = SHROOMS; this.reset(); }
-  reset() { this.shots = []; this.fields = []; this.hook = null; this.dash = null; }
+  reset() { this.shots = []; this.fields = []; this.hook = null; this.dash = null; this.trail = []; this.clock = 0; }
 
   /** A nuclear bomb is out there that hasn't gone off yet. */
   get armed() { return this.shots.some((s) => s.kind === 'nuke') || this.fields.some((f) => f.kind === 'nuke' && f.age < NUKE.fuse); }
 
   // ---------- Primaries and secondaries ----------
-  /** Lets something fly. dir: a unit vector. power: how much harder it hits right now. */
-  launch(g, from, dir, power) {
+  /** Lets something fly. dir: a unit vector. power: how much harder it hits right now. drawn: how far a bow was pulled, 0 to 1. */
+  launch(g, from, dir, power, drawn = 1) {
     const s = { ...along(from, dir, 0.5), kind: g.shot, g, power, dir: { ...dir }, age: 0 };
     if (g.shot === 'wasp') s.target = this.nearest(from, dir, WASP.sight, 70);
     if (g.shot === 'saw') { s.left = g.bounces; s.cut = new Map(); }
     if (g.shot === 'pumpkin') Object.assign(s, { vx: dir.x * PUMPKIN.speed, vy: dir.y * PUMPKIN.speed + PUMPKIN.lift, vz: dir.z * PUMPKIN.speed });
+    if (g.shot === 'banana') s.cut = new Set();
+    if (g.shot === 'arrow') { const v = ARROW.speed + ARROW.more * drawn; Object.assign(s, { vx: dir.x * v, vy: dir.y * v, vz: dir.z * v, met: new Set(), drawn, left: drawn > 0.95 ? g.pierce : 1, power: power * (g.draw.least + (1 - g.draw.least) * drawn ** 1.5) }); }
+    if (g.shot === 'melon') Object.assign(s, { vx: dir.x * MELON.speed, vy: dir.y * MELON.speed + 1, vz: dir.z * MELON.speed, cut: new Map(), hits: 0 });
+    if (g.shot === 'gnome') Object.assign(s, { vx: dir.x * TOSS.speed, vy: dir.y * TOSS.speed + TOSS.lift, vz: dir.z * TOSS.speed });
     this.shots.push(s);
+    return s;
   }
   /** The enemy closest to a direction, in sight. narrow: cosine of how far off it may be. */
   nearest(from, dir, narrow, far, not = null) {
@@ -99,10 +113,32 @@ export class Arsenal {
     return big && !foes.list.includes(big.target) ? big.t : wall?.t ?? range;
   }
 
+  /** Grim Reaper: one swing at everything in front of you, round any shield. Returns how many it finished off. */
+  reap(g, from, dir, power) {
+    const foes = this.game.foes(), { range, width } = g.reap, ahead = (c, reach) => { const to = minus(c, from), d = size(to); return d < reach && (d < 1.6 || dot(to, dir) / d > width); };
+    let kills = 0;
+    for (const e of [...foes.list]) {
+      if (!e.alive) continue;
+      const c = foes.centre(e);
+      if (!ahead(c, range) || !this.game.gadgets.clear(from, c)) continue;
+      const flat = Math.hypot(c.x - from.x, c.z - from.z) || 1;
+      this.game.shove(e, { x: (c.x - from.x) / flat, y: 0.35, z: (c.z - from.z) / flat }, g.shove);
+      this.hurt(e, g, g.damage * power, c);
+      this.game.landed(g, c, { target: e });
+      if (e.alive === false) kills++;
+    }
+    const wall = raycast(this.game.solids(), from, dir, range), big = foes.hit(from, dir, wall?.t ?? range);
+    if (big && !foes.list.includes(big.target)) this.hurt(big.target, g, g.damage * power, along(from, dir, big.t));
+    for (const s of foes.horde?.shots ?? []) if (ahead(s, range + 0.5)) { s.health = 0; this.game.burst(s, ['#ffffff', '#d8ff8a'], 3, 5, 0.7); }
+    return kills;
+  }
+
   // ---------- Gadgets ----------
   /** Uses the gadget in your hand. Returns false when it does nothing, so the charge isn't lost. */
   use(g, from, dir) {
     if (g.use === 'hook') return this.cast(g, from, dir);
+    if (g.use === 'swap') return this.swap(g, from, dir);
+    if (g.use === 'rewind') return this.rewind(g);
     if (g.use === 'dash') {
       const p = this.game.player();
       boostPlayer(p, dir, g.push);
@@ -127,6 +163,38 @@ export class Arsenal {
       this.hook = { target: e, at, time: 0.35, g, reel: true };
     } else this.hook = { target: e, at: e ? foes.centre(e) : along(from, dir, hit?.t ?? wall.t), time: HOOK.time, g, reel: false, slow: 0, far: Infinity };
     this.game.sound('hooked', this.hook.at);
+    return true;
+  }
+  /** Switcheroo: you there, them here. Both keep the speed they had. */
+  swap(g, from, dir) {
+    const foes = this.game.foes(), wall = raycast(this.game.solids(), from, dir, g.air.range), hit = foes.hit(from, dir, wall?.t ?? g.air.range);
+    const e = hit && foes.list.includes(hit.target) ? hit.target : this.nearest(from, dir, 0.97, g.air.range);
+    if (!e?.body || !this.game.place) return false;
+    const p = this.game.player(), here = { x: p.x, y: p.y + 0.05, z: p.z }, there = { x: e.body.x, y: e.body.y + 0.05, z: e.body.z };
+    this.game.warp(e, here); this.game.place(there);
+    this.touch(e, g);
+    for (const at of [here, there]) this.game.burst({ x: at.x, y: at.y + 1, z: at.z }, ['#ffffff', '#ff5fb0', '#5fe0ff'], 22, 8, 1);
+    this.game.streak?.({ x: here.x, y: here.y + 1, z: here.z }, { x: there.x, y: there.y + 1, z: there.z }, '#ff5fb0');
+    this.game.sound('swap', there);
+    this.game.gadgets.grace = Math.max(this.game.gadgets.grace, 0.35); // time to see where you are
+    return true;
+  }
+  /** Sundial: back along your own trail. */
+  rewind(g) {
+    const [spot] = this.trail, p = this.game.player(), foes = this.game.foes();
+    if (!spot || !this.game.place) return false;
+    const at = { x: p.x, y: p.y + 1, z: p.z };
+    for (const e of foes.list) {
+      const to = minus(foes.centre(e), at), d = size(to);
+      if (!e.alive || !e.body || d > g.air.range) continue;
+      const flat = Math.hypot(to.x, to.z) || 1;
+      this.game.shove(e, { x: to.x / flat, y: 0.4, z: to.z / flat }, g.air.force);
+      this.touch(e, g);
+    }
+    this.game.boom(at, g.air.range, 'pop');
+    for (const t of this.trail.filter((_, i) => i % 4 === 0)) this.game.burst({ x: t.x, y: t.y + 1, z: t.z }, ['#ffd23f', '#fff3a0'], 1, 1, 0.8);
+    this.game.place(spot, spot.health);
+    this.trail = [];
     return true;
   }
   /** What frost and pollen do, for whatever a gadget got hold of. */
@@ -157,6 +225,9 @@ export class Arsenal {
     const p = this.game.player();
     if (this.hook) this.pull(dt, p, jump);
     if (this.dash) this.barge(dt, p);
+    this.clock += dt;
+    if (this.game.place && this.clock - (this.trail.at(-1)?.time ?? -1) >= 0.05) this.trail.push({ x: p.x, y: p.y, z: p.z, health: this.game.health(), time: this.clock });
+    while (this.trail.length && this.clock - this.trail[0].time > REWIND) this.trail.shift();
     this.carryOn(dt);
   }
   /** Whatever already left your hands. This goes on when you are knocked out: a bomb you threw still has to go off. */
@@ -165,7 +236,7 @@ export class Arsenal {
     const flying = this.shots;
     this.shots = [];
     for (const s of flying) { s.age += dt; if (this[s.kind](s, dt, p)) this.shots.push(s); }
-    for (const f of this.fields) { f.age += dt; f.left -= dt; if (f.kind === 'tulip') this.suck(f, dt); if (f.kind === 'shroom') this.bounce(f, p); if (f.kind === 'nuke') this.countdown(f, dt); }
+    for (const f of this.fields) { f.age += dt; f.left -= dt; if (f.kind === 'tulip') this.suck(f, dt); if (f.kind === 'shroom') this.bounce(f, p); if (f.kind === 'nuke') this.countdown(f, dt); if (f.kind === 'prickle') this.cling(f); if (f.kind === 'gnome') this.guard(f, dt); if (f.kind === 'bubble') this.float(f, dt, p); }
     this.fields = this.fields.filter((f) => f.left > 0);
   }
   pull(dt, p, jump) {
@@ -251,6 +322,156 @@ export class Arsenal {
     this.game.burst(at, ['#ffffff', '#ffd23f', '#ffb13d'], 6, 7, 0.6);
     return --s.left >= 0;
   }
+  banana(s, dt, p) {
+    const foes = this.game.foes(), body = s.home?.() ?? p, hand = { x: body.x, y: body.y + 1.2, z: body.z };
+    if (s.age > BANANA.life) return false;
+    if (!s.back && s.age > BANANA.out) { s.back = true; s.cut.clear(); }
+    if (s.back) {
+      const to = minus(hand, s);
+      if (size(to) < BANANA.catch) { this.game.caught?.(s.g); return false; }
+      s.dir = unit(to);
+    }
+    const far = dt * (s.back ? Math.min(BANANA.home, 12 + (s.age - BANANA.out) * 130) : 6 + BANANA.speed * (1 - s.age / BANANA.out));
+    const wall = s.back ? null : raycast(this.game.solids(), s, s.dir, far), reach = wall?.t ?? far; // on its way home nothing stops it
+    for (const e of [...foes.list]) {
+      if (!e.alive || s.cut.has(e)) continue;
+      const c = foes.centre(e), t = Math.max(0, Math.min(reach, dot(minus(c, s), s.dir))), near = along(s, s.dir, t);
+      if (Math.hypot(near.x - c.x, near.z - c.z) > 1.1 || Math.abs(near.y - c.y) > 1.25) continue;
+      s.cut.add(e);
+      if (!s.back && foes.shielded?.(e, s.dir)) { this.game.sound('clang', near); s.age = Math.max(s.age, BANANA.out); break; } // comes back into its back
+      this.hurt(e, s.g, s.g.damage * s.power, near);
+      this.game.nudge(e, s.dir.x * s.g.shove, 0, s.dir.z * s.g.shove);
+      this.game.landed(s.g, near, { target: e });
+    }
+    const big = foes.hit(s, s.dir, reach, true);
+    if (big && !foes.list.includes(big.target) && !s.cut.has(big.target)) {
+      const at = along(s, s.dir, big.t);
+      s.cut.add(big.target);
+      this.hurt(big.target, s.g, s.g.damage * s.power, at); this.game.landed(s.g, at, big);
+      if (!s.back && !big.target.look) s.age = Math.max(s.age, BANANA.out);
+    }
+    Object.assign(s, along(s, s.dir, Math.max(0, reach - (wall ? 0.05 : 0))));
+    if (wall) { s.age = Math.max(s.age, BANANA.out); this.game.burst(s, ['#ffe14a', '#ffffff'], 4, 5, 0.6); }
+    return true;
+  }
+  arrow(s, dt) {
+    const foes = this.game.foes();
+    s.vy -= ARROW.drop * dt;
+    const v = Math.hypot(s.vx, s.vy, s.vz), dir = s.dir = { x: s.vx / v, y: s.vy / v, z: s.vz / v }, far = v * dt, wall = raycast(this.game.solids(), s, dir, far);
+    let gone = 0;
+    while (true) { // goes on through the ones it hits
+      const hit = foes.hit(along(s, dir, gone), dir, (wall?.t ?? far) - gone, true);
+      if (!hit) break;
+      gone += hit.t;
+      const at = along(s, dir, gone);
+      if (hit.blocked) { this.game.sound('clang', at); this.game.burst(at, ['#ffffff', '#ffd23f'], 5, 6, 0.6); return false; }
+      if (!s.met.has(hit.target)) {
+        s.met.add(hit.target);
+        this.hurt(hit.target, s.g, s.g.damage * s.power * (hit.crit ? s.g.crit : 1), at, hit.crit);
+        if (hit.target.body) this.game.nudge(hit.target, dir.x * s.g.shove * s.drawn / (hit.target.weight ?? 1), 0, dir.z * s.g.shove * s.drawn / (hit.target.weight ?? 1));
+        this.game.landed(s.g, at, hit);
+        if (!hit.target.look && (--s.left <= 0 || !hit.target.body)) return false;
+      }
+      gone += 0.05;
+      if (gone >= (wall?.t ?? far)) break;
+    }
+    if (wall) { const at = along(s, dir, wall.t); this.game.burst(at, ['#cd7b56', '#ffffff'], 5, 4, 0.6); this.game.landed(s.g, at, null); return false; }
+    Object.assign(s, along(s, dir, far));
+    return s.age < ARROW.life;
+  }
+  burr(s, dt) {
+    const foes = this.game.foes(), far = BURR.speed * dt, wall = raycast(this.game.solids(), s, s.dir, far), hit = foes.hit(s, s.dir, wall?.t ?? far, true), at = along(s, s.dir, hit?.t ?? wall?.t ?? far);
+    Object.assign(s, at);
+    if (!hit && !wall) return s.age < BURR.life;
+    if (hit?.blocked) { this.game.sound('clang', at); return false; }
+    const on = hit && !hit.target.look ? hit.target : null;
+    if (hit) this.hurt(hit.target, s.g, s.g.damage * s.power, at);
+    this.game.landed(s.g, at, hit);
+    if (hit && !on) return false;
+    const stuck = this.fields.filter((f) => f.kind === 'prickle' && !f.done);
+    if (stuck.length >= BURR.most) stuck[0].left = 0;
+    if (on) for (const f of stuck) if (f.on === on) f.left = s.g.stick.hold; // every new one makes them all hold on longer
+    this.fields.push({ kind: 'prickle', g: s.g, power: s.power, ...at, on, off: on ? minus(at, foes.centre(on)) : null, dir: s.dir, age: 0, left: on ? s.g.stick.hold : BURR.trap });
+    return false;
+  }
+  /** A burr that is stuck to someone, or waits on a wall. */
+  cling(f) {
+    if (f.done) return;
+    const foes = this.game.foes(), { on } = f;
+    if (on) {
+      if (on.alive !== false) Object.assign(f, along(foes.centre(on), f.off, 1));
+      if (f.left <= 0 || on.alive === false) this.pop(this.fields.filter((o) => o.kind === 'prickle' && o.on === on && !o.done));
+    } else if (f.left > 0 && f.age > 0.25 && foes.list.some((e) => e.alive && !(e.appear > 0) && size(minus(foes.centre(e), f)) < BURR.near)) this.pop([f]);
+  }
+  /** Sets off every burr that is out there. Returns whether there were any. */
+  popBurrs() {
+    const all = this.fields.filter((f) => f.kind === 'prickle' && !f.done);
+    for (const on of new Set(all.map((f) => f.on ?? f))) this.pop(all.filter((f) => (f.on ?? f) === on));
+    return all.length > 0;
+  }
+  /** Some burrs in one place go off together. */
+  pop(burrs) {
+    if (!burrs.length) return;
+    const foes = this.game.foes(), { g, on } = burrs[0], at = on && on.alive !== false ? foes.centre(on) : { x: burrs[0].x, y: burrs[0].y, z: burrs[0].z }, { share, near, blast } = g.stick;
+    let sum = 0;
+    for (const f of burrs) { f.done = true; f.left = 0; sum += g.damage * share * f.power; this.game.burst(f, ['#d8ff8a', '#7dbf3a', '#ffe58a'], 4, 7, 0.8); }
+    this.game.sound('burrPop', at);
+    this.game.boom(at, blast, 'pop');
+    if (on && on.alive !== false) this.hurt(on, g, sum, at, burrs.length > 7);
+    for (const e of [...foes.list]) if (e !== on && e.alive) { const c = foes.centre(e); if (size(minus(c, at)) < blast) this.hurt(e, g, sum * (on ? near : 1), c, false, true); }
+  }
+  melon(s, dt) {
+    const foes = this.game.foes(), solids = this.game.solids(), down = { x: 0, y: -1, z: 0 };
+    s.vy -= GRAVITY * dt;
+    let flat = Math.hypot(s.vx, s.vz);
+    const dir = unit({ x: s.vx, y: 0, z: s.vz }), far = flat * dt;
+    for (const e of [...foes.list]) {
+      if (!e.alive || (s.cut.get(e) ?? -1) > s.age) continue;
+      const c = foes.centre(e), t = Math.max(0, Math.min(far, dot(minus(c, s), dir))), near = along(s, dir, t);
+      if (Math.hypot(near.x - c.x, near.z - c.z) > 1.25 || Math.abs(near.y - c.y) > 1.5) continue;
+      s.cut.set(e, s.age + MELON.again);
+      this.game.shove(e, unit({ x: dir.x + (c.x - near.x) * 0.5, y: 0.7, z: dir.z + (c.z - near.z) * 0.5 }), s.g.shove);
+      this.hurt(e, s.g, s.g.damage * s.power * (1 + MELON.more * s.hits++), c); // round a shield, or right over it
+      this.game.landed(s.g, near, { target: e });
+      this.game.sound('bowled', near);
+    }
+    const big = flat && foes.hit(s, dir, far + MELON.size);
+    if (big && !foes.list.includes(big.target)) return this.splat(s, big.target);
+    const wall = flat && raycast(solids, s, dir, far + MELON.size);
+    if (wall && wall.normal.y < 0.5) { // bounces off, a little slower
+      const n = unit({ x: wall.normal.x, y: 0, z: wall.normal.z }), k = 1.75 * (s.vx * n.x + s.vz * n.z);
+      if (k < 0) { s.vx -= n.x * k; s.vz -= n.z * k; this.game.sound('bowled', s); }
+    } else { s.x += s.vx * dt; s.z += s.vz * dt; }
+    const drop = Math.max(0, -s.vy * dt), floor = raycast(solids, { x: s.x, y: s.y + 0.3, z: s.z }, down, 0.3 + MELON.size + drop);
+    if (floor && s.vy <= 0) { s.y += 0.3 + MELON.size - floor.t; s.vy = s.vy < -7 ? -s.vy * 0.35 : 0; } else {
+      const roof = s.vy > 0 && raycast(solids, s, { x: 0, y: 1, z: 0 }, s.vy * dt + MELON.size);
+      if (roof) s.vy = 0; else s.y += s.vy * dt;
+    }
+    flat = Math.hypot(s.vx, s.vz);
+    s.dir = unit({ x: s.vx, y: 0, z: s.vz }); s.roll = (s.roll ?? 0) + (flat * dt) / MELON.size;
+    if (s.y < this.game.floor()) return false;
+    return s.age > MELON.life || flat < 2 ? this.splat(s) : true;
+  }
+  /** What is left of a melon. target: the boss it ran into. */
+  splat(s, target = null) {
+    const { g } = s, hurt = g.damage * s.power * (1 + MELON.more * s.hits);
+    this.game.boom(s, g.blast, 'pumpkin'); this.game.sound('squash', s);
+    this.game.burst(s, ['#ff4a5a', '#ff7a7a', '#2f7a34', '#17131d'], 34, 11, 1.5);
+    if (target) this.hurt(target, g, hurt, { x: s.x, y: s.y, z: s.z });
+    this.game.gadgets.blast(s, g.blast, hurt * 0.35, g.shove * 0.6);
+    return false;
+  }
+  gnome(s, dt) {
+    const met = this.fly(s, dt);
+    if (!met) return s.y > this.game.floor();
+    const floor = !met.hit && met.normal.y > 0.5 ? met.at : (() => { const from = along(met.at, met.normal, met.hit ? 0 : 0.4), d = raycast(this.game.solids(), from, { x: 0, y: -1, z: 0 }, 40); return d && { x: from.x, y: from.y - d.t, z: from.z }; })();
+    if (!floor) return false;
+    const { g } = s, { shots, every } = g.turret, mine = this.fields.filter((f) => f.kind === 'gnome' && f.left > 0);
+    if (mine.length >= (this.gnomes ?? GNOMES)) mine[0].left = Math.min(mine[0].left, 0.3);
+    this.fields.push({ kind: 'gnome', g, power: s.power, x: floor.x, y: floor.y, z: floor.z, age: 0, shots, wait: 0.35, left: shots * every + 6, look: { ...s.dir } });
+    this.game.sound('gnomeLand', floor);
+    return false;
+  }
   /** Moves something thrown. Returns what it ran into, if anything: { at, normal, hit }. */
   fly(s, dt) {
     s.vy -= GRAVITY * 0.8 * dt;
@@ -278,10 +499,18 @@ export class Arsenal {
   grow(kind, g, at, normal) {
     if (kind === 'shroom') { const mine = this.fields.filter((f) => f.kind === 'shroom'); if (mine.length >= this.shrooms) mine[0].left = 0; }
     this.fields.push({ kind, g, x: at.x, y: at.y, z: at.z, normal, age: 0, left: g.air.hold, radius: g.air.range, met: new Map() });
-    this.game.sound(OPENING[kind], at);
+    if (OPENING[kind]) this.game.sound(OPENING[kind], at);
     return false;
   }
   tulip(s, dt) { const met = this.fly(s, dt); return met || s.age > 0.9 ? this.grow('tulip', s.g, met ? along(met.at, met.normal, 1.1) : s, { x: 0, y: 1, z: 0 }) : true; }
+  bubble(s, dt) {
+    const met = this.fly(s, dt);
+    if (!met && s.age < 0.5) return true;
+    this.grow('bubble', s.g, met ? along(met.at, met.normal, 1.2) : s, { x: 0, y: 1, z: 0 });
+    const flat = Math.hypot(s.vx, s.vz) || 1, turned = met && !met.hit && met.normal.y < 0.5; // off a wall it goes straight up
+    Object.assign(this.fields.at(-1), { dx: turned ? 0 : (s.vx / flat) * DRIFT, dz: turned ? 0 : (s.vz / flat) * DRIFT, riders: new Set() });
+    return false;
+  }
   jar(s, dt) { const met = this.fly(s, dt); return met ? this.grow('jar', s.g, along(met.at, met.normal, 0.6), met.normal) : s.y > this.game.floor(); }
   /** Falls down next to an enemy it hits. Over the edge or high in the air it goes off where it is. */
   nuke(s, dt) {
@@ -298,6 +527,46 @@ export class Arsenal {
   }
 
   // ---------- Things that stay a while ----------
+  /** A gnome on duty: shoots at whoever is closest. */
+  guard(f, dt) {
+    const foes = this.game.foes(), { turret, damage } = f.g, eye = { x: f.x, y: f.y + 0.95, z: f.z };
+    f.kick = Math.max(0, (f.kick ?? 0) - dt * 6);
+    if ((f.wait -= dt) > 0 || f.left < 0.3) return;
+    let best = null, far = turret.range;
+    for (const e of foes.list) { if (!e.alive || e.appear > 0) continue; const c = foes.centre(e), d = size(minus(c, eye)); if (d < far && this.game.gadgets.clear(eye, c)) { best = e; far = d; } }
+    if (!best && foes.heart && size(minus(foes.centre(foes.heart), eye)) < turret.range * 1.6) best = foes.heart;
+    if (!best) { f.wait = 0.1; return; }
+    const c = foes.centre(best), at = { x: c.x, y: c.y, z: c.z };
+    f.look = unit(minus(at, eye)); f.wait = turret.every; f.kick = 1;
+    this.game.sound('gnomeShot', eye);
+    this.game.streak?.(along(eye, f.look, 0.5), at, '#ff7a62');
+    this.hurt(best, f.g, (damage / turret.shots) * f.power, at, false, true);
+    if (--f.shots <= 0) { f.left = 0.3; this.game.burst(eye, ['#dc3a34', '#f2eee4', '#4d62a4'], 16, 7, 1); this.game.sound('gnomeDone', eye); }
+  }
+  /** A bubble on its way up, with everyone who got into it. */
+  float(f, dt, p) {
+    const foes = this.game.foes(), { force, sweep } = f.g.air, solids = this.game.solids(), blocked = (dir, far) => raycast(solids, f, dir, far);
+    const open = Math.min(1, f.age / 0.25);
+    if (!blocked({ x: 0, y: 1, z: 0 }, f.radius * 0.7 + force * dt)) f.y += force * open * dt;
+    if (f.dx || f.dz) { const way = unit({ x: f.dx, y: 0, z: f.dz }); if (blocked(way, f.radius * 0.7)) f.dx = f.dz = 0; else { f.x += f.dx * open * dt; f.z += f.dz * open * dt; } }
+    for (const e of foes.list) {
+      if (!e.alive || e.appear > 0 || e.body === p) continue;
+      const to = minus(f, foes.centre(e)), d = size(to);
+      if (d > f.radius * 1.15) continue;
+      const b = e.body, k = 1 - Math.exp(-9 * dt), hold = 3.5 / Math.max(1, e.weight ?? 1);
+      e.leap = null;
+      b.vx += (f.dx + to.x * hold - b.vx) * k; b.vy += (force + to.y * hold - b.vy) * k + GRAVITY * dt; b.vz += (f.dz + to.z * hold - b.vz) * k;
+      Object.assign(b, { grounded: false, support: null, jumped: true, flight: null });
+      if (!f.met.has(e)) { f.met.set(e, 0); this.touch(e, f.g); }
+    }
+    const up = f.y - (p.y + 1);
+    if (Math.hypot(f.x - p.x, up, f.z - p.z) < f.radius && p.vy < force + 3) { // you too, but you can walk out or jump
+      p.vy += (force + up * 2.5 - p.vy) * (1 - Math.exp(-7 * dt)) + GRAVITY * dt;
+      Object.assign(p, { grounded: false, support: null, flight: null });
+    }
+    if (sweep) this.sweep(f, f.radius);
+    if (f.left <= dt && !f.done) { f.done = true; this.game.sound('bubblePop', f); this.game.burst(f, ['#ffffff', '#bfefff', '#ffc8f0'], 26, 7, 0.8); }
+  }
   suck(f, dt) {
     const foes = this.game.foes(), { force, sweep } = f.g.air;
     for (const e of foes.list) {

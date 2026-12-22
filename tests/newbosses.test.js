@@ -130,3 +130,9 @@ test('The Overseer: walls stop its stare, and it locks its aim before it fires',
   f.boss.map.solids.push({ x0: f.boss.x + f.boss.look.x * 9 - 3, x1: f.boss.x + f.boss.look.x * 9 + 3, y0: -50, y1: 50, z0: f.boss.z + f.boss.look.z * 9 - 3, z1: f.boss.z + f.boss.look.z * 9 + 3 });
   f.boss.measure(); assert.ok(f.boss.gaze.length < 12);
 });
+test('a whole burst in your face hurts as much as one bullet, and then the next one counts again', () => {
+  const f = setUp(Overseer, buildObservatory), { boss, player } = f, volley = () => { for (let i = 0; i < 20; i++) boss.shoot({ x: player.x, y: player.y + 0.9, z: player.z }, { x: 0, y: 0, z: 1 }, 10, 7); };
+  boss.time = 0; volley(); boss.harm(DT, player, player); assert.equal(Math.round(f.log.hurt), 7);
+  for (let t = 0; t < 0.12; t += DT) boss.harm(DT, player, player);
+  boss.bolts.length = 0; volley(); boss.harm(DT, player, player); assert.equal(Math.round(f.log.hurt), 14, 'also on a computer that does not run the boss');
+});

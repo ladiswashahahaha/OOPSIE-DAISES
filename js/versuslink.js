@@ -7,7 +7,7 @@ const EVERY = 0.05; // seconds between two messages about where everyone is
 /** What anybody may show on everybody's screen. */
 const SHOWS = new Set(['sound', 'bits', 'fired', 'gear', 'streak']);
 /** What a fighter can do to another besides hurting and shoving, and the most each number may be. */
-const DOES = { push: [60, 60, 60], chill: [10], mark: [1] };
+const DOES = { push: [60, 60, 60], warp: [1e4, 1e4, 1e4], chill: [10], mark: [1] };
 const number = (n, most) => (Number.isFinite(n) ? Math.max(-most, Math.min(most, n)) : 0);
 /** Only what makes sense. It comes from someone else's computer. */
 export function tidy(what, args) {
@@ -16,7 +16,7 @@ export function tidy(what, args) {
   if (what === 'hurt') return [Math.max(0, number(args[0], PVP.most))];
   if (!Object.hasOwn(DOES, what)) return null;
   const list = DOES[what].map((most, i) => number(args[i], most));
-  return what === 'push' ? list : list.map((n) => Math.max(0, n));
+  return what === 'push' || what === 'warp' ? list : list.map((n) => Math.max(0, n));
 }
 
 export class VersusLink {

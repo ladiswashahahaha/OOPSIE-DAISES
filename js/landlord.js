@@ -27,6 +27,7 @@ export class Landlord extends Boss {
     const from = map?.spawns?.length ? markFor(map, this) : player; // it looks at where you stand while it arrives
     this.yaw = Math.atan2(from.x, from.z);
     this.feet = SIDES.map(([x, z], i) => ({ i, side: x, front: z, boss: this, health: KNEE * this.health / HEALTH, most: KNEE * this.health / HEALTH, flash: 0, step: null, ...this.folded(x, z) }));
+    for (const f of this.feet) f.centre = () => this.knee(f); // what you shoot at is its knee
     this.ball = null; this.vent = null; this.under = 0; this.leapt = 0;
     this.enter('intro');
   }

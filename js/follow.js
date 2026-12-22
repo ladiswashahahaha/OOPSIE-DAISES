@@ -23,6 +23,7 @@ export class Follow {
   spent(s) { if (s.id) this.send({ k: '-', s: s.id }); }
   shove(e, dir, force) { this.send({ k: 'shove', id: e.id, d: plain3(dir), f: force }); }
   push(e, x, y, z) { this.send({ k: 'push', id: e.id, x: r3(x), y: r3(y), z: r3(z) }); }
+  warp(e, at) { this.send({ k: 'warp', id: e.id, at: plain3(at) }); }
   punt(e, dir) { this.send({ k: 'punt', id: e.id, d: plain3(dir) }); }
   airBlast(from, aim) { this.send({ k: 'air', from: plain(from), aim: plain3(aim) }); }
   scorch(at) { this.send({ k: 'scorch', at: plain3(at) }); }
