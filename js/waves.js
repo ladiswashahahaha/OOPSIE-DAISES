@@ -13,39 +13,74 @@ const ROSTER = [
   { kind: 'shieldy', from: 5, weight: 2, cost: 2.5 },
   { kind: 'splitty', from: 6, weight: 2.5, cost: 2.2 },
   { kind: 'seeky', from: 7, weight: 2.5, cost: 1.9 },
+  { kind: 'stompy', from: 8, weight: 2, cost: 2.4, most: 4 },
+  { kind: 'yoinky', from: 9, weight: 2, cost: 2.4, most: 3 },
+  { kind: 'snipey', from: 11, weight: 1.6, cost: 2.2, most: 3 },
+  { kind: 'healy', from: 13, weight: 1.6, cost: 2.4, most: 2 },
+  { kind: 'sneaky', from: 16, weight: 2, cost: 1.8, most: 4 },
 ];
+// most: how many of them one wave can have (more with friends), so none of them takes over.
+
+/**
+ * From THEMES_FROM on, some waves are about one thing. of: how common each kind is in it. from: first wave it can come.
+ * gap: how much quicker they arrive. alive: how many more there can be at once.
+ */
+export const THEMES_FROM = 12;
+const THEMES = [
+  { name: 'Stampede', from: 12, of: { zoomy: 6, explody: 3, stompy: 1.5, sneaky: 1 }, gap: 0.6, alive: 1.25 },
+  { name: 'Chance of bullets', from: 12, of: { floaty: 3, spinny: 3, splitty: 2, seeky: 2, shooty: 2 } },
+  { name: 'Hop to it', from: 14, of: { stompy: 5, explody: 2, zoomy: 2, spinny: 1 }, most: 2.5 },
+  { name: 'Come here', from: 14, of: { yoinky: 4, shieldy: 3, explody: 3 }, most: 2.5 },
+  { name: 'Stay out of the light', from: 16, of: { snipey: 3, shieldy: 2, floaty: 2, zoomy: 2 }, most: 2 },
+  { name: 'House call', from: 17, of: { healy: 2, shieldy: 2, splitty: 2, stompy: 2, yoinky: 1.5 }, most: 2 },
+  { name: 'Behind you', from: 19, of: { sneaky: 5, floaty: 2, shooty: 1.5 }, most: 3 },
+];
+/** What wave n is about, or null for a mixed one. About every other wave has a theme, and never one that brings a newcomer. */
+export function waveTheme(n, random = Math.random) {
+  if (n < THEMES_FROM || n % BOSS_EVERY === 0 || ROSTER.some((r) => r.from === n) || random() > 0.55) return null;
+  const open = THEMES.filter((t) => t.from <= n);
+  return open[Math.min(open.length - 1, Math.floor(random() * open.length))];
+}
 
 /** How much more every extra player brings with them: more enemies, a bit tougher, and much tougher bosses. */
 export const FRIENDS = { budget: 0.65, alive: 0.35, health: 0.15, boss: 0.75 };
 
+/** After this wave it climbs a bit faster than before. */
+const LATE = 15;
+
 /** Everything about wave n. Health and damage never stop growing; the rest levels off. */
 export function waveSpec(n, players = 1) {
-  const extra = players - 1;
+  const extra = players - 1, late = Math.max(0, n - LATE);
   return {
     n,
     boss: n % BOSS_EVERY === 0,
     bossKind: n % BOSS_EVERY ? null : BOSS_ORDER[(n / BOSS_EVERY - 1) % BOSS_ORDER.length],
     bossLevel: Math.ceil(n / BOSS_EVERY),
-    budget: (4 + n * 1.8) * (1 + FRIENDS.budget * extra),
+    budget: (4 + n * 1.8 + late * 0.3) * (1 + FRIENDS.budget * extra),
     bossHealth: 1 + FRIENDS.boss * extra,
-    health: (1 + (n - 1) * 0.05) * (1 + FRIENDS.health * extra),
-    damage: 1 + (n - 1) * 0.035,
+    health: (1 + (n - 1) * 0.05 + late ** 2 * 0.0004) * (1 + FRIENDS.health * extra),
+    damage: 1 + (n - 1) * 0.035 + late * 0.006,
     speed: Math.min(1.35, 1 + (n - 1) * 0.012),
-    maxAlive: Math.round(Math.min(20, 6 + Math.floor(n * 0.6)) * (1 + FRIENDS.alive * extra)),
+    maxAlive: Math.round((Math.min(20, 6 + Math.floor(n * 0.6)) + Math.min(5, Math.floor(late / 7))) * (1 + FRIENDS.alive * extra)),
+    haste: Math.min(1.3, 1 + late * 0.01), // how much shorter they wait between attacks
+    bigs: n < 12 ? 0 : Math.min(0.2, (n - 8) * 0.01), // the chance that one of them is a big one
     gap: Math.max(0.25, 0.9 - n * 0.03) / (1 + FRIENDS.budget * extra), // seconds between arrivals
   };
 }
 
 /** The enemies of a wave, in the order they arrive. A newcomer always leads its first wave. */
-export function waveEnemies(n, random = Math.random, players = 1) {
-  const open = ROSTER.filter((r) => r.from <= n);
-  const total = open.reduce((sum, r) => sum + r.weight, 0);
+export function waveEnemies(n, random = Math.random, players = 1, theme = null) {
+  const known = ROSTER.filter((r) => r.from <= n);
+  const open = theme ? known.filter((r) => theme.of[r.kind]).map((r) => ({ ...r, weight: theme.of[r.kind] })) : known;
+  const count = {}, limit = (theme?.most ?? 1) * (1 + (players - 1) * 0.5) * (1 + Math.max(0, n - 20) * 0.02);
   const list = open.filter((r) => r.from === n).map((r) => r.kind);
   let left = waveSpec(n, players).budget - open.filter((r) => r.from === n).reduce((sum, r) => sum + r.cost, 0);
+  for (const kind of list) count[kind] = 1;
   while (left > 0) {
-    let roll = random() * total;
-    const pick = open.find((r) => (roll -= r.weight) < 0) ?? open[0];
-    list.push(pick.kind);
+    const may = open.filter((r) => !r.most || (count[r.kind] ?? 0) < r.most * limit);
+    let roll = random() * may.reduce((sum, r) => sum + r.weight, 0);
+    const pick = may.find((r) => (roll -= r.weight) < 0) ?? may[0];
+    list.push(pick.kind); count[pick.kind] = (count[pick.kind] ?? 0) + 1;
     left -= pick.cost;
   }
   return list;

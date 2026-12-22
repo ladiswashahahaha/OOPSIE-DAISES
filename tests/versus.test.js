@@ -214,3 +214,14 @@ test('friends: someone who joins halfway watches, and plays the next round', () 
   p.run(8, () => guest.versus.round === 2);
   assert.equal(guest.me.state, 'up'); assert.ok(guest.versus.playing);
 });
+
+test('only rounds won by your own team count for you', () => {
+  const { versus } = match();
+  let mine = 0;
+  versus.game = quiet({ scored: () => mine++ });
+  const { team } = versus.you;
+  versus.share('won', 1 - team, [0, 1]); versus.share('won', null, [0, 1]);
+  assert.equal(mine, 0);
+  versus.share('won', team, [1, 1]);
+  assert.equal(mine, 1);
+});

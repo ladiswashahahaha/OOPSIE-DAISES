@@ -48,15 +48,22 @@ test('an enemy looks the same after a trip over the wire, and slides between two
   unpackEnemy(o, a, b, 0.5);
   assert.ok(Math.abs(o.body.x - (e.body.x - 0.5)) < 0.01);
   assert.ok(Math.abs(o.facing) > 3, 'turns the short way round');
+  const big = horde.add('snipey', map.spots[2], one, false, true);
+  for (const act of ['stomp', 'mend', 'flee']) {
+    Object.assign(big, { act, extra: 0.25 });
+    const row = sent(packEnemy(big)), twin = copy.add(kindOf(row), big.body, one, !!(row[2] & 1), !!(row[2] & 2));
+    unpackEnemy(twin, row, row, 1);
+    assert.deepEqual([twin.act, twin.extra, twin.size, twin.lava], [act, 0.25, big.size, false]);
+  }
 });
 
 test('a bullet flies the same on both computers', () => {
   const map = generateMap('sunny-goose-1'), horde = new Horde(map, new Nav(map), quiet()), players = team(map);
-  for (const look of ['dart', 'orb', 'seeker']) {
-    horde.fire({ damage: 7, prey: players[1] }, look, { x: 0, y: 30, z: 0 }, { x: 0, y: 0, z: 1 });
+  for (const look of ['dart', 'orb', 'seeker', 'hook', 'slug']) {
+    horde.fire({ id: 3, damage: 7, prey: players[1] }, look, { x: 0, y: 30, z: 0 }, { x: 0, y: 0, z: 1 });
     const s = horde.shots.at(-1); s.id = 5;
     const c = unpackShot(sent(packShot(s)), (id) => players.find((p) => p.id === id));
-    for (const k of ['x', 'vx', 'vz', 'damage', 'look', 'r', 'health', 'split', 'seek']) assert.deepEqual(c[k], s[k], `${look} ${k}`);
+    for (const k of ['x', 'vx', 'vz', 'damage', 'look', 'r', 'health', 'split', 'seek', 'shove', 'by']) assert.deepEqual(c[k], s[k], `${look} ${k}`);
     assert.ok(c.prey === players[1]);
   }
 });

@@ -71,8 +71,10 @@ test('random picks fall slowly behind the enemies, and never run away from them'
     const b = new Build();
     for (let wave = 1; wave <= 30; wave++) {
       if (wave % GARDEN_EVERY === 0) for (const list of Object.values(offer(b, () => rng.next()))) b.take(rng.pick(list).id);
-      const [r, s] = b.stats.guns;
-      const more = Math.max(r.damage / r.delay / (GUNS[0].damage / GUNS[0].delay), (s.damage * s.pellets) / (GUNS[1].damage * GUNS[1].pellets));
+      const [r, s, g] = b.stats.guns, { gadgets: o, traits: t } = b.stats;
+      // Many bonuses only count some of the time; this is a guess at how much of it.
+      const now = 1 + (o.dynamo?.most ?? 0) * 0.3 + (o.garland?.each ?? 0) * 2 + (o.clover?.chance ?? 0) * 2 + (t.glass ?? 0) + (t.rage ?? 0) * 0.25 + (t.glove ?? 0) * 0.4 + (g.air.wind ?? 0) * 0.4;
+      const more = Math.max((r.damage / r.delay / (GUNS[0].damage / GUNS[0].delay)) * (now + (r.last ?? 0) / 3), ((s.damage * s.pellets) / (GUNS[1].damage * GUNS[1].pellets)) * (now + (s.fresh ?? 0) * 0.3));
       (power[wave] ??= []).push(more / waveSpec(wave + 1).health);
     }
   }

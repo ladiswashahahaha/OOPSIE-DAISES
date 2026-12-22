@@ -67,21 +67,22 @@ function paint() {
  */
 export function skin({ lava = false, rim = '#6a5a90', clear = 1, crack = '#ff7e24', burnt = 1, whole = 0 } = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const own = { paint: { value: paint() }, flash: { value: 0 }, lava: { value: +lava }, rim: { value: new THREE.Color(lava && rim === '#6a5a90' ? '#7a1804' : rim) }, crack: { value: new THREE.Color(crack) }, pulse: { value: 1 }, burnt: { value: burnt }, whole: { value: whole }, clear: { value: clear } };
-  m.userData = { flash: own.flash, pulse: own.pulse };
+  const own = { paint: { value: paint() }, flash: { value: 0 }, lava: { value: +lava }, rim: { value: new THREE.Color(lava && rim === '#6a5a90' ? '#7a1804' : rim) }, crack: { value: new THREE.Color(crack) }, pulse: { value: 1 }, solid: { value: 1 }, burnt: { value: burnt }, whole: { value: whole }, clear: { value: clear } };
+  m.userData = { flash: own.flash, pulse: own.pulse, solid: own.solid }; // solid: 1 is all there, near 0 almost see-through
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 px; attribute vec4 cell; attribute float glow; varying vec2 vPx; varying vec4 vCell; varying float vGlow;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPx = px; vCell = cell; vGlow = glow;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D paint; uniform float flash, lava, pulse, clear, burnt, whole; uniform vec3 rim, crack; varying vec2 vPx; varying vec4 vCell; varying float vGlow; float cracked;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D paint; uniform float flash, lava, pulse, solid, clear, burnt, whole; uniform vec3 rim, crack; varying vec2 vPx; varying vec4 vCell; varying float vGlow; float cracked;')
       .replace('#include <color_fragment>', `
         if (vViewPosition.z < clear) { // a checkerboard of holes, denser the closer it is
           vec2 q = mod(gl_FragCoord.xy, 2.);
           float order = floor(q.x) * 2. + floor(q.y) * 3. - floor(q.x) * floor(q.y) * 4.;
           if ((order + 1.) / 4. > (vViewPosition.z / clear - .35) * 1.7) discard;
         }
+        if (solid < 1. && fract(floor(gl_FragCoord.x) * .3125 + floor(gl_FragCoord.y) * .1875) + vGlow >= solid + vGlow * 2. * step(.01, vGlow)) discard; // what glows stays
         vec2 spot = floor(vPx), size = floor(abs(vCell.xy) + .5);
         vec4 t = texture2D(paint, (mod(floor(vCell.zw + .5) + spot, ${CELL}.) + vec2(floor((vCell.z + .1) / ${CELL}.) * ${CELL}., 0.) + .5) / vec2(${CELL * CELLS.length}., ${CELL}.));
         float worn = t.r;

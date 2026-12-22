@@ -94,6 +94,111 @@ const HATS = {
       else { s.slab(LEAFSHAPE(0.11, 0.24), 0.02, { cell: 'bone', tint: GOLD, at: [x * 0.165, 0.04, z * 0.165], turn: [0, a, 0], tip: 0.18, peak: 0.012, glow: 0.15 }); s.limb([x * 0.17, 0.035, z * 0.17], [x * 0.195, 0.035, z * 0.195], [[0, 0.05, 0.05], [1, 0.03, 0.03]], lit(i % 4 ? '#4fd0ff' : '#ff3b50', 1)); }
     });
   } },
+  nest: { draw(s) {
+    ring(16, (a, i) => { const b = a + 0.75, r = 0.165 + (i % 3) * 0.012, y = 0.015 + (i % 4) * 0.022; s.limb([Math.sin(a) * r, y, Math.cos(a) * r], [Math.sin(b) * (r + 0.02), y + 0.02, Math.cos(b) * (r + 0.02)], [[0, 0.035, 0.035], [1, 0.022, 0.022]], { cell: 'sinew', tint: ['#a87c48', '#8a6238', '#c49a5c'][i % 3] }); });
+    s.loft([[-0.02, 0.27, 0.27], [0.03, 0.31, 0.31], [0.05, 0.22, 0.22]], { cell: 'sinew', tint: '#6e4c2a', section: smooth });
+    for (const [x, z, k] of [[-0.06, 0.03, 1], [0.045, -0.06, 0.92]]) s.loft([[0.03, 0.05, 0.05], [0.065, 0.1 * k, 0.1 * k], [0.1, 0.085 * k, 0.085 * k], [0.135, 0.03, 0.03]].map(([y, w, d]) => [y, w, d, x, z]), plain('#9fe0e8', { section: smooth }));
+    s.loft([[0.04, 0.07, 0.07], [0.09, 0.1, 0.1], [0.14, 0.095, 0.095], [0.175, 0.04, 0.04]].map(([y, w, d]) => [y, w, d, 0.055, 0.055]), cloth('#ffd23f', { section: smooth })); // one hatched
+    s.limb([0.075, 0.13, 0.095], [0.1, 0.13, 0.135], [[0, 0.045, 0.035], [1, 0.006, 0.006]], plain('#ff7a1a'));
+    for (const [x, z] of [[0.035, 0.105], [0.1, 0.075]]) s.box([0.018, 0.022, 0.018], { cell: 'plain', tint: DARK, at: [x, 0.152, z] });
+  } },
+  duck: { draw(s) {
+    const yellow = plain('#ffd21a', { section: smooth });
+    s.loft([[0, 0.2, 0.26], [0.05, 0.27, 0.34], [0.11, 0.25, 0.32], [0.15, 0.14, 0.2]], yellow);
+    s.limb([0, 0.09, -0.12], [0, 0.18, -0.21], [[0, 0.14, 0.12], [1, 0.03, 0.02]], yellow);
+    s.loft([[0.13, 0.12, 0.12, 0, 0.07], [0.18, 0.19, 0.19, 0, 0.08], [0.25, 0.19, 0.19, 0, 0.08], [0.3, 0.09, 0.09, 0, 0.08]], yellow);
+    s.limb([0, 0.205, 0.15], [0, 0.2, 0.24], [[0, 0.11, 0.05], [1, 0.08, 0.02]], plain('#ff7a1a'));
+    s.both(() => { s.box([0.02, 0.035, 0.035], { cell: 'plain', tint: DARK, at: [0.08, 0.235, 0.125] }); s.slab(LEAFSHAPE(0.1, 0.17), 0.025, { cell: 'plain', tint: '#f0b810', at: [0.132, 0.09, 0.07], turn: [0, Math.PI / 2, 1.75] }); });
+  } },
+  cake: { draw(s) {
+    const icing = plain('#ff9ac4', { section: smooth }), sponge = cloth('#e8b878', { section: smooth });
+    s.loft([[-0.01, 0.46, 0.46], [0.005, 0.46, 0.46]], plain('#e8f0f8', { section: smooth })); // the plate
+    s.loft([[0.005, 0.37, 0.37], [0.09, 0.37, 0.37]], sponge); s.loft([[0.075, 0.385, 0.385], [0.105, 0.37, 0.37]], icing);
+    s.loft([[0.1, 0.24, 0.24], [0.18, 0.24, 0.24]], sponge); s.loft([[0.165, 0.255, 0.255], [0.195, 0.24, 0.24]], icing);
+    ring(9, (a, i) => s.slab(LEAFSHAPE(0.06, 0.05 + (i % 3) * 0.018), 0.014, { cell: 'plain', tint: '#ff9ac4', at: [Math.sin(a) * 0.187, 0.085, Math.cos(a) * 0.187], turn: [Math.PI, a, 0] }));
+    ring(5, (a, i) => { const x = Math.sin(a) * 0.075, z = Math.cos(a) * 0.075; s.limb([x, 0.19, z], [x, 0.265, z], [[0, 0.022, 0.022], [1, 0.022, 0.022]], plain(i % 2 ? '#4fd0ff' : CREAM)); s.limb([x, 0.265, z], [x, 0.315, z], [[0, 0.018, 0.018], [0.4, 0.034, 0.034], [1, 0.004, 0.004]], lit('#ffb02a', 1.8)); });
+    ring(8, (a) => s.loft([[0.1, 0.035, 0.035], [0.12, 0.045, 0.045], [0.14, 0.02, 0.02]].map(([y, w, d]) => [y, w, d, Math.sin(a + 0.3) * 0.15, Math.cos(a + 0.3) * 0.15]), plain('#e2323c')));
+  } },
+  glove: { draw(s) {
+    s.loft([[-0.01, 0.26, 0.26], [0.03, 0.24, 0.24]], { cell: 'armour', tint: '#8f8ba6', section: smooth });
+    let was = [0.05, 0.03, 0];
+    for (let i = 1; i <= 24; i++) { const a = i * 0.9, now = [Math.cos(a) * 0.055, 0.03 + i * 0.0085, Math.sin(a) * 0.055 + i * 0.0025]; s.limb(was, now, [[0, 0.02, 0.02], [1, 0.02, 0.02]], plain('#d4d8e8')); was = now; } // a spring
+    const red = plain('#e2323c', { section: smooth });
+    s.limb([0, 0.225, 0.03], [0, 0.29, 0.06], [[0, 0.14, 0.13], [1, 0.14, 0.13]], cloth(CREAM, { section: smooth }));
+    s.limb([0, 0.28, 0.055], [0, 0.47, 0.13], [[0, 0.15, 0.14], [0.35, 0.24, 0.22], [0.75, 0.25, 0.23], [1, 0.14, 0.13]], red);
+    s.limb([0.11, 0.31, 0.09], [0.1, 0.42, 0.18], [[0, 0.07, 0.07], [0.5, 0.095, 0.095], [1, 0.05, 0.05]], red);
+  } },
+  disco: { spin: 1.1, draw(s) {
+    s.loft([[-0.01, 0.16, 0.16], [0.02, 0.1, 0.1]], plain('#8f8ba6', { section: smooth })); s.limb([0, 0, 0], [0, 0.07, 0], [[0, 0.025, 0.025], [1, 0.025, 0.025]], plain('#8f8ba6'));
+    s.spin([0, 0.215, 0]);
+    s.loft([-1, -0.8, -0.4, 0, 0.4, 0.8, 1].map((v) => [v * 0.145, Math.sqrt(1.03 - v * v) * 0.28, Math.sqrt(1.03 - v * v) * 0.28]), plain('#5a6078', { section: smooth }));
+    for (let row = 0; row < 6; row++) { // mirrors
+      const up = -1.15 + row * 0.46, r = Math.cos(up) * 0.147, n = Math.max(5, Math.round(r * 88));
+      ring(n, (a, i) => { const k = (i * 7 + row * 5) % 11; s.box([(r * 5.2) / n, 0.052, 0.012], { cell: 'plain', tint: k === 0 ? '#ff7ad0' : k === 4 ? '#5fe0ff' : k === 7 ? '#ffe45a' : k % 2 ? '#e8eeff' : '#a8b4d0', glow: k === 0 || k === 4 || k === 7 ? 1.1 : k % 2 ? 0.35 : 0, at: [Math.sin(a) * r, Math.sin(up) * 0.147, Math.cos(a) * r], turn: [-up, a, 0] }); });
+    }
+  } },
+  dish: { spin: 0.9, draw(s) {
+    s.loft([[-0.02, 0.28, 0.28], [0.03, 0.26, 0.26], [0.05, 0.14, 0.14]], { cell: 'armour', tint: '#6f7488', section: smooth });
+    s.limb([0, 0.04, 0], [0, 0.17, 0], [[0, 0.05, 0.05], [1, 0.04, 0.04]], plain('#8f8ba6'));
+    s.spin([0, 0.17, 0]);
+    s.limb([0, 0.01, -0.03], [0, 0.075, 0.075], [[0, 0.09, 0.09], [0.4, 0.27, 0.27], [1, 0.42, 0.42]], plain('#f0ece4', { section: smooth }));
+    s.limb([0, 0.072, 0.07], [0, 0.078, 0.079], [[0, 0.37, 0.37], [1, 0.37, 0.37]], plain('#8a94ac', { section: smooth }));
+    s.limb([0, 0.07, 0.07], [0, 0.17, 0.225], [[0, 0.022, 0.022], [1, 0.016, 0.016]], plain('#d83a40'));
+    s.limb([0, 0.165, 0.22], [0, 0.185, 0.25], [[0, 0.05, 0.05], [1, 0.03, 0.03]], lit('#ff3b50', 1.6));
+  } },
+  cloud: { draw(s) {
+    const smoke = (tint, glow = 0) => ({ cell: 'scorched', tint, glow, section: smooth });
+    s.loft([[-0.02, 0.36, 0.36], [0.02, 0.33, 0.33], [0.05, 0.16, 0.16]], smoke('#b06a48'));
+    s.loft([[0.03, 0.15, 0.15], [0.12, 0.1, 0.1], [0.22, 0.13, 0.13]], smoke('#ff9a3a', 0.6));
+    s.loft([[0.12, 0.17, 0.17], [0.135, 0.2, 0.2], [0.15, 0.17, 0.17]], smoke('#f0c8a0'));
+    s.loft([[0.2, 0.14, 0.14], [0.225, 0.3, 0.3], [0.24, 0.32, 0.32]], smoke('#ff7a2a', 0.9));
+    s.loft([[0.235, 0.36, 0.36], [0.28, 0.42, 0.42], [0.33, 0.36, 0.36], [0.38, 0.22, 0.22], [0.4, 0.08, 0.08]], smoke('#e08a5a'));
+    ring(8, (a, i) => { const r = 0.155, w = i % 2 ? 0.14 : 0.115; s.loft([[0.23, 0.05, 0.05], [0.265, w, w], [0.3, w, w], [0.34, 0.05, 0.05]].map(([y, p, q]) => [y, p, q, Math.sin(a) * r, Math.cos(a) * r]), smoke(i % 2 ? '#f0a878' : '#c87850')); });
+  } },
+  cowboy: { draw(s) {
+    const felt = cloth('#9a6236', { section: smooth });
+    s.loft([[0, 0.5, 0.6], [0.018, 0.48, 0.58], [0.03, 0.3, 0.34]], felt);
+    s.both(() => s.slab([[-0.19, 0], [0.19, 0], [0.15, 0.1], [-0.15, 0.1]], 0.02, { cell: 'cloth', tint: '#8a5630', at: [0.235, 0, 0], turn: [0, Math.PI / 2, 0], bevel: 0.03 })); // the brim curls up at the sides
+    s.loft([[0.02, 0.28, 0.32], [0.14, 0.26, 0.29], [0.2, 0.2, 0.25]], felt);
+    s.both(() => s.limb([0.05, 0.19, -0.1], [0.045, 0.2, 0.1], [[0, 0.09, 0.07], [1, 0.08, 0.06]], felt)); // the dent
+    s.loft([[0.03, 0.295, 0.335], [0.065, 0.29, 0.33]], plain('#3a2418', { section: smooth }));
+    ring(5, (a) => s.slab([[-0.018, 0], [0.018, 0], [0, 0.055]], 0.016, { cell: 'plain', tint: GOLD, glow: 0.35, at: [0, 0.09, 0.158], turn: [-0.1, 0, a] }));
+  } },
+  laurel: { draw(s) {
+    s.both(() => { for (let i = 0; i < 9; i++) { const a = Math.PI - 0.25 - i * 0.29, x = Math.sin(a) * 0.185, z = Math.cos(a) * 0.185, y = 0.01 + i * 0.008; for (const k of [0, 1]) s.slab(LEAFSHAPE(0.062, 0.125), 0.014, { cell: 'cloth', tint: k ? '#e8b830' : '#ffd860', glow: 0.12, at: [x, y, z], turn: [0, a + (k ? 0.3 : -0.1), k ? 0.75 : 1.45], peak: 0.01 }); } });
+    ring(20, (a) => { if (Math.cos(a) > 0.86) return; const b = a + Math.PI / 10; s.limb([Math.sin(a) * 0.18, 0.02, Math.cos(a) * 0.18], [Math.sin(b) * 0.18, 0.02, Math.cos(b) * 0.18], [[0, 0.025, 0.025], [1, 0.025, 0.025]], plain('#b07c18')); });
+    s.both(() => s.slab([[-0.015, 0], [0.015, 0], [0.04, -0.17], [0.012, -0.14], [-0.02, -0.18]], 0.012, { cell: 'cloth', tint: '#e2323c', at: [0.03, 0.03, -0.19], turn: [0.35, 0, 0.3] }));
+  } },
+  trophy: { draw(s) {
+    const gold = plain(GOLD, { section: smooth, glow: 0.12 }), light = plain('#ffe48a', { section: smooth, glow: 0.2 });
+    s.loft([[-0.01, 0.24, 0.24], [0.06, 0.22, 0.22]], { cell: 'plain', tint: '#3a2430', section: smooth }); s.box([0.13, 0.035, 0.02], { cell: 'plain', tint: '#ffe48a', glow: 0.2, at: [0, 0.027, 0.115] });
+    s.loft([[0.06, 0.15, 0.15], [0.08, 0.06, 0.06], [0.13, 0.05, 0.05], [0.16, 0.13, 0.13], [0.22, 0.24, 0.24], [0.34, 0.29, 0.29]], gold);
+    s.loft([[0.33, 0.31, 0.31], [0.36, 0.31, 0.31]], light); s.loft([[0.355, 0.25, 0.25], [0.364, 0.25, 0.25]], plain(DARK, { section: smooth }));
+    s.both(() => { const arc = [[0.125, 0.32], [0.2, 0.315], [0.215, 0.26], [0.18, 0.205], [0.1, 0.19]]; for (let i = 0; i < 4; i++) s.limb([...arc[i], 0], [...arc[i + 1], 0], [[0, 0.03, 0.03], [1, 0.03, 0.03]], light); });
+    daisy(s, [0, 0.265, 0.137], 1.25, [0.1, 0, 0]);
+  } },
+  volcano: { spin: 0.6, draw(s) {
+    const rock = (tint) => ({ cell: 'scorched', tint, section: SECTION.round });
+    s.loft([[-0.02, 0.42, 0.42], [0.06, 0.34, 0.34], [0.17, 0.21, 0.21], [0.23, 0.17, 0.17]], rock('#5a4048'));
+    s.loft([[0.225, 0.13, 0.13], [0.236, 0.13, 0.13]], lit('#ffc83d', 1.8));
+    ring(5, (a, i) => { // lava running down
+      const at = (y) => (y > 0.17 ? 0.087 + (0.23 - y) * 0.33 : y > 0.06 ? 0.105 + (0.17 - y) * 0.59 : 0.17 + (0.06 - y) * 0.5) + 0.004, stops = [0.232, 0.17, 0.06 + (i % 2) * 0.03, i % 2 ? 0.05 : 0];
+      for (let k = 0; k < 3; k++) { const b = a + 0.12 * k, c = a + 0.12 * (k + 1); s.limb([Math.sin(b) * at(stops[k]), stops[k], Math.cos(b) * at(stops[k])], [Math.sin(c) * at(stops[k + 1]), stops[k + 1], Math.cos(c) * at(stops[k + 1])], [[0, 0.045 - k * 0.006, 0.03], [1, 0.04 - k * 0.006, 0.03]], lit(k ? '#ff5a1a' : '#ff8a2a', 1.4)); }
+    });
+    s.spin([0, 0.3, 0]);
+    for (const [a, y, r, w] of [[0, 0, 0.07, 0.05], [1.9, 0.07, 0.1, 0.035], [3.6, 0.02, 0.11, 0.04], [5, 0.12, 0.05, 0.03]]) s.loft([[-w / 2, w / 2, w / 2], [0, w, w], [w / 2, w / 2, w / 2]].map(([v, p, q]) => [y + v, p, q, Math.sin(a) * r, Math.cos(a) * r]), lit('#ff7a2a', 1.3));
+  } },
+  planets: { spin: 0.8, draw(s) {
+    const ball = (x, y, z, w, how) => s.loft([[-0.5, 0.35], [-0.3, 0.82], [0, 1], [0.3, 0.82], [0.5, 0.35]].map(([v, k]) => [y + v * w, k * w, k * w, x, z]), { section: smooth, ...how });
+    s.spin([0, 0.21, 0]);
+    ball(0, 0, 0, 0.16, lit('#ffc21a', 1.5)); ring(8, (a) => s.slab([[-0.018, 0], [0.018, 0], [0, 0.045]], 0.014, { cell: 'plain', tint: '#ff8a1a', glow: 1.3, at: [Math.sin(a) * 0.085, Math.cos(a) * 0.085, 0], turn: [0, 0, -a] }));
+    for (const [r, a, w, tint, y] of [[0.15, 0.6, 0.05, '#c8643a', 0.01], [0.21, 2.6, 0.075, '#3f8bff', -0.02], [0.29, 4.6, 0.1, '#d8a8ff', 0.02]]) {
+      ring(24, (b, i) => { if (i % 2) return; const c = b + Math.PI / 12; s.limb([Math.sin(b) * r, y, Math.cos(b) * r], [Math.sin(c) * r, y, Math.cos(c) * r], [[0, 0.008, 0.008], [1, 0.008, 0.008]], lit('#a8c0ff', 0.5)); }); // its orbit
+      ball(Math.sin(a) * r, y, Math.cos(a) * r, w, plain(tint, { section: smooth, glow: 0.25 }));
+    }
+    const x = Math.sin(4.6) * 0.29, z = Math.cos(4.6) * 0.29;
+    s.loft([[0.015, 0.17, 0.17, x, z], [0.025, 0.17, 0.17, x, z]], plain('#ffe0a0', { section: smooth, glow: 0.3 }));
+  } },
   halo: { spin: 0.5, draw(s) {
     s.spin([0, 0.3, -0.02]);
     ring(14, (a, i) => { // two pieces are missing, and one has slipped
@@ -111,6 +216,12 @@ const wrap = (s, how, grow = 0) => s.loft([[0.43, 0.24 + grow, 0.21 + grow], [0.
 const flat = (s, shape, how, thick = 0.018) => s.slab(shape, thick, { bevel: 0.02, ...how });
 const band = (s, y, w, h, how, x = 0.002) => s.box([w, h, 0.026], { cell: 'cloth', at: [x, y, 0], ...how });
 const wool = (tint) => ({ cell: 'cloth', tint });
+const FLAGS = [null, CREAM, GOLD, '#4fd0ff'];
+const pennants = (s, own, n) => { s.box([0.014, 0.3, 0.014], { cell: 'cloth', tint: CREAM, at: [0, -0.15, 0] }); for (let i = 0; i < 4; i++) { const k = i % 2 ? 1 : -1; s.slab([[0, 0.045], [0, -0.045], [0.15 * k, 0]], 0.014, { cell: 'cloth', tint: FLAGS[(i + n) % 4] ?? own, at: [0, -0.035 - i * 0.072, 0] }); } };
+const link = (s, tint, at, turn) => { for (const [x, y, w, h] of [[-0.024, 0, 0.018, 0.085], [0.024, 0, 0.018, 0.085], [0, 0.036, 0.05, 0.018], [0, -0.036, 0.05, 0.018]]) s.slab([[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], 0.02, { cell: 'plain', tint, at, turn }); };
+const bulb = (s, [x, y, z], i) => s.loft([[-0.022, 0.012, 0.012], [-0.006, 0.032, 0.032], [0.01, 0.03, 0.03], [0.02, 0.014, 0.014]].map(([v, w, d]) => [y + v, w, d, x, z]), lit(['#ffd23f', '#ff5fa8', '#4fd0ff', '#7af05a'][i % 4], 1.7));
+const fluff = (s, tint, at, i, k = 1) => { for (let n = 0; n < 4; n++) s.slab(LEAFSHAPE(0.075 * k, 0.125 * k), 0.012, { cell: 'plain', tint, at, turn: [n * 1.57 + i * 0.7, i * 1.1 + n, n * 1.57 + i * 0.5] }); };
+const star = (s, at, r, turn) => ring(4, (a) => s.slab([[-r * 0.3, 0], [r * 0.3, 0], [0, r * 1.3]], 0.026, { cell: 'plain', tint: '#fff6c0', glow: 1.6, at, turn: [0, turn, a] }));
 const SCARVES = {
   poppy: { wrap: (s, own) => wrap(s, wool(own)), tail: (s, own) => flat(s, TAIL, wool(own)), end: (s, own) => flat(s, END, wool(own), 0.016) },
   stripes: {
@@ -152,6 +263,66 @@ const SCARVES = {
       flat(s, [[-0.05, 0], [0.055, 0], [0.07, -0.2], [-0.055, -0.18]], wool(own), 0.016);
       for (const [x, w, y, l, tint, glow] of [[0.045, 0.05, -0.17, 0.2, '#ff5a1a', 1.2], [-0.03, 0.055, -0.15, 0.24, '#ff5a1a', 1.2], [0.01, 0.05, -0.16, 0.15, '#ffc83d', 1.6], [-0.045, 0.03, -0.14, 0.12, '#ffc83d', 1.6]]) s.slab(LEAFSHAPE(w, l), 0.022, { cell: 'plain', tint, glow, at: [x, y, 0], turn: [0, 0, Math.PI] });
       s.box([0.122, 0.014, 0.022], { cell: 'plain', tint: '#ffc83d', glow: 1.6, at: [0.006, -0.155, 0] });
+    },
+  },
+  bandana: {
+    wrap(s, own) {
+      wrap(s, wool(own), 0.012);
+      s.slab([[-0.13, 0], [0.13, 0], [0.02, -0.19], [-0.02, -0.19]], 0.02, { cell: 'cloth', tint: own, at: [0, 0.475, 0.115], turn: [-0.12, 0, 0] }); // the big corner is in front
+      for (const [x, y] of [[-0.07, -0.03], [0, -0.03], [0.07, -0.03], [-0.035, -0.08], [0.035, -0.08], [0, -0.13]]) s.box([0.022, 0.022, 0.03], { cell: 'plain', tint: CREAM, at: [x, 0.475 + y, 0.115 - y * -0.12], turn: [-0.12, 0, Math.PI / 4] });
+    },
+    tail(s, own) { s.box([0.075, 0.06, 0.06], { cell: 'cloth', tint: own, at: [0, 0, 0] }); s.both(() => { flat(s, [[-0.025, 0], [0.025, 0], [0.075, -0.32], [0, -0.26], [-0.05, -0.33]], { ...wool(own), at: [0.02, 0, 0], turn: [0, 0, 0.28] }); for (const y of [-0.1, -0.18, -0.25]) s.box([0.024, 0.024, 0.026], { cell: 'plain', tint: CREAM, at: [0.024 - y * 0.29, y, 0], turn: [0, 0, Math.PI / 4] }); }); },
+    end() {},
+  },
+  bunting: {
+    wrap(s, own) { wrap(s, wool(own)); ring(9, (a, i) => s.slab([[-0.035, 0], [0.035, 0], [0, -0.075]], 0.012, { cell: 'cloth', tint: FLAGS[i % 4] ?? own, at: [Math.sin(a) * 0.125, 0.455, Math.cos(a) * 0.115], turn: [-0.25, a, 0] })); },
+    tail: (s, own) => pennants(s, own, 0), end: (s, own) => pennants(s, own, 1),
+  },
+  banner: {
+    wrap(s, own) { wrap(s, wool(own)); s.loft([[0.445, 0.25, 0.222], [0.458, 0.248, 0.222]], plain(GOLD)); },
+    tail(s, own) {
+      flat(s, [[-0.11, 0], [0.11, 0], [0.11, -0.28], [-0.11, -0.28]], wool(own));
+      for (const x of [-0.103, 0.103]) s.box([0.018, 0.28, 0.026], { cell: 'plain', tint: GOLD, at: [x, -0.14, 0] });
+      s.limb([-0.135, 0, 0], [0.135, 0, 0], [[0, 0.03, 0.03], [1, 0.03, 0.03]], plain(GOLD)); daisy(s, [0, -0.17, -0.014], 1.7, [0, Math.PI, 0]);
+    },
+    end(s, own) {
+      flat(s, [[-0.11, 0], [0.11, 0], [0.11, -0.3], [0, -0.2], [-0.11, -0.3]], wool(own), 0.016);
+      for (const x of [-1, 1]) { s.box([0.018, 0.29, 0.022], { cell: 'plain', tint: GOLD, at: [x * 0.103, -0.145, 0] }); s.limb([x * 0.11, -0.295, 0], [0, -0.2, 0], [[0, 0.016, 0.024], [1, 0.016, 0.024]], plain(GOLD)); }
+    },
+  },
+  chain: {
+    wrap(s, own) { wrap(s, { cell: 'scorched', tint: '#4a4654' }); ring(10, (a, i) => link(s, own, [Math.sin(a) * 0.125, 0.465, Math.cos(a) * 0.115], [i % 2 ? 0 : 1.2, a, Math.PI / 2])); },
+    tail(s, own) { for (let i = 0; i < 4; i++) link(s, own, [0, -0.04 - i * 0.07, 0], [0, i % 2 ? Math.PI / 2 : 0, 0]); },
+    end(s, own) { link(s, own, [0, -0.02, 0], [0, 0, 0]); const iron = { cell: 'armour', tint: own, section: SECTION.square }; // and the anchor itself
+      s.limb([0, -0.05, 0], [0, -0.27, 0], [[0, 0.03, 0.03], [1, 0.04, 0.04]], iron); s.limb([-0.06, -0.085, 0], [0.06, -0.085, 0], [[0, 0.028, 0.028], [1, 0.028, 0.028]], iron);
+      s.both(() => { s.limb([0, -0.27, 0], [0.085, -0.225, 0], [[0, 0.04, 0.04], [1, 0.035, 0.035]], iron); s.limb([0.082, -0.232, 0], [0.1, -0.16, 0], [[0, 0.06, 0.04], [1, 0.008, 0.02]], iron); });
+    },
+  },
+  lights: {
+    wrap(s, own) { wrap(s, wool(own)); ring(10, (a, i) => bulb(s, [Math.sin(a) * 0.13, 0.455 + (i % 2) * 0.02, Math.cos(a) * 0.12], i)); },
+    tail(s, own) { flat(s, TAIL, wool(own)); for (let i = 0; i < 5; i++) bulb(s, [i % 2 ? 0.04 : -0.035, -0.03 - i * 0.055, -0.016], i); },
+    end(s, own) { flat(s, END, wool(own), 0.016); for (let i = 0; i < 5; i++) bulb(s, [i % 2 ? 0.045 : -0.035, -0.03 - i * 0.055, -0.016], i + 1); },
+  },
+  boa: {
+    wrap: (s, own) => ring(14, (a, i) => fluff(s, own, [Math.sin(a) * 0.125, 0.455 + (i % 2) * 0.015, Math.cos(a) * 0.115], i)),
+    tail(s, own) { for (let i = 0; i < 6; i++) fluff(s, own, [i % 2 ? 0.012 : -0.012, -0.02 - i * 0.052, 0], i); },
+    end(s, own) { for (let i = 0; i < 6; i++) fluff(s, own, [i % 2 ? 0.012 : -0.012, -0.02 - i * 0.052, 0], i, 1 - i * 0.07); },
+  },
+  wings: {
+    wrap(s, own) { wrap(s, wool(own)); },
+    tail(s, own) {
+      s.both(() => { for (const [w, l, z, tint] of [[0.17, 0.42, -1.05, own], [0.15, 0.34, -1.75, own], [0.1, 0.22, -2.4, own]]) {
+        s.slab(LEAFSHAPE(w, l), 0.016, { cell: 'cloth', tint, at: [0.02, -0.03, 0], turn: [0, 0.35, z], peak: 0.02 }); s.slab([[-0.008, 0], [0.008, 0], [0.003, l * 0.93], [-0.003, l * 0.93]], 0.05, { cell: 'plain', tint: CREAM, at: [0.02, -0.03, 0], turn: [0, 0.35, z] });
+      } });
+    },
+    end() {},
+  },
+  comet: {
+    wrap(s, own) { wrap(s, wool(own)); ring(6, (a) => star(s, [Math.sin(a) * 0.123, 0.455, Math.cos(a) * 0.113], 0.028, a)); },
+    tail(s, own) { flat(s, [[-0.03, 0], [0.03, 0], [0.09, -0.28], [-0.09, -0.28]], wool(own)); for (const [x, y, r] of [[0.01, -0.08, 0.02], [-0.03, -0.16, 0.026], [0.045, -0.22, 0.022]]) star(s, [x, y, 0], r, 0); },
+    end(s, own) {
+      for (const [x, w, l, k] of [[-0.06, 0.07, 0.36, 0], [0.06, 0.07, 0.32, 0], [0, 0.09, 0.44, 0.25]]) s.slab(LEAFSHAPE(w, l), 0.018, { cell: 'plain', tint: own, glow: 0.35 + k, at: [x, 0.03, 0], turn: [0, 0, Math.PI - x * 1.6] });
+      for (const [x, y, r] of [[-0.05, -0.08, 0.026], [0.04, -0.15, 0.03], [-0.01, -0.25, 0.022], [0.07, -0.29, 0.016]]) star(s, [x, y, 0], r, 0);
     },
   },
 };
