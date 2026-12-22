@@ -7,11 +7,17 @@ import { Horde, BLAST } from './enemies.js';
 import { HordeView, SHOT_COLOURS } from './enemymodels.js';
 import { Demolisher } from './demolisher.js';
 import { DemolisherView } from './bossmodel.js';
-import { waveSpec, waveEnemies } from './waves.js';
+import { waveSpec, waveEnemies, pickBoss } from './waves.js';
 import { buildLavaPit } from './lavapit.js';
 import { Devourer } from './devourer.js';
 import { DevourerView } from './devourermodel.js';
 import { buildAcidWell } from './acidwell.js';
+import { Landlord } from './landlord.js';
+import { LandlordView } from './landlordmodel.js';
+import { buildBackyard } from './backyard.js';
+import { Overseer } from './overseer.js';
+import { OverseerView } from './overseermodel.js';
+import { buildObservatory } from './observatory.js';
 import { Oopsie } from './oopsie.js';
 import { OopsieView } from './oopsiemodel.js';
 import { Nightmare, NIGHTMARE, TOLD, corrupt } from './nightmare.js';
@@ -35,14 +41,17 @@ const GORE = {
   splitty: ['#ff5fa8', '#8e1622', '#f4efe4'], seeky: ['#9be021', '#8d8aa0', '#1a1522'],
 };
 const EMBERS = ['#ff5a1f', '#ffd23f', '#3a1a1c'];
-const ACID = ['#7dff2a', '#d8ff5a', '#1c3a12'];
+/** What flies up out of each kind of sea. */
+export const SPLASH = { lava: EMBERS, acid: ['#7dff2a', '#d8ff5a', '#1c3a12'], tar: ['#ffb648', '#5a3a1c', '#171017'], storm: ['#b98aff', '#f2e8ff', '#3a2266'] };
 const RUBBLE = ['#77748a', '#5b586e', '#3b3849', '#8d86a8'];
 const ROT = ['#c41826', '#15121b', '#ece6d8'];
 const PLATES = ['#8d8aa0', '#5b586e', '#ffb13d'];
-// Everything that differs between the bosses. Which one comes when is in waves.js.
+// Everything that differs between the bosses. Which ones can turn up is in waves.js.
 export const BOSSES = {
   demolisher: { name: 'THE DEMOLISHER', line: 'An unfortunate amount of machinery.', sign: 'Something is down there', beaten: 'DEMOLISHED', Fight: Demolisher, View: DemolisherView, arena: buildLavaPit },
   devourer: { name: 'THE DEVOURER', line: 'It has already eaten the stairs.', sign: 'Something is hungry', beaten: 'INDIGESTION', Fight: Devourer, View: DevourerView, arena: buildAcidWell },
+  landlord: { name: 'THE LANDLORD', line: 'You are behind on the rent.', sign: 'That house was not there before', beaten: 'EVICTED', Fight: Landlord, View: LandlordView, arena: buildBackyard },
+  overseer: { name: 'THE OVERSEER', line: 'It saw what you did.', sign: 'Something is watching', beaten: 'LIGHTS OUT', Fight: Overseer, View: OverseerView, arena: buildObservatory },
   // The secret one never takes a wave's turn: nightmare.js brings it in, and makes its arena out of the map you are on.
   oopsie: { name: 'THE OOPSIE', line: 'It grew here first.', beaten: 'FORGIVEN', Fight: Oopsie, View: OopsieView, arena: () => corrupt(generateMap('Oopsie')) },
 };
@@ -55,7 +64,7 @@ export class Battle {
   constructor(scene, tiles, effects, game) {
     this.effects = effects; this.game = game;
     this.view = new HordeView(scene); this.bossViews = Object.fromEntries(Object.entries(BOSSES).map(([kind, b]) => [kind, new b.View(scene, tiles)]));
-    for (const kind of ['demolisher', 'devourer']) traceable(this.bossViews[kind]); // not The Oopsie: he is meant to vanish
+    for (const [kind, view] of Object.entries(this.bossViews)) if (kind !== 'oopsie') traceable(view); // he is meant to vanish
     this.on = false; this.horde = null; this.boss = null; this.returned = new Returned();
     this.dream = new Nightmare(this, game); this.dreamView = new NightmareView(scene);
     this.fallout = new Fallout(this);
@@ -148,7 +157,9 @@ export class Battle {
   get team() { return this.link?.team ?? [this.solo]; }
 
   // ---------- The run ----------
-  start(wave, map) {
+  /** kind: which boss comes first, if it matters. */
+  start(wave, map, kind = null) {
+    this.nextBoss = kind;
     this.on = true; this.kills = 0; this.wave = wave; this.startWave = wave; this.cleared = 0;
     this.arrive(map);
     this.calm(1.5);
@@ -171,7 +182,7 @@ export class Battle {
   /** Called for every new arena. */
   arrive(map) {
     this.map = map;
-    this.sparks = map.dream ? ROT : map.sea === 'acid' ? ACID : EMBERS;
+    this.sparks = map.dream ? ROT : SPLASH[map.sea] ?? EMBERS;
     this.nav = map.nav ??= new Nav(map);
     this.horde = new Horde(map, this.nav, this.api);
     this.horde.follows = !!this.link?.guest;
@@ -184,6 +195,7 @@ export class Battle {
   begin() {
     const players = this.link?.players ?? 1;
     this.spec = waveSpec(this.wave, players);
+    this.spec.bossKind = this.spec.boss ? (this.nextBoss ??= pickBoss(this.lastBoss)) : null; // the same one again once its arena is there
     if (this.spec.bossKind !== (this.map.boss ?? null)) { this.phase = 'dark'; this.timer = FADE; this.share('fade', true); return; }
     if (this.spec.boss) {
       this.phase = 'boss';
@@ -212,7 +224,7 @@ export class Battle {
   startNightmare(map) { this.start(1, map); this.phase = 'dream'; this.dream.begin(true); }
   bossBeaten() {
     if (this.dream.phase) { this.share('forgiven'); return; } // the boss stays: it lies there until you wake up
-    this.boss = null;
+    this.boss = null; this.lastBoss = this.spec.bossKind; this.nextBoss = null;
     this.share('beaten', this.spec.bossKind, this.wave);
     this.waveDone();
   }
@@ -406,7 +418,7 @@ export class Battle {
     this.view.update(this.horde, dt, time);
     this.dreamView.update(this.dream, dt, time);
     for (const [kind, v] of Object.entries(this.bossViews)) v.update(this.map.boss === kind ? this.boss : null, dt, time);
-    if (this.boss && this.map.boss !== 'oopsie' && this.boss.up < 1 && this.boss.state !== 'hidden') { // boiling lava while it moves
+    if (this.boss && this.map.boss === 'demolisher' && this.boss.up < 1 && this.boss.state !== 'hidden') { // boiling lava while it moves
       for (let i = 0; i < 3; i++) {
         const a = Math.random() * 6.28, r = 6 + Math.random() * 8;
         this.effects.burst({ x: this.boss.x + Math.cos(a) * r, y: this.map.lavaLevel, z: this.boss.z + Math.sin(a) * r }, EMBERS, 1, 13, 4);

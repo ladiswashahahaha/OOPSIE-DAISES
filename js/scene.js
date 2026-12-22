@@ -7,6 +7,8 @@ const HAZE = '#54151d';
 const MOODS = {
   lava: { haze: HAZE, middle: '#5f1d3c', sunTop: '#ffbc62', sunLow: '#e13831', glow: '#a03f27', below: '#ff6a3c', sun: '#ffc591', ember: '#ffad59' },
   void: { haze: '#1b1a22', middle: '#0d0c13', sunTop: '#050408', sunLow: '#020203', glow: '#8d8a9c', below: '#3a3946', sun: '#a9abc0', ember: '#e8e6f0', sea: '#24232d', lamps: '#24232c' }, // the nightmare
+  tar: { haze: '#4d3a24', middle: '#33283a', sunTop: '#fff0b8', sunLow: '#d98a2c', glow: '#80592a', below: '#ffb04a', sun: '#ffd9a0', ember: '#ffd27a' },
+  storm: { haze: '#2c1c52', middle: '#1b1646', sunTop: '#ffffff', sunLow: '#a274ff', glow: '#5a35a0', below: '#9a5cff', sun: '#dccbff', ember: '#cda8ff', lamps: '#d9b8ff' },
   acid: { haze: '#23481a', middle: '#123a2c', sunTop: '#f0ffb0', sunLow: '#6fae2a', glow: '#3f6a22', below: '#8dff4a', sun: '#e6ffc8', ember: '#a8ff59' },
 };
 
@@ -77,7 +79,21 @@ export function createBackdrop(scene, tiles) {
   scene.add(sun);
 
   const flow = (tile) => { const m = tiles[tile].map.clone(); m.wrapS = m.wrapT = THREE.MirroredRepeatWrapping; m.repeat.set(120, 120); return m; };
-  const seas = { lava: flow('lava'), acid: flow('acid') }, windows = new THREE.MeshBasicMaterial({ color: '#ffa040' });
+  /** The lava again in other colours, from dark to bright. */
+  const dyed = (...ramp) => {
+    const m = flow('lava'), from = m.image, c = document.createElement('canvas'), stops = ramp.map((r) => new THREE.Color(r).getRGB({}, THREE.SRGBColorSpace));
+    c.width = from.width; c.height = from.height;
+    const g = c.getContext('2d'); g.drawImage(from, 0, 0);
+    const p = g.getImageData(0, 0, c.width, c.height);
+    for (let i = 0; i < p.data.length; i += 4) {
+      const v = Math.min(0.999, (p.data[i] + p.data[i + 1] * 2) / 620) * (stops.length - 1), n = Math.floor(v), k = v - n;
+      ['r', 'g', 'b'].forEach((ch, j) => { p.data[i + j] = (stops[n][ch] + (stops[n + 1][ch] - stops[n][ch]) * k) * 255; });
+    }
+    g.putImageData(p, 0, 0);
+    m.image = c; m.source = new THREE.Source(c); m.needsUpdate = true;
+    return m;
+  };
+  const seas = { lava: flow('lava'), acid: flow('acid'), tar: dyed('#0d090c', '#1c1310', '#3a2413', '#8a5a1e', '#ffc65a'), storm: dyed('#120a2a', '#24124e', '#4a259a', '#8d5cf0', '#f0e2ff') }, windows = new THREE.MeshBasicMaterial({ color: '#ffa040' });
   seas.void = seas.lava;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: seas.lava }));
   sea.position.y = LAVA_LEVEL;
@@ -112,7 +128,7 @@ export function createBackdrop(scene, tiles) {
   scene.add(sparks);
   return {
     sky, sun,
-    /** kind: 'lava', 'acid' or 'void'. Changes the light and the sky along with it. */
+    /** kind: a name from MOODS. Changes the light and the sky along with it. */
     setSea(y, kind = 'lava') {
       const mood = MOODS[kind];
       sea.position.y = y;

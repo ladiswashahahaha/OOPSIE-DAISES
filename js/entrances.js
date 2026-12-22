@@ -9,7 +9,7 @@ const CRIES = new Set(['roar', 'screech']); // all you hear of an entrance you s
 
 /** Where you stand while a boss arrives: a safe spot across from it, next to your friends. n: your number. */
 export function markFor(map, boss, n = 0) {
-  const to = map.boss === 'devourer' ? { x: 0, z: 0 } : boss, far = (s) => Math.hypot(s.x - to.x, s.z - to.z);
+  const to = map.boss === 'demolisher' ? boss : { x: 0, z: 0 }, far = (s) => Math.hypot(s.x - to.x, s.z - to.z);
   const { x, y, z } = [...map.spawns].sort((a, b) => far(b) - far(a))[0], dx = to.x - x, dz = to.z - z, l = Math.hypot(dx, dz);
   const side = [0, 1, -1, 2][n] * APART;
   return { x: x - (dz / l) * side, y, z: z + (dx / l) * side, yaw: Math.atan2(-dx, -dz), pitch: 0.14 };
@@ -36,6 +36,26 @@ const SHOTS = {
       { until: 3.9, fov: 74, view: (t, k) => ({ at: { x: -13, y: mix(1, 3, k), z: z + 11 }, look: { x: 1, y: 2, z }, roll: -0.06 }) },
       { until: 5.6, fov: 64, view: (t, k) => ({ at: { x: 1.4, y: mark.y + mix(0.8, 1.2, k), z: mark.z + mix(3.4, 4.2, k) }, look: { x: 0, y: mix(2, 6, ease(k)), z } }) },
       { until: 6.9, fov: 60, view: (t, k) => ({ at: { x: mix(3.2, 2.4, k), y: 3.4, z: mix(34, 31.5, k) }, look: between({ x: 0, y: 8, z: z + 1 }, head(), 0.7), roll: -0.08 }) },
+    ];
+  },
+  // A house in the road. A light goes on. Then it has legs.
+  landlord(boss, mark) {
+    const l = Math.hypot(mark.x, mark.z), f = { x: mark.x / l, z: mark.z / l }, at = (out, side, y) => ({ x: f.x * out + f.z * side, y, z: f.z * out - f.x * side });
+    return [
+      { until: 2.4, fov: 50, view: (t, k) => ({ at: at(mix(27, 22, ease(k)), mix(4, 2, k), 1.8), look: at(0, 0, mix(9, 8.6, k)) }) },
+      { until: 4, fov: 66, view: (t, k) => ({ at: at(mix(20, 21, k), -9, 1.3), look: at(5, -3, mix(3, 9, ease(k))), roll: 0.07 }) },
+      { until: 5.6, fov: 64, view: (t, k) => ({ at: at(l + mix(3.6, 4.6, k), 1.4, mark.y + mix(0.8, 1.2, k)), look: at(0, 0, mix(8, 15, ease(k))) }) },
+      { until: 6.8, fov: 60, view: (t, k) => ({ at: at(mix(24, 20, k), 3.5, mix(12, 14, k)), look: { ...boss.centre() }, roll: -0.08 }) },
+    ];
+  },
+  // It drops out of the clouds with its lids shut. Then they aren't.
+  overseer(boss, mark) {
+    const l = Math.hypot(mark.x, mark.z), f = { x: mark.x / l, z: mark.z / l }, at = (out, side, y) => ({ x: f.x * out + f.z * side, y, z: f.z * out - f.x * side });
+    return [
+      { until: 2.7, fov: 70, view: (t, k) => ({ at: at(17, 5, 1.4), look: { x: 0, y: Math.min(40, boss.y), z: 0 }, roll: 0.06 }) },
+      { until: 4.6, fov: 48, view: (t, k) => ({ at: at(mix(17, 12.5, ease(k)), 0, mix(9, 9.8, k)), look: boss.centre() }) },
+      { until: 5.6, fov: 64, view: (t, k) => ({ at: at(l + mix(3.6, 4.4, k), 1.2, mark.y + 1), look: at(0, 0, mix(6, 9, k)) }) },
+      { until: 6.9, fov: 58, view: (t, k) => ({ at: at(mix(18, 15, k), -5, 5), look: boss.centre(), roll: 0.09 }) },
     ];
   },
 };

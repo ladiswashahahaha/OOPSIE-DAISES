@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { KINDS } from './enemies.js';
 import { buildEnemy, poseEnemy } from './enemymodels.js';
 import { BOSSES } from './battle.js';
+import { BOSS_EVERY } from './waves.js';
 import { ENEMY_GOAL, BOSS_GOAL } from './progress.js';
 
 // tease: shown while it is locked, so don't give it away. line, about, does and beat: shown once unlocked.
@@ -74,21 +75,35 @@ export const ENTRIES = [
     beat: 'Shoot them down, parry them, lead them into a wall, or sidestep at the last moment. They stop turning when they get close.',
   },
   {
-    kind: 'demolisher', boss: true, seen: 10, eye: [10, 24, 62], look: [0, 14, 0],
+    kind: 'demolisher', boss: true, eye: [10, 24, 62], look: [0, 14, 0],
     tease: 'The lava is bubbling. Lava should not have shoulders.',
     about: 'It was sent to knock down one old fortress. It did, and nobody told it to stop.',
     does: 'Slams, sweeps the platforms and lobs magma. Climb above it and it answers with a beam of lava from its head.',
     beat: 'Aim for the head. Jump over the shockwaves, and leave high ground when the warning flashes.',
   },
   {
-    kind: 'devourer', boss: true, seen: 20, eye: [22, 12, 46], look: [0, 3, 8],
+    kind: 'devourer', boss: true, eye: [22, 12, 46], look: [0, 3, 8],
     tease: 'The floor used to be bigger.',
     about: 'A drill that was dug in too deep and got hungry. From the front it looks a bit like a daisy. It is not a daisy.',
     does: 'Eats the platform you are standing on, charges, breathes in and spews acid. Splits in two when it gets angry.',
     beat: 'Fire the Air Blaster into its open mouth to choke it.',
   },
   {
-    kind: 'oopsie', boss: true, secret: true, seen: null, eye: [1.2, 1.7, 4.3], look: [0, 1.3, 0],
+    kind: 'landlord', boss: true, eye: [22, 17, 52], look: [0, 13, 0],
+    tease: 'Nobody remembers that house being there. It has moved since you looked.',
+    about: 'It let out all its rooms and nobody ever paid. One night it got up to collect in person.',
+    does: 'Walks over you, stamps, swings a wrecking ball and throws furniture. It jumps on anyone who stands on a roof, and burns anyone who hides underneath.',
+    beat: 'Watch the circles: that is where a foot comes down. Shoot one knee until it snaps, and the whole house falls over.',
+  },
+  {
+    kind: 'overseer', boss: true, eye: [9, 5, 30], look: [0, 0, 0],
+    tease: 'You are reading this. So is it.',
+    about: 'It was put up there to keep an eye on things. It kept the eye, and forgot about the things.',
+    does: 'Fills the air with patterns of bullets, turns beams through the terraces and stares until things burn. Come too close and it blinks away.',
+    beat: 'Break every lens around it and it goes blind and drops. Jump the low beams, slide under the high ones, and put a pillar between you and the stare.',
+  },
+  {
+    kind: 'oopsie', boss: true, secret: true, eye: [1.2, 1.7, 4.3], look: [0, 1.3, 0],
     about: 'You, if nobody had come. It grew in the same garden from the same seeds, broke on a bad day and was planted over. It is not angry. It is tired, and very good at this.',
     does: 'Appears beside you with a blade made of its own petal, dives, draws flowers out of bullets and fires your own shotgun at you. It gets faster at half health, and near the end it stops resting.',
     beat: 'It cuts where you are going, so turn or jump. Its eye flashes white just before the blade lands: punch then, and it is wide open. Pick your moment: swing over and over and it bats everything back. When it folds its arms, stop shooting.',
@@ -104,6 +119,7 @@ function poseBoss(kind) {
   const player = { x: 0, y: 6, z: 40, vx: 0, vy: 0, vz: 0, half: 0.4, height: 1.8 };
   const boss = new Fight(1, map, null, quiet, player);
   if (kind === 'oopsie') Object.assign(boss, { state: 'idle', clock: 1, x: 0, y: 0, z: 0, yaw: 0 });
+  else if (boss.pose) boss.pose();
   else if (kind === 'devourer') for (let t = 0; t < 6.4; t += dt) boss.step(dt, player, player); // reared up, mouth open
   else {
     Object.assign(boss, { x: 0, z: 0, yaw: 0, up: 1, mouth: 0.25, lava: 0 });
@@ -113,7 +129,7 @@ function poseBoss(kind) {
 }
 
 export class Bestiary {
-  /** draw(scene, camera, canvas): puts a picture of a scene on a canvas, in the look of the game. fight(wave): starts a run at a boss, or at 'oopsie'. */
+  /** draw(scene, camera, canvas): puts a picture of a scene on a canvas, in the look of the game. fight(kind): starts a run at that boss. */
   constructor(tiles, progress, draw, fight, $) {
     Object.assign(this, { tiles, progress, draw, fight, $ });
     this.stages = {};
@@ -161,7 +177,7 @@ export class Bestiary {
       cell.append(card);
       if (entry.boss) { // locked until you've beaten it once in a run: see fill()
         const go = Object.assign(document.createElement('button'), { className: 'fight' });
-        go.addEventListener('click', () => this.fight(entry.secret ? entry.kind : entry.seen));
+        go.addEventListener('click', () => this.fight(entry.kind));
         cell.append(go);
       }
       this.$(entry.boss ? 'bosscards' : 'enemycards').append(cell);
@@ -180,7 +196,7 @@ export class Bestiary {
       if (go) {
         go.disabled = !open;
         go.textContent = open ? 'Fight the boss' : 'Locked';
-        go.title = !open ? `Reach wave ${entry.seen} and beat it first.` : entry.secret ? 'Straight back into the dark. Nothing is lost if you lose.' : `Starts at wave ${entry.seen}. Doesn't count for your best.`;
+        go.title = !open ? 'Meet it on a boss wave and beat it first.' : entry.secret ? 'Straight back into the dark. Nothing is lost if you lose.' : `Starts at wave ${BOSS_EVERY}. Doesn't count for your best.`;
       }
       card.setAttribute('aria-pressed', entry === this.chosen);
       name.textContent = this.label(entry);
@@ -190,14 +206,14 @@ export class Bestiary {
     $('entry').dataset.kind = entry.boss ? 'boss' : 'enemy';
     $('entryname').textContent = this.label(entry);
     $('entryline').textContent = open ? entry.line : entry.tease;
-    const facts = [['First seen', entry.secret ? 'In a bad dream' : `Wave ${entry.seen}`]];
+    const facts = [['First seen', entry.secret ? 'In a bad dream' : entry.boss ? 'Any boss wave' : `Wave ${entry.seen}`]];
     if (open) {
-      if (entry.boss) facts.push(['Returns', entry.secret ? 'When it feels like it' : 'Every 20 waves']);
+      if (entry.boss) facts.push(['Returns', entry.secret ? 'When it feels like it' : 'When its turn is drawn']);
       else facts.push(['Health', KINDS[entry.kind].health], ['Damage', KINDS[entry.kind].damage], ['Speed', `${Math.round(KINDS[entry.kind].speed * 3.6)} km/h`]);
       facts.push(['Defeated', progress.counts[entry.kind]]);
     }
     $('entryfacts').replaceChildren(...facts.flatMap(([k, v]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: v })]));
-    const text = open ? [entry.about, entry.does, entry.beat] : [entry.boss ? `Reach wave ${entry.seen} and beat it. That unlocks this page, and lets you fight it again whenever you like.` : `Defeat ${left} more to unlock this page.`];
+    const text = open ? [entry.about, entry.does, entry.beat] : [entry.boss ? `One of the bosses that can turn up every ${BOSS_EVERY}th wave. Beat it once. That unlocks this page, and lets you fight it again whenever you like.` : `Defeat ${left} more to unlock this page.`];
     $('entrytext').replaceChildren(...text.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
   }
   /** Every frame while the Index is open. */

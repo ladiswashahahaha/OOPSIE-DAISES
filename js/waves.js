@@ -1,7 +1,7 @@
 // What each wave holds and how the difficulty climbs. Change numbers here to retune the mode.
 export const BOSS_EVERY = 10;
 export const GARDEN_EVERY = 2; // the Garden opens after every second wave
-export const BOSS_ORDER = ['demolisher', 'devourer']; // they take turns: waves 10, 20, 30, 40...
+export const BOSSES_ABOUT = ['demolisher', 'devourer', 'landlord', 'overseer']; // any of them can turn up on any boss wave
 
 // weight: how common it is. cost: how much of the wave it uses up. from: first wave it appears in.
 const ROSTER = [
@@ -24,7 +24,6 @@ export function waveSpec(n, players = 1) {
   return {
     n,
     boss: n % BOSS_EVERY === 0,
-    bossKind: n % BOSS_EVERY ? null : BOSS_ORDER[(n / BOSS_EVERY - 1) % BOSS_ORDER.length],
     bossLevel: Math.ceil(n / BOSS_EVERY),
     budget: (4 + n * 1.8) * (1 + FRIENDS.budget * extra),
     bossHealth: 1 + FRIENDS.boss * extra,
@@ -34,6 +33,12 @@ export function waveSpec(n, players = 1) {
     maxAlive: Math.round(Math.min(20, 6 + Math.floor(n * 0.6)) * (1 + FRIENDS.alive * extra)),
     gap: Math.max(0.25, 0.9 - n * 0.03) / (1 + FRIENDS.budget * extra), // seconds between arrivals
   };
+}
+
+/** Which boss turns up next. Never the one you just had. */
+export function pickBoss(last = null, random = Math.random) {
+  const left = BOSSES_ABOUT.filter((kind) => kind !== last);
+  return left[Math.floor(random() * left.length)];
 }
 
 /** The enemies of a wave, in the order they arrive. A newcomer always leads its first wave. */

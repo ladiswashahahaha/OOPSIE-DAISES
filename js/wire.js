@@ -4,7 +4,7 @@ import { SHOTS } from './gunners.js';
 
 const KIND = Object.keys(KINDS), LOOK = Object.keys(SHOTS), ACT = ['chase', 'crouch', 'pounce', 'aim', 'burst', 'bash', 'fuse'];
 /** The things a boss throws, by the name of the list they fly in. */
-export const THROWN = ['waves', 'blobs', 'bolts', 'chomps'];
+export const THROWN = ['waves', 'blobs', 'bolts', 'chomps', 'strikes'];
 const round = (n) => Math.round(n * 100) / 100;
 
 /** A copy with nothing in it but short numbers, words and lists. Anything with a place becomes just that place. */

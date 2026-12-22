@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { buildAcidWell, eatSlab, stepSlabs, slabAt } from '../js/acidwell.js';
 import { Nav } from '../js/nav.js';
 import { Devourer, INHALE } from '../js/devourer.js';
-import { waveSpec } from '../js/waves.js';
 import { createPlayer, stepPlayer, pushPlayer } from '../js/player.js';
 
 const DT = 1 / 120;
@@ -41,10 +40,6 @@ function setUp(at, level = 2) {
   return { map, nav, player, boss, footing, log, go, ready };
 }
 
-test('the bosses take turns', () => {
-  assert.deepEqual([10, 20, 30, 40].map((n) => waveSpec(n).bossKind), ['demolisher', 'devourer', 'demolisher', 'devourer']);
-  assert.equal(waveSpec(15).bossKind, null);
-});
 test('every jump pad in the acid well lands on something', () => {
   const map = buildAcidWell();
   eatSlab(map.stairs, true);
