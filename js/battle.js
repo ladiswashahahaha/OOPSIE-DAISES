@@ -358,9 +358,15 @@ export class Battle {
 
   // ---------- Punched and parried ----------
   echoes = 0; // how many smaller shots follow each one you send back
+  /** You throw a punch, whether or not it hits anything. */
+  swung() { this.boss?.punched?.(); }
+  /** The boss saw this punch coming, so it is worth nothing. */
+  get seen() { return !!this.boss?.punch?.wise; }
   /** Knocks back every enemy shot in reach of the fist, whoever fired it. Returns the ones it caught. */
   parry(eye, aim) {
-    const caught = this.returned.catch([[this.horde, 'shots'], [this.boss, 'bolts'], [this.boss, 'blobs']], this, this.map.solids, eye, aim, this.echoes);
+    const punch = this.boss?.punch, sent = this.returned.list.length;
+    const caught = this.returned.catch([[this.horde, 'shots'], [this.boss, 'bolts'], [this.boss, 'blobs']], this, this.map.solids, eye, aim, this.echoes, (s) => punch?.wise && s.look === 'batted');
+    for (const s of this.returned.list.slice(sent)) s.punch = punch;
     for (const s of caught) this.link?.spent(s);
     const blade = this.boss?.parried?.(eye, aim);
     if (blade) { caught.push(blade); this.link?.blade?.(); }
@@ -368,6 +374,12 @@ export class Battle {
     return caught;
   }
   landReturned(shot, hit) {
+    if (shot.punch && hit?.target === this.boss) {
+      const n = this.boss.rally(shot.punch, shot.damage);
+      if (n === 'bat') { this.game.play('clang', shot); if (this.link?.guest) this.link.bat(); else this.boss.bat(this.game.player()); }
+      if (n === 'bat' || !n) return;
+      shot.damage = n;
+    }
     if (hit) this.game.struck(hit.target, shot.damage * (hit.blocked ? 0.5 : hit.crit ? 1.5 : 1), hit.crit, { x: shot.x, y: shot.y, z: shot.z });
     this.explosion({ x: shot.x, y: shot.y - 0.6, z: shot.z }, PARRY.splash * (shot.big ? 1.5 : 1), shot);
   }

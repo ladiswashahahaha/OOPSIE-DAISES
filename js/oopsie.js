@@ -12,7 +12,7 @@ export const TALL = 2.25;           // metres, a little more than you
 const HEALTH = 6200, GROWS = 0.08;  // and this much more for every wave you had survived
 const HALF = 0.5;                   // the share of its health at which it snaps
 const LAST = 0.2;                   // and the share at which it stops resting altogether
-const DAMAGE = { cut: 28, dive: 30, petal: 11, thorn: 18, pellet: 6 };
+const DAMAGE = { cut: 28, dive: 30, petal: 11, thorn: 18, pellet: 6, batted: 10 };
 export const CUT = { wind: 0.5, locks: 0.25, lunge: 0.15, rest: 0.3, late: 0.28, reach: 1.6, pace: 50, lead: 0.3, follow: 20 }; // seconds; metres; metres per second; seconds it aims ahead of you; metres per second it can keep up with
 export const DIVE = { wind: 0.8, sign: 0.52, fall: 0.2, stuck: 0.7, radius: 5, up: 13 };
 export const SPIRAL = { wind: 0.7, time: 2.8, every: 0.09, rate: 1.35, life: 3 };
@@ -22,6 +22,10 @@ const FLOWER = { wind: 0.6, volleys: 4, every: 0.45, petals: 5, count: 25, sprea
 const MIMIC = { wind: 0.5, shots: 4, every: 0.45, pellets: 11, spread: 0.15 };
 const GHOSTS = 7, LINGER = 0.07, SPARED = 0.7; // for copies: ghosts passed on, seconds a cut goes on counting, and seconds your parry holds before the host agrees
 const RING = 2.5;                   // metres from where it lands that its ring of petals starts, or all of them would hit whoever is under it
+// Your parry against it. Each punch adds 1 to how well it knows your rhythm, and that wears off at `calms` per second. A punch
+// thrown while it is over `wise` fools nobody: no heal, its blade goes on, and what you send back it bats at you, `most` times.
+// Any other punch is a real parry: a shot does `share` of what it does to others, and all of them together `cap` at most.
+export const RALLY = { wise: 1, calms: 0.75, share: 0.5, cap: 160, most: 4 };
 const REEL = 1.5;                   // seconds it is wide open after you parry its blade
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -56,6 +60,7 @@ export class Oopsie {
     this.lastMove = ''; this.moves = 0; this.wait = 0.8;
     this.swing = this.felt = 0;      // the number of its last cut, and of the last one you felt
     this.blinks = 0; this.linger = 0; this.spared = 0;
+    this.rhythm = 0; this.punch = null; // your own punches: see RALLY
     this.enter('intro');
   }
   get tempo() { return this.tempoBase * (this.cornered ? 1.35 : this.enraged ? 1.25 : 1); }
@@ -227,7 +232,7 @@ export class Oopsie {
   }
   /** Its blade, against your own player. Each cut hits you once. */
   harm(dt, player) {
-    this.linger -= dt; this.spared -= dt;
+    this.linger -= dt; this.spared -= dt; this.rhythm = Math.max(0, this.rhythm - RALLY.calms * dt);
     if (!(this.slashing || this.linger > 0) || this.spared > 0 || this.felt === this.swing || far(this.centre(), chest(player)) >= CUT.reach) return;
     this.felt = this.swing;
     this.api.hurt(DAMAGE.cut * this.power, this, { shove: 9 });
@@ -373,9 +378,25 @@ export class Oopsie {
     this.enter('dying');
     return true;
   }
+  /** You throw a punch. Every computer keeps count for its own player. */
+  punched() { this.punch = { wise: this.rhythm > RALLY.wise, left: RALLY.cap, bats: RALLY.most }; this.rhythm++; }
+  /** One of its own shots comes back, from this punch. Returns the damage it does; 'bat' when it sends it on to you, and 0 when it just swats it. */
+  rally(punch, damage) {
+    if (punch.wise) return punch.bats-- > 0 ? 'bat' : 0;
+    const n = Math.min(damage * RALLY.share, punch.left);
+    punch.left -= n;
+    return n;
+  }
+  /** Straight back at whoever sent it. */
+  bat(player) {
+    if (!this.open) return;
+    const from = this.hand(), c = chest(player);
+    this.shoot('batted', from, unit(c.x - from.x, c.y - from.y, c.z - from.z));
+    this.api.say('wise');
+  }
   /** Your fist meets its blade. Returns where, or null. */
   parried(eye, aim) {
-    if (this.state !== 'cuts' || !this.live) return null;
+    if (this.state !== 'cuts' || !this.live || this.punch?.wise) return null;
     const c = this.centre(), to = unit(c.x - eye.x, c.y - eye.y, c.z - eye.z);
     if (far(c, eye) > 5.6 || to.x * aim.x + to.y * aim.y + to.z * aim.z < 0.3) return null;
     this.stopped();
