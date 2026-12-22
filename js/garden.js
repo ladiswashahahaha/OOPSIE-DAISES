@@ -63,7 +63,7 @@ export class Garden {
     const { $ } = this;
     this.build = build; this.offers = { ...offer(build), swap: offerWeapons(build) }; this.picked = 0; this.chosen = null; this.done = {};
     $('garden').hidden = false; $('gardenmain').hidden = true;
-    $('gardenwave').textContent = `Wave ${wave} survived. Pick one body part, one weapon mod and one special item. New weapons are optional.`;
+    $('gardenwave').textContent = `Wave ${wave} survived. Pick a body part, a weapon mod and an item. New weapons are optional.`;
     $('gardennote').textContent = '';
     this.garage.open(build.levels, build.loadout); this.showGuns(build.loadout, build.levels);
     this.fill();
@@ -180,7 +180,7 @@ export class Garden {
   explain(kind, id) {
     const box = this.$(AREAS[kind]).querySelector('.explain'), u = byId[id ?? this.done[kind]];
     box.classList.toggle('empty', !u);
-    if (!u) { box.replaceChildren(el('p', '', { body: 'Press a part of your body.', weapon: 'Press a mod for one of your guns.', equipment: 'Press an item.', swap: 'Swap one for the weapon you have in its slot, or keep what you have.' }[kind])); return; }
+    if (!u) { box.replaceChildren(el('p', '', { body: 'Press a part of your body.', weapon: 'Press a mod for one of your guns.', equipment: 'Press an item.', swap: 'Trade one in, or keep what you have.' }[kind])); return; }
     const facts = el('dl');
     for (const f of this.done[kind] ? this.fitted[kind] : kind === 'swap' ? this.build.compareSwap(u.id) : this.build.compare(u.id)) {
       const change = el('dd');
@@ -189,7 +189,7 @@ export class Garden {
     }
     const parts = [el('h3', '', u.name), ...(kind === 'equipment' ? [] : [el('p', '', u.text)]), facts];
     const swap = kind === 'swap', asleep = swap ? this.build.asleep(u.id) : [];
-    if (asleep.length) parts.push(el('p', 'asleep', `Does nothing on this one: ${asleep.join(', ')}.`));
+    if (asleep.length) parts.push(el('p', 'asleep', `No use here: ${asleep.join(', ')}`));
     if (this.done[kind]) parts.push(el('strong', 'installed', swap ? 'Yours' : 'Installed'));
     else { const b = el('button', 'confirm', swap ? `Replace ${weapon[this.build.loadout[u.slot]].name}` : 'Confirm'); b.addEventListener('click', () => this.confirm()); parts.push(b); }
     box.replaceChildren(...parts);
@@ -232,7 +232,7 @@ export class Garden {
     garage.update(dt);
     const busy = !!garage.job, spots = Object.entries(this.buttons.body).map(([id, b]) => ({ b, ...garage.marker(id) }));
     // Names go to the side their part is on, spread out so they never sit on top of each other.
-    const middle = box.left + box.width / 2, reach = Math.min(box.width * 0.31, box.height * 0.6), order = Object.keys(this.buttons.body);
+    const middle = box.left + box.width / 2, reach = Math.min(box.width * 0.29, box.height * 0.6), order = Object.keys(this.buttons.body);
     spots.forEach((s, i) => {
       const side = ['head', 'torso', 'arms', 'feet', 'compost'].includes(order[i]) ? 1 : -1, x = s.x * innerWidth, y = s.y * innerHeight;
       const at = middle + side * reach, clamp = Math.max(box.left + 6, Math.min(box.right - 6, at));

@@ -182,9 +182,9 @@ export class Build {
   asleep(id) { return MODS.filter((m) => m.gun === weapon[id].slot && this.level(m.id) && !fits(m, this.with(id))).map((m) => m.name); }
 }
 function gunFacts(g) {
-  if (g.air) return [['Charges', g.clip], ['Refill on the ground', seconds(g.air.refillGround)], ['Refill in the air', seconds(g.air.refillAir)]];
+  if (g.air) return [['Charges', g.clip], ['Refill, ground', seconds(g.air.refillGround)], ['Refill, air', seconds(g.air.refillAir)]];
   const each = `${Math.round(g.damage * 10) / 10}`;
-  return [['Damage', g.pellets > 1 ? `${g.pellets} \u00d7 ${each}` : each], rounds(g), ['Shots', g.clip], ['Reload', seconds(g.reload)]];
+  return [['Damage', g.pellets > 1 ? `${g.pellets} \u00d7 ${each}` : each], ['Per second', (1 / g.delay).toFixed(1)], ['Shots', g.clip], ['Reload', seconds(g.reload)]];
 }
 
 function some(list, count, random) {

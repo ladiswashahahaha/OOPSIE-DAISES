@@ -9,7 +9,7 @@ import { GUNS } from './guns.js';
 import { Arsenal } from './arsenal.js';
 import { ArsenalView } from './arsenalview.js';
 import { PIXEL } from './gunmodels.js';
-import { BOSS_EVERY, GARDEN_EVERY } from './waves.js';
+import { BOSS_EVERY, GARDEN_EVERY, waveTrack } from './waves.js';
 import { ViewModel } from './viewmodel.js';
 import { PlayerFigure } from './playermodel.js';
 import { loadArt } from './art.js';
@@ -24,6 +24,7 @@ import { Controls, makeTabs } from './menu.js';
 import { actionFor } from './keybinds.js';
 import { Fist, punchHits, swingPose, PUNCH, PARRY } from './punch.js';
 import { Dials } from './dials.js';
+import { GunPanel, Poster, Sway } from './display.js';
 import { Build } from './upgrades.js';
 import { Gadgets } from './gadgets.js';
 import { GadgetView } from './gadgetview.js';
@@ -118,14 +119,15 @@ hand.add(muzzleFlash);
 const figure = new PlayerFigure(art.guns);
 figure.root.visible = false;
 scene.add(figure.root);
-const portrait = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(30, 1, 0.1, 20), figure: new PlayerFigure(art.guns), canvas: $('portrait'), body: createPlayer({ x: 0, y: 0, z: 0 }) };
+const portrait = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(30, 1, 0.1, 20), figure: new PlayerFigure(art.guns), backdrop: new THREE.Color('#2a0b12'), stand: new THREE.PerspectiveCamera(30, 1, 0.1, 20), body: createPlayer({ x: 0, y: 0, z: 0 }) };
 {
   const light = new THREE.DirectionalLight('#ffe2c4', 3.6);
   light.position.set(-2, 3, 3);
-  portrait.scene.background = new THREE.Color('#2a0b12');
   portrait.scene.add(new THREE.HemisphereLight('#c9bcff', '#ff5a30', 2.4), light, portrait.figure.root);
   portrait.camera.position.set(0, 1.5, 2.05);
   portrait.camera.lookAt(0, 1.4, 0);
+  portrait.stand.position.set(0, 1.5, 4.1); // in the menu: from the knees up, standing in the arena
+  portrait.stand.lookAt(0, 1.32, 0);
 }
 
 // ---------- The Garden: upgrades between waves ----------
@@ -197,7 +199,9 @@ function defeated(kind) {
   if (mode === 'waves') { gadgets.killed(); foundPages(story.beaten(kind)); }
   if (!progress.add(kind)) return;
   const toast = $('toast');
-  toast.replaceChildren('New in the Index: ', Object.assign(document.createElement('b'), { textContent: ENTRIES.find((e) => e.kind === kind).name }));
+  const note = document.createElement('span');
+  note.append('New in the Index: ', Object.assign(document.createElement('b'), { textContent: ENTRIES.find((e) => e.kind === kind).name }));
+  toast.replaceChildren(note);
   toast.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none', offset: 0.06 }, { opacity: 1, transform: 'none', offset: 0.92 }, { opacity: 0, transform: 'none' }], 4500);
 }
 
@@ -220,7 +224,7 @@ function stepPages() {
 let daisyStage = null;
 /** The picture that goes with a page. name: 'player', 'daisy', 'fortress' or an enemy from the Index. */
 function takePhoto(name, canvas) {
-  if (name === 'player') { portrait.figure.update(portrait.body, { yaw: Math.PI + 0.35, gun }, 0, 1); drawPicture(portrait.scene, portrait.camera, canvas); return; }
+  if (name === 'player') { portrait.figure.update(portrait.body, { yaw: Math.PI + 0.35, gun }, 0, 1); portrait.scene.background = portrait.backdrop; drawPicture(portrait.scene, portrait.camera, canvas); portrait.scene.background = null; return; }
   if (name === 'fortress') { // whatever the Lantern has put together today
     const eyes = new THREE.PerspectiveCamera(48, 1, 0.1, 900);
     eyes.position.set(74, 30, 74); eyes.lookAt(0, 0, 0);
@@ -244,6 +248,8 @@ function takePhoto(name, canvas) {
   bestiary.picture(ENTRIES.find((e) => e.kind === name), canvas, 0, 1, 0.25);
 }
 
+const poster = new Poster();
+let posterFrame = 0; // the poster moves a little choppily, which suits it and saves work
 let speedView = 0; // the view widens as you go faster
 function applyView() {
   // The setting is side to side on a 16:9 screen; three.js wants top to bottom.
@@ -252,6 +258,9 @@ function applyView() {
   camera.updateProjectionMatrix();
 }
 function applySettings() {
+  // Menus and displays are drawn for a 1280 by 720 window and grow or shrink with any other.
+  document.documentElement.style.setProperty('--ui', Math.max(0.6, Math.min(3, innerWidth / 1280, innerHeight / 720)));
+  portrait.stand.aspect = innerWidth / innerHeight; portrait.stand.updateProjectionMatrix();
   camera.aspect = handCamera.aspect = innerWidth / innerHeight;
   screen.setSize(innerWidth, innerHeight, settings.pixels);
   applyView();
@@ -261,6 +270,7 @@ function applySettings() {
 const resize = applySettings;
 addEventListener('resize', resize);
 resize();
+takePhoto('daisy', $('postcard'));
 
 // ---------- Game state ----------
 let map, arena, player, previous, fallLimit;
@@ -334,7 +344,7 @@ const begin = {
 function endRun() {
   const { wave, kills, startWave } = battle;
   const full = startWave === 1, old = best;
-  if (full && wave > best) { best = wave; try { localStorage.setItem('oopsie-best-wave', best); } catch { /* fine */ } }
+  if (full && wave > best) { best = wave; showBest(); try { localStorage.setItem('oopsie-best-wave', best); } catch { /* fine */ } }
   loadMap(map.boss ? randomSeedName() : map.seed);
   document.exitPointerLock?.();
   setPlaying(false);
@@ -347,6 +357,8 @@ function endRun() {
 }
 let best = 0;
 try { best = Number(localStorage.getItem('oopsie-best-wave')) || 0; } catch { /* fine */ }
+function showBest() { $('best').textContent = best ? `Best: wave ${best}` : ''; }
+showBest();
 // Runs from before the Index existed: getting past wave 10 meant beating the Demolisher.
 if (best > BOSS_EVERY && !progress.unlocked('demolisher')) progress.add('demolisher');
 for (const e of ENTRIES) if (e.boss && progress.unlocked(e.kind)) story.beaten(e.kind); // bosses beaten before there were pages
@@ -407,13 +419,12 @@ function hurtPlayer(amount, from, { burn = false, shove = 0, raw = false } = {})
 
 // ---------- Input ----------
 // Which key does what is up to the player: see keybinds.js for the list and menu.js for changing it.
-$('guns').append(...GUNS.map(() => document.createElement('li')));
 /** Shows the player's own keys on the in-game display. */
 function showKeys() {
   // Runs once while `controls` is still being made, before there is anything to show.
   queueMicrotask(() => {
-    guns.forEach((g, i) => { $('guns').children[i].textContent = `${controls.binds[`gun${i + 1}`].some(Boolean) ? controls.keyFor(`gun${i + 1}`) : ''}  ${g.name}`; });
-    $('punchkey').textContent = `${controls.binds.punch.some(Boolean) ? controls.keyFor('punch') : ''}  Punch / parry`;
+    const key = (id) => (controls.binds[id].some(Boolean) ? controls.keyFor(id) : '');
+    gunPanel.carry(guns, guns.map((_, i) => key(`gun${i + 1}`)), key('punch'));
     $('newmapkey').textContent = controls.keyFor('newmap');
   });
 }
@@ -498,7 +509,7 @@ document.addEventListener('pointerlockchange', () => {
   }
   setPlaying(locked);
 });
-const tabs = makeTabs((id) => { controls.cancel(); if (id === 'index') bestiary.fill(); if (id === 'story') storyTab.open(); });
+const tabs = makeTabs((id) => { controls.cancel(); $('menu').dataset.tab = id; if (id === 'index') bestiary.fill(); if (id === 'story') storyTab.open(); });
 $('newmap').addEventListener('click', () => loadMap(randomSeedName()));
 $('seedform').addEventListener('submit', (e) => { e.preventDefault(); loadMap($('seed').value.trim() || randomSeedName()); });
 
@@ -902,7 +913,7 @@ function watchFall(dt) {
   backdrop.sky.position.copy(camera.position);
 }
 
-const dials = new Dials($);
+const dials = new Dials($), gunPanel = new GunPanel(art.guns, $), sway = new Sway(...document.querySelectorAll('.bottom-left, .bottom-right'));
 const shown = {};
 function show(id, value, apply) { if (shown[id] !== value) { shown[id] = value; apply(value); } }
 function updateHud(dt) {
@@ -911,12 +922,9 @@ function updateHud(dt) {
   show('popped', mode === 'waves' ? battle.kills : popped, (v) => { $('popped').textContent = v; });
   show('oopsies', oopsies, (v) => { $('oopsies').textContent = v; });
   dials.update({ health, maxHealth: build.stats.maxHealth, burning, speed: speed * 3.6 }, dt);
-  show('ammo', reloadTime > 0 ? 'RELOADING' : `${Math.floor(ammo[gun])}/${guns[gun].clip}`, (v) => {
-    const [now, clip] = v.split('/');
-    $('ammo').replaceChildren(clip ? now : Object.assign(document.createElement('small'), { textContent: now }), clip ? Object.assign(document.createElement('small'), { textContent: ` / ${clip}` }) : '');
-  });
+  gunPanel.update(guns, gun, ammo[gun], reloadTime > 0 ? 1 - reloadTime / guns[gun].reload : null);
+  sway.update(yaw, pitch, player.vy, dt);
   showGear();
-  show('gun', gun, (v) => [...$('guns').children].forEach((li, i) => li.classList.toggle('on', i === v)));
   show('gap', Math.round(4 + (guns[gun].spread ?? 0.05) * 260 + recoil * 7), (v) => $('crosshair').style.setProperty('--gap', `${v}px`));
   show('lines', Math.round(Math.max(0, Math.min(1, (speed - 13) / 18)) * 20) / 40, (v) => { $('speedlines').style.opacity = v; });
 }
@@ -942,12 +950,15 @@ function showGear() {
 const marks = Array.from({ length: 3 }, () => { const m = document.createElement('i'); $('marks').append(m); return m; });
 const spot = new THREE.Vector3();
 function showBattle() {
-  show('wave', battle.wave, (v) => { $('wave').textContent = v; });
+  show('wave', battle.wave, (v) => {
+    $('wave').textContent = `WAVE ${v}`;
+    $('track').replaceChildren(...waveTrack(v).map((className) => Object.assign(document.createElement('li'), { className })));
+  });
   show('left', battle.phase === 'fight' ? `${battle.left} left` : battle.phase === 'calm' ? 'Get ready' : battle.left && battle.phase === 'boss' ? `${battle.left} left` : '', (v) => { $('left').textContent = v; });
   const { boss } = battle;
   show('boss', !!boss && boss.state !== 'gone' && (boss.state !== 'intro' || boss.clock > 5.8), (v) => { $('boss').hidden = !v; });
   show('bosskind', boss ? map.boss : null, (v) => { if (v) { $('bossname').textContent = BOSSES[v].name; $('bossline').textContent = BOSSES[v].line; } $('boss').dataset.kind = v; });
-  if (boss) show('bosshealth', boss.health / boss.maxHealth, (v) => { $('bosshealth').style.transform = `scaleX(${v})`; });
+  if (boss) show('bosshealth', boss.health / boss.maxHealth, (v) => { $('bosshealth').style.transform = $('bosslost').style.transform = `scaleX(${v})`; });
   // Point out the last few, so nobody has to search the map for them.
   const last = battle.queue.length || battle.list.length > 3 ? [] : battle.list;
   marks.forEach((m, i) => {
@@ -992,7 +1003,7 @@ function advance(dt) {
     camera.position.set(Math.sin(time * 0.08) * 78, 34, Math.cos(time * 0.08) * 78);
     camera.lookAt(0, 0, 0);
     figure.root.visible = false;
-    if (tabs.current === 'play') portrait.figure.update(portrait.body, { yaw: Math.PI + 0.25 + Math.sin(time * 0.5) * 0.5, gun }, dt, time);
+    if (tabs.current === 'play') { portrait.figure.update(portrait.body, { yaw: Math.PI + 0.25 + Math.sin(time * 0.5) * 0.5, gun }, dt, time); poster.update(dt, time); }
     if (tabs.current === 'index') bestiary.update(dt, time);
     backdrop.sky.position.copy(camera.position);
     if (mode === 'practice') targets.update(dt, time, camera.position);
@@ -1022,10 +1033,16 @@ function render() {
     screen.setImpact(parryFlash > PARRY.stop - 0.035 ? 2 : 1, on ? Math.max(0.25, Math.min(0.75, (v.x + 1) / 2)) : 0.5, on ? Math.max(0.25, Math.min(0.75, (v.y + 1) / 2)) : 0.5);
   } else screen.setImpact(0);
   if (garden.inside) { screen.begin(); renderer.render(garden.garage.scene, garden.garage.camera); screen.end(); return; }
-  if (!playing && !gardening && tabs.current === 'play') drawPicture(portrait.scene, portrait.camera, portrait.canvas);
+  const inMenu = !playing && !gardening && tabs.current === 'play';
+  if (inMenu && ++posterFrame % 3 === 0) drawPicture(poster.scene, poster.camera, $('poster'));
   screen.begin();
   renderer.render(scene, camera);
   if ((playing || gardening) && outTime <= 0) { renderer.clearDepth(); renderer.render(handScene, handCamera); }
+  if (inMenu) { // your character, standing between the menu and the map
+    const { stand } = portrait;
+    stand.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.12, 0, innerWidth, innerHeight);
+    renderer.clearDepth(); renderer.render(portrait.scene, stand);
+  }
   screen.end();
 }
 

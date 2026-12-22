@@ -10,6 +10,7 @@ const TOSS = { speed: 26, lift: 4 };
 const HOOK = { speed: 27, time: 1.7, close: 2.4, heavy: 1.5 }; // heavy: enemies weighing more than this pull you instead
 const DASH = { time: 0.26, grace: 0.32 };
 const SLOW = 0.35;                                            // how fast things still move in molasses
+const OPENING = { tulip: 'tulipOpen', jar: 'jarBreak', shroom: 'shroomGrow' };
 const SHROOMS = 2;                                            // more than this and the oldest one wilts
 
 const size = (v) => Math.hypot(v.x, v.y, v.z);
@@ -264,7 +265,7 @@ export class Arsenal {
   grow(kind, g, at, normal) {
     if (kind === 'shroom') { const mine = this.fields.filter((f) => f.kind === 'shroom'); if (mine.length >= SHROOMS) mine[0].left = 0; }
     this.fields.push({ kind, g, x: at.x, y: at.y, z: at.z, normal, age: 0, left: g.air.hold, radius: g.air.range, met: new Map() });
-    this.game.sound(kind === 'jar' ? 'jarBreak' : kind === 'tulip' ? 'tulipOpen' : 'shroomGrow', at);
+    this.game.sound(OPENING[kind], at);
     return false;
   }
   tulip(s, dt) { const met = this.fly(s, dt); return met || s.age > 0.9 ? this.grow('tulip', s.g, met ? along(met.at, met.normal, 1.1) : s, { x: 0, y: 1, z: 0 }) : true; }

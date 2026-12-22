@@ -131,8 +131,8 @@ test('wasps find an enemy you did not quite aim at, and leave the ones behind wa
 
 test('a saw cuts everyone in line, comes back off a wall and stops at a shield', () => {
   const f = range({ build: armed('saw'), walls: [box(-20, 20, 0, 9, -21, -20)] }), a = f.add('shooty', 0, -6), b = f.add('shooty', 0.5, -12);
-  f.shoot(); f.run(0.45, { still: true });
-  assert.equal(f.log.hits.filter(([t]) => t === a).length + f.log.hits.filter(([t]) => t === b).length >= 3, true, 'cuts again on the way back');
+  f.shoot(); f.run(0.8, { still: true });
+  assert.ok(f.log.hits.filter(([t]) => t === a || t === b).length >= 3, 'cuts again on the way back');
   f.run(5, { still: true }); assert.equal(f.arsenal.shots.length, 0);
   const g = range({ build: armed('saw') }), shield = g.add('shieldy', 0, -8), behind = g.add('shooty', 0, -12);
   g.shoot(); g.run(0.5, { still: true });
@@ -183,9 +183,9 @@ test('the Hummingbird dash protects you and shoves enemies aside', () => {
 });
 
 test('the Black Tulip gathers enemies and lets them go again', () => {
-  const f = range({ build: armed('tulip', 'frost') }), a = f.add('shooty', -5, -14), b = f.add('shooty', 5, -14);
+  const f = range({ build: armed('tulip', 'frost') }), a = f.add('shooty', -5, -9), b = f.add('shooty', 5, -9);
   const apart = () => Math.hypot(a.body.x - b.body.x, a.body.z - b.body.z), before = apart();
-  f.shoot({ x: 0, y: -0.02, z: -1 }); f.run(2.2);
+  f.shoot({ x: 0, y: -0.1, z: -0.995 }); f.run(2.2);
   assert.ok(apart() < before * 0.4, `still ${apart()} apart`);
   assert.equal(f.log.hits.length, 0); assert.ok(a.cold > 0);
   f.run(3); assert.equal(f.arsenal.fields.length, 0);

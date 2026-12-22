@@ -114,7 +114,8 @@ export class ArsenalView {
         d.position.lerpVectors(muzzle, this.to, (i + 0.5) / LINKS);
         const sway = Math.sin((i / LINKS) * Math.PI) * 0.12;
         d.position.y += Math.sin(i * 1.3 + time * 20) * sway; d.position.x += Math.cos(i * 1.7 + time * 17) * sway;
-        d.lookAt(this.to); d.scale.set(i % 3 ? 1 : 2.6, i % 3 ? 1 : 0.6, (far / LINKS) * (i % 3 ? 1.1 : 0.7)); d.updateMatrix();
+        const wide = Math.min(1, 0.15 + (i / LINKS) * Math.min(1, far / 12) * 2.5); // thin close to your eyes
+        d.lookAt(this.to); d.scale.set((i % 3 ? 1 : 2.6) * wide, (i % 3 ? 1 : 0.6) * wide, (far / LINKS) * (i % 3 ? 1.1 : 0.7)); d.updateMatrix();
         this.vine.setMatrixAt(i, d.matrix);
       }
       this.vine.instanceMatrix.needsUpdate = true;
