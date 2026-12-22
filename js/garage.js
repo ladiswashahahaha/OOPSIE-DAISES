@@ -199,6 +199,7 @@ export class Garage {
     if (holds(what)) return who.figure.joints.gun.localToWorld(into.set(0, 0, 0.45));
     if (what.kind === 'body') { const [joint, at] = SPOTS[what.id]; return who.figure.joints[joint].localToWorld(into.set(...at)); }
     if (what.id === 'perfume' || what.id === 'bee') { const count = Math.max(0, (who.shown?.[what.id] ?? 1) - 1), s = floatSpot(what.id === 'bee' ? 'bee' : 'bottle', Math.min(2, count), this.time, who.body, who.facing, CLOSE); return into.set(s.x, s.y, s.z); }
+    if (what.id === 'whatsapp') { const s = floatSpot('chat', 0, this.time, who.body, who.facing, CLOSE); return into.set(s.x, s.y, s.z); }
     if (what.id === 'petals') return into.set(who.body.x, who.body.y + 0.35, who.body.z + 0.8);
     const [m] = who.outfit.latest(what.id, 1);
     return m ? m.children[0].getWorldPosition(into) : into.set(who.body.x, who.body.y + 1, who.body.z);
@@ -240,7 +241,7 @@ export class Garage {
     m.armed = Math.max(0, Math.min(1, m.armed + (holds(job) ? dt : -dt) * 4));
     if (holds(job)) m.gun = job.slot;
     m.figure.update(m.body, { yaw: m.facing + Math.sin(time * 0.4 + m.id * 2) * 0.12, pitch: up * 0.25, gun: m.gun, armed: smooth(m.armed) }, dt, time + m.id * 1.7);
-    m.floats.update(dt, { time: time + m.id, bottles: Array(count('perfume')).fill(1), stings: Array(count('bee')).fill(0), petals: +(count('petals') > 0) }, m.body, m.facing, CLOSE);
+    m.floats.update(dt, { time: time + m.id, bottles: Array(count('perfume')).fill(1), stings: Array(count('bee')).fill(0), petals: +(count('petals') > 0), mail: +(count('whatsapp') > 0) }, m.body, m.facing, CLOSE);
     m.figure.root.updateWorldMatrix(true, true);
     m.working = 0;
     if (!job) return;
@@ -329,7 +330,7 @@ export class Garage {
     const shown = this.shown ?? this.levels, count = (id) => Math.min(3, shown[id] ?? 0);
     const pulse = 0.16 + 0.16 * Math.sin(time * 7);
     if (this.chosen && !job) this.outfit.flash(this.chosen.id, pulse);
-    this.floats.update(dt, { time, bottles: Array(count('perfume')).fill(1), stings: Array(count('bee')).fill(0), petals: +(count('petals') > 0) }, body, this.facing, CLOSE);
+    this.floats.update(dt, { time, bottles: Array(count('perfume')).fill(1), stings: Array(count('bee')).fill(0), petals: +(count('petals') > 0), mail: +(count('whatsapp') > 0) }, body, this.facing, CLOSE);
     figure.root.updateWorldMatrix(true, true);
     for (const m of this.mates) this.stepMate(m, dt);
 
