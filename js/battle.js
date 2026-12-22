@@ -7,7 +7,7 @@ import { Horde, BLAST } from './enemies.js';
 import { HordeView, SHOT_COLOURS } from './enemymodels.js';
 import { Demolisher } from './demolisher.js';
 import { DemolisherView } from './bossmodel.js';
-import { waveSpec, waveEnemies, waveTheme } from './waves.js';
+import { GARDEN_EVERY, waveSpec, waveEnemies, waveTheme } from './waves.js';
 import { buildLavaPit } from './lavapit.js';
 import { Devourer } from './devourer.js';
 import { DevourerView } from './devourermodel.js';
@@ -24,6 +24,8 @@ import { Returned, PARRY } from './punch.js';
 import { traceable } from './retro.js';
 import { Cutscene } from './cutscene.js';
 import { Entrances } from './entrances.js';
+import { Events } from './events.js';
+import { EventView } from './eventview.js';
 
 const CALM = 4;          // seconds between waves
 const FADE = 0.45;       // seconds to go dark before moving to another arena
@@ -61,6 +63,7 @@ export class Battle {
     this.on = false; this.horde = null; this.boss = null; this.returned = new Returned();
     this.dream = new Nightmare(this, game); this.dreamView = new NightmareView(scene);
     this.fallout = new Fallout(this);
+    this.events = new Events(this, game); this.eventView = new EventView(scene, game.sheet);
     this.scene = new Cutscene(); this.entrances = new Entrances(this, game, BOSSES);
     this.link = null;    // to the other computers, when playing with friends
     this.by = 0;         // whose doing it is, while showing something a friend did
@@ -91,6 +94,7 @@ export class Battle {
         game.title(BOSSES[kind].beaten, `Wave ${wave} survived`);
       },
       dream: (what, ...args) => { if (!TOLD.has(what)) return; this.phase = 'dream'; this.dream[what](...args); },
+      event: (what, ...args) => this.events.hear(what, ...args),
       forgiven: () => {
         this.kills++;
         game.title(BOSSES.oopsie.beaten, 'You can wake up now');
@@ -158,7 +162,7 @@ export class Battle {
 
   // ---------- The run ----------
   start(wave, map) {
-    this.on = true; this.kills = 0; this.wave = wave; this.startWave = wave; this.cleared = 0;
+    this.on = true; this.events.reset(); this.kills = 0; this.wave = wave; this.startWave = wave; this.cleared = 0;
     this.arrive(map);
     this.calm(1.5);
   }
@@ -168,7 +172,7 @@ export class Battle {
     this.arrive(map);
   }
   stop() {
-    this.on = false; this.phase = null; this.horde = null; this.boss = null; this.queue = []; this.fallout.clear();
+    this.on = false; this.phase = null; this.horde = null; this.boss = null; this.queue = []; this.fallout.clear(); this.events.reset(); this.eventView.update(this.events, 0, 0);
     this.view.clear(); for (const v of Object.values(this.bossViews)) v.update(null, 0, 0);
     this.returned.list = []; this.effects.showReturned([]);
     this.dream.clear(); this.dreamView.clear(); this.scene.clear(); this.entrances.met = null;
@@ -179,6 +183,7 @@ export class Battle {
   freshArena(kind) { return BOSSES[kind].arena(); }
   /** Called for every new arena. */
   arrive(map) {
+    this.events.clear();
     this.map = map;
     this.sparks = map.dream ? ROT : map.sea === 'acid' ? ACID : EMBERS;
     this.nav = map.nav ??= new Nav(map);
@@ -214,11 +219,16 @@ export class Battle {
     this.share('sound', 'clear');
     if (Math.random() < NIGHTMARE.chance) { this.phase = 'dream'; this.dream.share('begin'); } else this.carryOn();
   }
-  /** On to the next wave, or the Garden first. */
+  /** On to the next wave, or the Garden or an event first. */
   carryOn() {
+    const done = this.wave - 1;
     this.calm(CALM);
-    this.share('cleared', this.wave - 1);
+    this.share('cleared', done);
+    if (!this.map.boss && this.events.due(done, done % GARDEN_EVERY !== 0)) this.startEvent();
   }
+  /** kind: from EVENTS in events.js, or nothing for a surprise. */
+  startEvent(kind) { this.phase = 'event'; this.events.begin(kind); }
+  eventOver() { this.calm(CALM); }
   /** Straight into the nightmare, from the Index. */
   startNightmare(map) { this.start(1, map); this.phase = 'dream'; this.dream.begin(true); }
   bossBeaten() {
@@ -242,6 +252,7 @@ export class Battle {
     this.entrances.meet(); this.scene.step(dt);
     const player = this.game.player(), yours = this.link?.out || this.scene.holds ? NOBODY() : player; // what can still hit you
     if (player.grounded && !player.support?.hazard) Object.assign(this.footing, { x: player.x, y: player.y, z: player.z });
+    this.events.step(dt);
     if (this.link?.guest) {
       if (this.dream.phase) { this.dream.step(dt); if (this.dream.holds) return; }
       this.link.step(dt); this.returned.step(dt, this, this.map.solids, (shot, hit) => this.landReturned(shot, hit)); this.each(() => this.own(dt, yours));
@@ -337,19 +348,20 @@ export class Battle {
   }
 
   // ---------- What the guns need (the practice daisies offer the same) ----------
-  get list() { return this.horde?.list ?? []; }
+  get list() { return this.events.on ? [...(this.horde?.list ?? []), ...this.events.list] : this.horde?.list ?? []; }
   /** What a parried shot looks for: every enemy, and a boss small enough to miss. */
   get marks() { return this.boss?.small && this.boss.alive ? [...this.list, this.boss] : this.list; }
   /** The boss itself, for something that hits it wherever it is. Not while it is still arriving. */
   get heart() { const b = this.boss; return b?.alive && b.state !== 'intro' && b.open !== false ? b.worms?.[0] ?? b : null; }
   hit(o, d, far, withShots) {
     const a = this.horde.hit(o, d, far, withShots), b = this.boss?.hit(o, d, a?.t ?? far);
-    return b ?? a;
+    return this.events.hit(o, d, b?.t ?? a?.t ?? far) ?? b ?? a;
   }
   /** The air blaster went off: some bosses care. */
   airBlast(from, aim) { if (this.link?.guest) this.link.airBlast(from, aim); else this.boss?.airBlast?.(from, aim); }
   centre(t) { if (t.boss || t.look) return t; if (t.centre) return t.centre(); return t === this.boss ? t.place({ x: 0, y: 14, z: 7 }) : this.horde.centre(t); }
   damage(t, amount) {
+    if (t.event) return this.events.strike(t, amount);
     if (this.link?.guest && !t.look) return this.link.damage(t, amount);
     if (t.boss) return t.boss.damage(amount, t); // one part of a boss
     if (t === this.boss) return t.damage(amount);
@@ -372,7 +384,7 @@ export class Battle {
     return true;
   }
   shove(e, dir, force) {
-    if (!e.body) return;
+    if (!e.body || e.event) return;
     e.flash = 0.12;
     if (this.link?.guest) { this.link.shove(e, dir, force); return; }
     e.leap = null;
@@ -383,11 +395,12 @@ export class Battle {
   /** A plain push, for bullets. */
   /** Puts an enemy somewhere else. */
   warp(e, { x, y, z }) {
+    if (e.event) return; // a daisy stays in its patch
     if (this.link?.guest) this.link.warp(e, { x, y, z });
     e.leap = null;
     Object.assign(e.body, { x, y, z, grounded: false, support: null, flight: null });
   }
-  push(e, x, y, z) { if (this.link?.guest) this.link.push(e, x, y, z); else pushPlayer(e.body, x, y, z); }
+  push(e, x, y, z) { if (e.event) return; if (this.link?.guest) this.link.push(e, x, y, z); else pushPlayer(e.body, x, y, z); }
 
   // ---------- Punched and parried ----------
   echoes = 0; // how many smaller shots follow each one you send back
@@ -433,6 +446,7 @@ export class Battle {
     this.effects.showReturned(this.returned.list, dt);
     this.view.update(this.horde, dt, time);
     this.dreamView.update(this.dream, dt, time);
+    this.eventView.update(this.events, dt, time);
     for (const [kind, v] of Object.entries(this.bossViews)) v.update(this.map.boss === kind ? this.boss : null, dt, time);
     if (this.boss && this.map.boss !== 'oopsie' && this.boss.up < 1 && this.boss.state !== 'hidden') { // boiling lava while it moves
       for (let i = 0; i < 3; i++) {

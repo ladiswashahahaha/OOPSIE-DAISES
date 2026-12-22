@@ -20,7 +20,7 @@ JavaScript modules in files opened that way.
 | `js/sections.js` | The 16 handcrafted islands (centrepieces, sides, corners) and 4 kinds of bridge, with the one rule for adding more |
 | `js/mapgen.js` | The plan every map follows: landmark in the middle, matching halves, and how high each island hangs |
 | `js/player.js` | Movement. Speeds, jump height and slide are in `TUNING` at the top |
-| `js/guns.js` | All 28 weapons, about nine for each slot: damage, fire rate, clip size, knockback and recharge times |
+| `js/guns.js` | All 28 weapons, about nine for each slot: damage, fire rate, clip size, knockback and recharge times. `SPECIALS` are the ten guns only the shop has, with their price |
 | `js/arsenal.js`, `js/arsenalview.js` | How the weapons that don't fire plain bullets work (wasps, saws, lightning, fire and the gadgets), and how they are drawn |
 | `js/nuke.js` | The mushroom cloud of the Atom Blossom, the nuclear bomb |
 | `js/fallout.js` | What that bomb does to a fight: the whole wave goes, also whoever was still on the way |
@@ -38,6 +38,8 @@ JavaScript modules in files opened that way.
 | `js/upgrades.js` | The Garden: every upgrade, what each level does, and what is on offer after a wave |
 | `js/gadgets.js`, `js/gadgetview.js` | How the special equipment works in a fight, and how it is drawn |
 | `js/garden.js`, `js/garage.js` | The Garden's menu, weapon swaps included, and the 3D garage in it: turntable, robot arms, camera |
+| `js/events.js`, `js/eventview.js` | What can happen between two waves (gun shop, lucky dip, golden daisies, ring run, piñata): when, the rules, everything Honest Morel says, and what it looks like |
+| `js/boosts.js` | What you can win there. A boost lasts one wave |
 | `js/gardener.js`, `js/gardenermodel.js` | The gardener from Tel Aviv: everything he says, and what he, his scooter and the big pots look like |
 | `js/opening.js` | The scene at the start of a run, where he waters a pot for each player and you grow out |
 | `js/news.js` | Works out what a friend just picked, so the garage can fit it on their character beside yours |

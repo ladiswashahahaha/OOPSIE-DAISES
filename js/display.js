@@ -2,18 +2,24 @@
 // the corners lag behind when you turn, and the poster in the menu.
 import * as THREE from 'three';
 import { buildEnemy, poseEnemy } from './enemymodels.js';
+import { repaint } from './cosmetics.js';
 
 const ROW = 32; // height of one gun in the sheet, in pixels
 const el = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 
 /** Cuts one gun out of the sheet, without the empty space around it. scale: screen pixels per pixel. */
-export function drawGun(sheet, row, canvas, scale = 0) {
+export function drawGun(sheet, row, canvas, scale = 0, tint = null) {
   let x0 = sheet.width, x1 = -1, y0 = ROW, y1 = -1;
   for (let y = 0; y < ROW; y++) for (let x = 0; x < sheet.width; x++) if (sheet.data[((row * ROW + y) * sheet.width + x) * 4 + 3] > 0) {
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
   }
   canvas.width = Math.max(1, x1 - x0 + 1); canvas.height = Math.max(1, y1 - y0 + 1);
   if (x1 >= 0) canvas.getContext('2d').putImageData(sheet, -x0, -row * ROW - y0, x0, row * ROW + y0, canvas.width, canvas.height);
+  if (tint && x1 >= 0) {
+    const c = canvas.getContext('2d'), picture = c.getImageData(0, 0, canvas.width, canvas.height), { data } = picture;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3]) data.set(repaint(tint, data[i], data[i + 1], data[i + 2]), i);
+    c.putImageData(picture, 0, 0);
+  }
   if (scale) { canvas.style.width = `${canvas.width * scale}px`; canvas.style.height = `${canvas.height * scale}px`; }
 }
 
@@ -30,7 +36,7 @@ export class GunPanel {
   carry(guns, keys, punchKey) {
     this.slots = guns.map((g, i) => {
       const li = el('li', '', keys[i]), canvas = el('canvas');
-      drawGun(this.sheet, g.row ?? i, canvas);
+      drawGun(this.sheet, g.row ?? i, canvas, 0, g.tint);
       li.append(canvas); li.setAttribute('aria-label', g.name);
       return li;
     });
@@ -44,7 +50,7 @@ export class GunPanel {
   update(guns, gun, ammo, reload) {
     const { $ } = this, g = guns[gun], left = Math.floor(ammo), clip = $('clip');
     this.show('gun', `${gun} ${g.name}`, () => {
-      drawGun(this.sheet, g.row ?? gun, $('gunpicture'), 2);
+      drawGun(this.sheet, g.row ?? gun, $('gunpicture'), 2, g.tint);
       $('gunname').textContent = g.name;
       clip.classList.toggle('air', !!g.air);
       this.slots.forEach((li, i) => li.classList.toggle('on', i === gun));
