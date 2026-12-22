@@ -23,6 +23,7 @@ JavaScript modules in files opened that way.
 | `js/guns.js` | All 19 weapons, six or seven for each slot: damage, fire rate, clip size, knockback and recharge times |
 | `js/arsenal.js`, `js/arsenalview.js` | How the weapons that don't fire plain bullets work (wasps, saws, lightning, fire and the gadgets), and how they are drawn |
 | `js/nuke.js` | The mushroom cloud of the Atom Blossom, the nuclear bomb |
+| `js/fallout.js` | What that bomb does to a fight: the whole wave goes, also whoever was still on the way |
 | `js/punch.js` | The punch and the parry: damage, reach, timing, the pause and how fast shots go back |
 | `js/reload.js` | How each gun and your hands move while reloading. Follows the reload times in `js/guns.js` |
 | `js/waves.js` | Waves mode: which enemies come when, and how fast it gets harder |

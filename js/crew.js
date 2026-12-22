@@ -31,7 +31,7 @@ export class Crew {
       foes: () => game.foes(friendly), solids: game.solids, player: game.player, floor: game.floor, guest: game.guest,
       strike: nothing, shove: nothing, nudge: nothing, landed: nothing,
       sound: (name, at) => game.battle.game.play(name, at),
-      burst: (...a) => game.effects.burst(...a), boom: (...a) => game.ring(...a), nuke: (...a) => game.nuke(...a),
+      burst: (...a) => game.effects.burst(...a), boom: (...a) => game.ring(...a), nuke: (...a) => game.nuke(...a), scorch: () => true,
       gadgets: { grace: 0, clear: (a, b) => real.clear(a, b), blast: nothing, ignite: nothing, chill: (e, n) => { if (ours()) real.chill(e, n); }, mark: (e, n) => { if (ours()) real.mark(e, n); } },
     });
     this.arsenal = kit(false); this.friendly = kit(true); // the second one is for your own team in versus mode

@@ -10,7 +10,7 @@ const TOSS = { speed: 26, lift: 4 };
 const HOOK = { speed: 27, time: 1.7, close: 2.4, heavy: 1.5 }; // heavy: enemies weighing more than this pull you instead
 const DASH = { time: 0.26, grace: 0.32 };
 const SLOW = 0.35;                                            // how fast things still move in molasses
-export const NUKE = { fuse: 3, speed: 95, reach: 280 };        // fuse: seconds from landing until it goes off. speed: of the wave that hurts
+export const NUKE = { fuse: 3, speed: 130, reach: 280 };        // fuse: seconds from landing until it goes off. speed: of the wave that hurts
 const OPENING = { nuke: 'nukeArm', tulip: 'tulipOpen', jar: 'jarBreak', shroom: 'shroomGrow' };
 const SHROOMS = 2;                                            // more than this and the oldest one wilts
 
@@ -24,7 +24,8 @@ export class Arsenal {
   /**
    * game: { foes(), solids(), player(), floor(), strike(target, damage, at, crit, quiet), shove(e, dir, force), nudge(e, x, y, z), sound(name, at), burst,
    *   boom(at, radius, look), beam(from, to, colour), landed(g, at, hit), gadgets, guest()?: true if a friend's computer moves the enemies,
-   *   nuke(at, left): a nuclear bomb ticks, left seconds to go, or goes off at 0 }
+   *   nuke(at, left): a nuclear bomb ticks, left seconds to go, or goes off at 0,
+   *   scorch(at)?: hands the harm it does to the battle, and returns true if there is one }
    */
   constructor(game) { this.game = game; this.shrooms = SHROOMS; this.reset(); }
   reset() { this.shots = []; this.fields = []; this.hook = null; this.dash = null; }
@@ -156,6 +157,11 @@ export class Arsenal {
     const p = this.game.player();
     if (this.hook) this.pull(dt, p, jump);
     if (this.dash) this.barge(dt, p);
+    this.carryOn(dt);
+  }
+  /** Whatever already left your hands. This goes on when you are knocked out: a bomb you threw still has to go off. */
+  carryOn(dt) {
+    const p = this.game.player();
     const flying = this.shots;
     this.shots = [];
     for (const s of flying) { s.age += dt; if (this[s.kind](s, dt, p)) this.shots.push(s); }
@@ -310,20 +316,19 @@ export class Arsenal {
   countdown(f, dt) {
     const left = Math.ceil(NUKE.fuse - f.age), foes = this.game.foes(), { nuke, air } = f.g;
     if (left > 0) { if (left !== f.tick) { f.tick = left; this.game.nuke?.(f, left); } return; }
-    if (f.tick) { f.tick = 0; this.game.nuke?.(f, 0); }
+    if (f.tick) { f.tick = 0; this.game.nuke?.(f, 0); f.handed = !!this.game.scorch?.(f); }
     const far = (f.age - NUKE.fuse) * NUKE.speed;
     if (far > NUKE.reach) return;
     this.sweep(f, far);
+    if (f.handed) return; // with friends only the host knows every enemy, so fallout.js does the rest
     for (const e of [...foes.list]) {
       if (!e.alive || f.met.has(e)) continue;
       const c = foes.centre(e), to = minus(c, f), d = size(to);
       if (d > far || d < far - NUKE.speed * dt - 6) continue; // whoever turns up behind the wave is safe
       f.met.set(e, 0);
-      if (e.body) { this.touch(e, f.g); this.game.shove(e, unit({ x: to.x, y: Math.abs(to.y) + d * 0.4, z: to.z }), air.force); }
+      if (e.body) { this.game.shove(e, unit({ x: to.x, y: Math.abs(to.y) + d * 0.4, z: to.z }), air.force); }
       this.game.strike(e, nuke.damage, c, false, f.met.size > 1);
     }
-    const boss = foes.heart;
-    if (boss && !f.boss && size(minus(foes.centre(boss), f)) < far) { f.boss = true; this.game.strike(boss, foes.boss.maxHealth * nuke.boss, foes.centre(boss)); }
   }
   bounce(f, p) {
     if (f.age < 0.08) return;

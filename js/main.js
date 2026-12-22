@@ -179,7 +179,7 @@ const arsenal = new Arsenal({
   sound: (name, at) => battle.game.play(name, at),
   burst: (at, colours, count, speed, bits) => effects.burst(at, colours, count, speed, bits),
   boom(at, radius, look) { gadgetView.boom(at, radius, look); shake = Math.max(shake, 0.3); },
-  nuke: goNuclear,
+  nuke: goNuclear, scorch(at) { if (foes !== battle) return false; battle.scorch(at); return true; },
   landed(g, at, hit) { if (g.pop && ++podCount % g.pop.every === 0) popPod(new THREE.Vector3(at.x, at.y, at.z), g.pop, hit); },
 });
 const arsenalView = new ArsenalView(scene), nukeView = new NukeView(scene), loaded = []; // loaded: the weapons that were last filled up
@@ -602,7 +602,7 @@ function knockOut(text) {
   if (mode === 'versus') {
     if (status !== 'up') return;
     status = 'out'; health = 0; burning = 0; reloadTime = 0; oopsies++;
-    arsenal.hook = arsenal.dash = null; clearArsenal(); gadgets.fires.clear();
+    arsenal.hook = arsenal.dash = null; gadgets.fires.clear(); // what you threw still lands
     play('oopsie'); announce(text);
     versus.youFell();
     return;
@@ -827,20 +827,31 @@ function fire(g) {
   muzzleFlash.rotation.z = Math.random() * 6;
   flashTime = 0.045;
 }
+let rumble = 0; // seconds that the ground goes on shaking
+/** What a nuclear bomb throws up comes down again, all round you. */
+function emberRain(dt) {
+  if (Math.random() > dt * 45) return;
+  const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 22;
+  effects.burst({ x: camera.position.x + Math.cos(a) * r, y: camera.position.y + 7 + Math.random() * 6, z: camera.position.z + Math.sin(a) * r }, ['#ffd23f', '#ff7a1c', '#ff3a1a', '#5a4a60'], 2, 2, 1.1);
+}
 /** A nuclear bomb, yours or a friend's: left seconds to go, or 0 when it goes off. */
 function goNuclear(at, left) {
   if (left) nukeView.prepare(); else nukeView.go(at);
   if (gardening) return;
   if (left) {
-    play('nukeTick'); announce(left === 3 ? 'NUKE!' : `${left}`);
+    play(left > 1 ? 'nukeTick' : 'nukeSuck'); announce(left === 3 ? 'NUKE!' : `${left}`);
     $('alarm').animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }); // once a second. Never flash faster than 3 a second
     return;
   }
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   play('nukeBoom');
-  $('white').animate([{ opacity: 0 }, { opacity: calm ? 0.35 : 0.95, offset: 0.04 }, { opacity: calm ? 0.3 : 0.8, offset: 0.16 }, { opacity: 0 }], { duration: 2600, easing: 'ease-out' }); // one single flash
-  shake = Math.max(shake, calm ? 0.3 : 2.4);
-  if (!versus.on) gadgets.grace = Math.max(gadgets.grace, 3.5); // it never hurts you, and neither does anyone who blows up in it
+  $('white').animate([{ opacity: 0 }, { opacity: calm ? 0.35 : 1, offset: 0.03 }, { opacity: calm ? 0.3 : 0.95, offset: 0.14 }, { opacity: 0 }], { duration: 3000, easing: 'ease-out' }); // one single flash
+  $('afterglow').animate([{ opacity: 0 }, { opacity: calm ? 0.3 : 0.8, offset: 0.1 }, { opacity: 0 }], { duration: 8000, easing: 'ease-out' }); // the whole sky burns, and slowly goes out
+  rumble = calm ? 0 : 5; shake = Math.max(shake, calm ? 0.3 : 3);
+  if (!coop.running && !calm) freeze = 0.25; // the world holds its breath
+  const away = Math.hypot(player.x - at.x, player.z - at.z) || 1;
+  if (!helpless()) pushPlayer(player, ((player.x - at.x) / away) * 5, 6, ((player.z - at.z) / away) * 5); // lifts you off your feet, hurts nothing
+  if (!versus.on) gadgets.grace = Math.max(gadgets.grace, 4); // it never hurts you, and neither does anyone who blows up in it
 }
 /** Somewhere near where you aim. */
 function scatter(spread) {
@@ -1056,7 +1067,7 @@ function simulate(dt) {
     return;
   }
   if (gardenWait > 0 && (gardenWait -= dt) <= 0) { openGarden(battle.wave - 1); return; }
-  if (helpless()) { lie(dt); return; }
+  if (helpless()) { arsenal.carryOn(dt); lie(dt); return; }
   if (versus.frozen) { waitForIt(dt); return; }
   previous.x = player.x; previous.y = player.y; previous.z = player.z;
   arsenal.step(dt, held('jump') && !jumpWas); jumpWas = held('jump');
@@ -1146,6 +1157,7 @@ function placeCamera(dt) {
     previous.z + (player.z - previous.z) * k,
   );
   shake = Math.max(0, shake - dt * 1.8);
+  if (rumble > 0) { rumble -= dt; shake = Math.max(shake, rumble * 0.22); emberRain(dt); }
   const jolt = () => (Math.random() - 0.5) * shake * 0.06;
   const punch = swingPose(fist.time + leftover), lean = punch?.lean ?? 0;
   camera.rotation.set(pitch + jolt(), yaw + jolt(), tilt + jolt() - lean * 0.022);

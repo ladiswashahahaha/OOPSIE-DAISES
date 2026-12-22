@@ -234,6 +234,7 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 #hurtfrom { position: absolute; left: 50%; top: 50%; width: 320px; height: 320px; margin: -160px; opacity: 0; background: conic-gradient(from -22deg, var(--red) 0 44deg, transparent 44deg); -webkit-mask: radial-gradient(closest-side, transparent 88%, #000 89%); mask: radial-gradient(closest-side, transparent 88%, #000 89% 100%, transparent); }
 #marks i { position: absolute; left: -11px; top: -22px; width: 0; border: 11px solid transparent; border-top: 16px solid var(--red); filter: drop-shadow(2px 2px 0 #000); }
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .4s; } #fade.on { opacity: 1; }
+#afterglow { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(#ff5a1a, #ffb13d 55%, #ff3a1a); mix-blend-mode: soft-light; }
 #alarm { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 160px 50px #ff2a1a; }
 
 /* The nightmare: black at once and back slowly, white at once and back slower still */
