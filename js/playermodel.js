@@ -4,15 +4,25 @@ import * as THREE from 'three';
 import { Sculpt, SECTION, skin, bend, reach } from './sculpt.js';
 import { PIXEL, Rack } from './gunmodels.js';
 import { START } from './guns.js';
+import { ITEMS, cleanStyle } from './cosmetics.js';
+import { hatOf, scarfOf, spinOf } from './costumes.js';
 
 export const PLAYER = { white: '#ece6d8', under: '#3a3648', glove: '#4b4760', gold: '#f0b020', red: '#c41826', eye: '#ffc21a' };
 /** The Oopsie, and the old bodies lying about in its world: the same machine, long after. */
 export const ROTTEN = { white: '#c9c2c6', under: '#1d1a24', glove: '#17141c', gold: '#15121a', red: '#c41826', eye: '#ff1f3a', petal: '#5d5564' };
 export const DEAD = { white: '#8e8a94', under: '#33303c', glove: '#33303c', gold: '#5c5862', red: '#6e2a30', eye: '#1c1a22' };
+/** The player's colours with a paint job from cosmetics.js on. */
+export const painted = (paint) => ({ ...PLAYER, ...ITEMS.paint[paint].colours });
 const ARM = [0.29, 0.29];
 
 const moulds = new Map();
-function shape({ white, under, glove, gold, red, eye, petal = white }) {
+/** The body in these colours, ready to be copied. The scarf and hat are made in costumes.js. */
+function bodyOf(colours) {
+  const key = Object.values(colours).join();
+  if (!moulds.has(key)) moulds.set(key, shape(colours));
+  return moulds.get(key);
+}
+function shape({ white, under, glove, gold, eye, petal = white }) {
   const s = new Sculpt(44);
   const suit = { cell: 'ribbed', tint: under }, plate = { cell: 'bone', tint: white, section: SECTION.keel }, trim = { cell: 'plain', tint: gold };
   s.joint('hips', null, [0, 0.93, 0]);
@@ -41,11 +51,9 @@ function shape({ white, under, glove, gold, red, eye, petal = white }) {
   s.box([0.15, 0.24, 0.09], { at: [0, 0.3, -0.14], tint: under, cell: 'armour' });
   s.both(() => s.limb([0.045, 0.2, -0.17], [0.075, 0.42, -0.19], [[0, 0.05, 0.05], [0.8, 0.06, 0.06], [1, 0.04, 0.04]], { ...trim, section: SECTION.round }));
   s.limb([0, 0.42, 0], [0, 0.52, 0.01], [[0, 0.1, 0.1], [1, 0.085, 0.085]], suit);
-  s.loft([[0.43, 0.24, 0.21], [0.475, 0.23, 0.21], [0.51, 0.15, 0.15]], { cell: 'cloth', tint: red }); // scarf
+  s.joint('wrap', 'body', [0, 0, 0]); // the scarf: round the neck, and two pieces behind
   s.joint('scarf', 'body', [0.05, 0.47, -0.1], [0.35, 0, 0]);
-  s.slab([[-0.045, 0], [0.045, 0], [0.055, -0.28], [-0.05, -0.28]], 0.018, { cell: 'cloth', tint: red, bevel: 0.02 });
   s.joint('scarfEnd', 'scarf', [0, -0.27, 0], [0.15, 0, 0]);
-  s.slab([[-0.05, 0], [0.055, 0], [0.075, -0.3], [0.03, -0.24], [-0.01, -0.34], [-0.06, -0.26]], 0.016, { cell: 'cloth', tint: red, bevel: 0.02 });
 
   s.joint('head', 'body', [0, 0.6, 0.02]);
   s.limb([0, 0.02, -0.12], [0, 0.02, 0.09], [[0, 0.1, 0.1], [0.4, 0.19, 0.2], [0.8, 0.2, 0.21], [1, 0.15, 0.16]], { cell: 'armour', tint: under });
@@ -60,6 +68,8 @@ function shape({ white, under, glove, gold, red, eye, petal = white }) {
   s.box([0.075, 0.022, 0.01], { at: [0, 0.022, 0.138], cell: 'plain', tint: eye, glow: 1.8 }); // one narrowed eye
   s.box([0.022, 0.05, 0.01], { at: [0, 0.022, 0.1375], cell: 'plain', tint: eye, glow: 1.8 });
 
+  s.joint('hat', 'head', [0, 0.13, -0.03], [-0.14, 0, 0]);
+  s.joint('spin', 'hat', [0, 0, 0]);
   s.both((side, n) => {
     s.joint('arm' + n, 'body', [0.2 * side, 0.385, 0]);
     s.loft([[0.03, 0.09, 0.1], [-0.29, 0.07, 0.075]], { cell: 'sinew', tint: under });
@@ -80,8 +90,9 @@ const at = new THREE.Vector3(), pole = new THREE.Vector3(), loose = new THREE.Qu
 export class PlayerFigure {
   /** gunSheet: null for empty hands, for good. colours: PLAYER, or one of its sad relatives. */
   constructor(gunSheet, colours = PLAYER, paint = skin({ rim: '#6a6488' })) {
-    if (!moulds.has(colours)) moulds.set(colours, shape(colours));
-    Object.assign(this, moulds.get(colours)(paint));
+    Object.assign(this, bodyOf(colours)(paint));
+    this.costume = [];
+    this.hang(scarfOf('poppy', colours.red));
     this.root.rotation.order = 'YXZ';
     if (gunSheet) {
       this.rack = new Rack(gunSheet, this.joints.gun);
@@ -90,6 +101,26 @@ export class PlayerFigure {
     }
     this.joints.gun.scale.setScalar(GUN_SIZE);
     this.stride = 0; this.air = 0; this.low = 0; this.go = 0; this.ahead = 0; this.aside = 0; this.flap = 0;
+  }
+  /** Adds a hat or a scarf. */
+  hang(make) {
+    for (const [name, piece] of Object.entries(make(this.material).joints)) {
+      if (!piece.isMesh) continue;
+      if (name === 'spin') { this.joints.spin.position.copy(piece.position); piece.position.set(0, 0, 0); }
+      this.joints[name].add(piece); this.costume.push(piece);
+    }
+  }
+  /** Puts on what someone picked in the Wardrobe: see cosmetics.js. own: the colour of their scarf, for telling friends apart. */
+  dress(style, own = PLAYER.red) {
+    const { hat, scarf, paint, gun } = cleanStyle(style), key = [hat, scarf, paint, own].join();
+    this.rack?.paint(gun);
+    if (this.dressed === key) return;
+    this.dressed = key;
+    const { joints } = bodyOf(painted(paint))(this.material);
+    for (const [name, j] of Object.entries(joints)) if (j.isMesh) this.joints[name].geometry = j.geometry;
+    for (const piece of this.costume) piece.removeFromParent();
+    this.costume = []; this.spin = spinOf(hat);
+    this.hang(hatOf(hat)); this.hang(scarfOf(scarf, own));
   }
   /**
    * body: from player.js. how: { yaw, pitch, gun, down: 0 to 1 as it collapses, armed: 0 for empty hands }
@@ -121,6 +152,7 @@ export class PlayerFigure {
     bend(j.body, upright * 0.8 - pitch * 0.35 + breath * 0.012 + down * 0.25, this.aside * 0.5 * run + 0.18, 0);
     bend(j.head, upright * 0.2 - pitch * 0.55 - down * 0.5, -0.18, down * 0.35);
     this.flap = to(this.flap, Math.min(1.6, speed * 0.09 + Math.max(0, -body.vy) * 0.08));
+    if (this.spin) j.spin.rotation.y += dt * this.spin * (1 + speed * 0.15) * (1 - down);
     const wave = Math.sin(time * (3 + this.flap * 7));
     bend(j.scarf, this.flap * 0.75 + wave * 0.05, 0, wave * 0.08);
     bend(j.scarfEnd, this.flap * 0.25 + Math.sin(time * (3 + this.flap * 7) - 1.2) * (0.08 + this.flap * 0.18), 0, 0);

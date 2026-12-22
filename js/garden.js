@@ -16,7 +16,7 @@ const el = (tag, className, text) => { const e = document.createElement(tag); if
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 export class Garden {
-  /** draw: draws a scene on a small canvas. leave: called when the player wants to go back. picked: called after every pick. company: { you: your number, mates: the friends in here, see Garage.setMates } */
+  /** draw: draws a scene on a small canvas. leave: called when the player wants to go back. picked: called after every pick. company: { you: your number, mates: the friends in here, see Garage.setMates, style: what you have on, own: the colour your scarf has to be } */
   constructor({ tiles, sheet, play, draw, leave, picked, company, $ }) {
     Object.assign(this, { play, draw, leave, pickedOne: picked, company, $ });
     this.garage = new Garage(tiles, sheet, play);
@@ -68,7 +68,9 @@ export class Garden {
     $('garden').hidden = false; $('gardenmain').hidden = true;
     $('gardenwave').textContent = `Wave ${wave} survived. Pick a body part, a weapon mod and an item. New weapons are optional.`;
     $('gardennote').textContent = '';
-    this.garage.open(build.levels, build.loadout, this.company().you); this.showGuns(build.loadout, build.levels);
+    const { you, style, own } = this.company();
+    this.rack.paint(style.gun);
+    this.garage.open(build.levels, build.loadout, you, style, own); this.showGuns(build.loadout, build.levels);
     this.fill();
     const visit = this.visit = {};
     await this.shutter(false);

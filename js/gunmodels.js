@@ -1,7 +1,7 @@
 // Turns each flat gun picture into a chunky 3D model, one little block per pixel.
 import * as THREE from 'three';
 import { weapon } from './guns.js';
-
+import { reskin } from './cosmetics.js';
 
 const ROW = 32;                         // height of one gun in the sheet, in pixels
 export const PIXEL = 0.0125;
@@ -44,15 +44,17 @@ function carve(sheet, { id, row, thick: maxHalf }) {
   // Neighbours in another part count as empty, so each part is closed on every side.
   const depth = (x, y, part) => (x < 0 || y < 0 || x >= w || y >= ROW || partAt(x, y) !== part ? 0 : half[y * w + x]);
   const colour = new THREE.Color();
+  let now = 0; // the pixel being made
   const face = (into, corners, n) => {
-    for (const i of [0, 1, 2, 0, 2, 3]) { into.p.push(...corners[i]); into.n.push(...n); into.c.push(colour.r, colour.g, colour.b); }
+    for (const i of [0, 1, 2, 0, 2, 3]) { into.p.push(...corners[i]); into.n.push(...n); into.c.push(colour.r, colour.g, colour.b); into.at.push(now); }
   };
   for (let y = 0; y < ROW; y++) for (let x = 0; x < w; x++) {
     const part = partAt(x, y), d = depth(x, y, part);
     if (!d) continue;
-    const i = at(x, y) * 4, [r, g, b] = sheet.data.slice(i, i + 3);
+    now = at(x, y);
+    const i = now * 4, [r, g, b] = sheet.data.slice(i, i + 3);
     colour.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
-    const piece = pieces[part] ??= { solid: { p: [], n: [], c: [] }, glow: { p: [], n: [], c: [] } };
+    const piece = pieces[part] ??= { solid: { p: [], n: [], c: [], at: [] }, glow: { p: [], n: [], c: [], at: [] } };
     const a = sheet.data[i + 3], into = (row < 3 ? b > r + 80 : a < 255) ? piece.glow : piece.solid;
     // Picture right becomes "forward" (-z); picture up stays up.
     const z0 = -x, z1 = -x - 1, y0 = ROW / 2 - y - 1, y1 = y0 + 1;
@@ -73,11 +75,29 @@ function carve(sheet, { id, row, thick: maxHalf }) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(part.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(part.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(part.c, 3));
+    g.userData.at = part.at;
     return g;
   };
   return { right, top, pieces: Object.fromEntries(Object.entries(pieces).map(([name, { solid, glow }]) => [name, { solid: shape(solid), glow: shape(glow) }])) };
 }
 const carved = {};
+/** The same piece with a skin from cosmetics.js on. Made once, and shares everything but its colours. */
+function skinned(sheet, id, name, skin) {
+  const { solid, skins = {} } = carved[id].pieces[name];
+  carved[id].pieces[name].skins = skins;
+  if (skin === 'factory') return solid;
+  if (skins[skin]) return skins[skin];
+  const g = skins[skin] = new THREE.BufferGeometry(), { at } = solid.userData, colours = new Float32Array(at.length * 3), c = new THREE.Color(), known = new Map();
+  at.forEach((i, n) => {
+    if (!known.has(i)) { const [r, green, b] = reskin(skin, i % sheet.width, Math.floor(i / sheet.width) % ROW, sheet.data.slice(i * 4, i * 4 + 3)); known.set(i, c.setRGB(r / 255, green / 255, b / 255, THREE.SRGBColorSpace).toArray()); }
+    colours.set(known.get(i), n * 3);
+  });
+  for (const key of ['position', 'normal']) g.setAttribute(key, solid.getAttribute(key));
+  g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  return g;
+}
+/** Puts a skin on a gun from buildGun. */
+export function paintGun(sheet, gun, skin) { gun.model.traverse((m) => { if (m.userData.piece) m.geometry = skinned(sheet, gun.id, m.userData.piece, skin); }); }
 
 /** One gun: its model, its moving parts by name, their glowing materials, where its muzzle is, its highest row, and its entry in guns.js. */
 export function buildGun(sheet, id) {
@@ -91,7 +111,7 @@ export function buildGun(sheet, id) {
   const model = new THREE.Group(), parts = {}, glows = {};
   for (const [name, { solid, glow }] of Object.entries(pieces)) {
     const group = parts[name] = new THREE.Group();
-    if (solid) group.add(mesh(solid, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    if (solid) { const m = mesh(solid, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.userData.piece = name; group.add(m); }
     if (glow) group.add(mesh(glow, glows[name] = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
     model.add(group);
   }
@@ -108,14 +128,21 @@ export function turnPart(part, right, axis, angle, along, down) {
 
 /** The three guns someone carries. guns[slot] is from buildGun; equip() swaps them inside `parent`. */
 export class Rack {
-  constructor(sheet, parent) { Object.assign(this, { sheet, parent, guns: [], kept: {} }); }
+  constructor(sheet, parent) { Object.assign(this, { sheet, parent, guns: [], kept: {}, skin: 'factory' }); }
+  build(id) { const g = buildGun(this.sheet, id); if (this.skin !== 'factory') paintGun(this.sheet, g, this.skin); return g; }
+  /** skin: from cosmetics.js. Goes on every gun, also on the ones picked up later. */
+  paint(skin) {
+    if (this.skin === skin) return;
+    this.skin = skin;
+    for (const g of Object.values(this.kept)) paintGun(this.sheet, g, skin);
+  }
   /** Returns whether anything changed. */
   equip(loadout) {
     let changed = false;
     loadout.forEach((id, slot) => {
       if (this.guns[slot]?.id === id) return;
       if (this.guns[slot]) this.parent.remove(this.guns[slot].model);
-      this.guns[slot] = this.kept[id] ??= buildGun(this.sheet, id);
+      this.guns[slot] = this.kept[id] ??= this.build(id);
       this.guns[slot].model.scale.setScalar(1);
       this.parent.add(this.guns[slot].model);
       changed = true;

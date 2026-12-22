@@ -1,7 +1,7 @@
 // Your gun and hands on screen: puts the poses from reload.js onto the models.
 import * as THREE from 'three';
 import { Rack, PIXEL, turnPart } from './gunmodels.js';
-import { buildArms } from './arms.js';
+import { buildArms, paintArms } from './arms.js';
 import { POSES, REST, HINGE, blasterPull, cues } from './reload.js';
 import { START } from './guns.js';
 
@@ -145,6 +145,8 @@ export class ViewModel {
       if (this.dropped.position.y < -1.2) this.dropped.visible = false;
     }
   }
+  /** Your paint job and gun skin, from cosmetics.js. */
+  dress({ paint, gun }) { this.rack.paint(gun); paintArms(this.arms, paint); }
   /** Takes up other weapons, by slot. */
   equip(loadout) { if (this.rack.equip(loadout)) { this.pull = 0; if (this.dropped) this.dropped.visible = false; } }
   shift(part, [side, along, down]) { part.position.set(side * PIXEL, -down * PIXEL, -along * PIXEL); }

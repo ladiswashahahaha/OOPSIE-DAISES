@@ -1,6 +1,6 @@
 // Your friends in the fight: their characters, what they shoot, and the names and health on your display.
 import * as THREE from 'three';
-import { PlayerFigure, PLAYER } from './playermodel.js';
+import { PlayerFigure } from './playermodel.js';
 import { Outfit } from './parts.js';
 import { Arsenal } from './arsenal.js';
 import { Build, ALL } from './upgrades.js';
@@ -8,14 +8,13 @@ import { START, weapon } from './guns.js';
 import { raycast } from './world.js';
 import { COLOURS, REVIVE } from './coop.js';
 
-const LOOKS = COLOURS.map((red) => ({ ...PLAYER, red }));
 const NOTES = { down: 'down', out: 'back next wave', garden: 'in the Garden', late: 'joining' };
 const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
 const vec = (v) => new THREE.Vector3(v.x, v.y, v.z);
 const point = (v) => { if (![v?.x, v?.y, v?.z].every(Number.isFinite)) throw new Error('not a place'); return v; };
 
-/** Your character in the colours of player n. */
-export const teamFigure = (sheet, n) => new PlayerFigure(sheet, LOOKS[n]);
+/** A character with the scarf colour of player n. style: what they picked in the Wardrobe, if anything. */
+export const teamFigure = (sheet, n, style) => { const f = new PlayerFigure(sheet); f.dress(style, COLOURS[n]); return f; };
 
 export class Crew {
   /** game: { sheet, effects, battle, gadgets, player(), solids(), floor(), guest(), ring(at, radius, look) } */
@@ -58,13 +57,14 @@ export class Crew {
     build.swap(build.loadout[0]); // works out the numbers
     s.guns = build.stats.guns;
     s.outfit.set(build.levels, build.loadout);
+    s.figure.dress(m.style, COLOURS[m.id]);
   }
   /** The friends in the Garden, for garage.js. Whoever was there and went back to the arena is ready too. been: numbers of those seen on this visit. */
   inGarden(members, been) {
     const list = [];
     for (const m of members.values()) {
       if (m.state === 'garden') been.add(m.id); else if (!been.has(m.id)) continue;
-      list.push({ id: m.id, build: this.of(m).build, ready: m.ready || m.state !== 'garden' });
+      list.push({ id: m.id, build: this.of(m).build, style: m.style, ready: m.ready || m.state !== 'garden' });
     }
     return list;
   }
