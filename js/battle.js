@@ -13,6 +13,7 @@ import { generateMap } from './mapgen.js';
 import { randomSeedName } from './rng.js';
 import { pushPlayer, boostPlayer } from './player.js';
 import { Nav } from './nav.js';
+import { Returned, PARRY } from './punch.js';
 
 const CALM = 4;          // seconds between waves
 const FADE = 0.45;       // seconds to go dark before moving to another arena
@@ -32,11 +33,11 @@ export const BOSSES = {
 };
 
 export class Battle {
-  /** game: { player, defeated(kind), hurt, heal, shake, play, announce, title, fade, enter } */
+  /** game: { player, struck(target, damage, crit, at), defeated(kind), hurt, heal, shake, play, announce, title, fade, enter } */
   constructor(scene, tiles, effects, game) {
     this.effects = effects; this.game = game;
     this.view = new HordeView(scene); this.bossViews = Object.fromEntries(Object.entries(BOSSES).map(([kind, b]) => [kind, new b.View(scene, tiles)]));
-    this.on = false; this.horde = null; this.boss = null;
+    this.on = false; this.horde = null; this.boss = null; this.returned = new Returned();
     this.api = {
       hurt: (...a) => game.hurt(...a),
       shake: (n) => game.shake(n),
@@ -78,6 +79,7 @@ export class Battle {
   stop() {
     this.on = false; this.horde = null; this.boss = null; this.queue = [];
     this.view.clear(); for (const v of Object.values(this.bossViews)) v.update(null, 0, 0);
+    this.returned.list = []; this.effects.showReturned([]);
     this.game.fade(false);
   }
   /** Called for every new arena. */
@@ -86,7 +88,7 @@ export class Battle {
     this.sparks = map.sea === 'acid' ? ACID : EMBERS;
     this.nav = map.nav ??= new Nav(map);
     this.horde = new Horde(map, this.nav, this.api);
-    this.boss = null; this.queue = [];
+    this.boss = null; this.queue = []; this.returned.list = [];
     const p = this.game.player();
     this.footing = { x: p.x, y: p.y, z: p.z };
     this.nav.aimAt(this.nav.locate(p.x, p.y, p.z, 5));
@@ -141,6 +143,7 @@ export class Battle {
       }
       if (!this.left) this.waveDone();
     }
+    this.returned.step(dt, this, this.map.solids, (shot, hit) => this.landReturned(shot, hit));
     this.horde.step(dt, player, floor);
     if (this.boss) {
       this.boss.step(dt, player, this.footing);
@@ -216,7 +219,30 @@ export class Battle {
     boostPlayer(e.body, dir, force / e.weight);
   }
 
+  // ---------- Punched and parried ----------
+  /** Knocks back every enemy shot in reach of the fist, whoever fired it. Returns the ones it caught. */
+  parry(eye, aim) {
+    const caught = this.returned.catch([[this.horde, 'shots'], [this.boss, 'bolts'], [this.boss, 'blobs']], this, this.map.solids, eye, aim);
+    for (const s of caught) if (s.to) this.effects.unwarn(s.to); // nothing will land there any more
+    return caught;
+  }
+  landReturned(shot, hit) {
+    if (hit) this.game.struck(hit.target, shot.damage * (hit.blocked ? 0.5 : hit.crit ? 1.5 : 1), hit.crit, { x: shot.x, y: shot.y, z: shot.z });
+    this.explosion({ x: shot.x, y: shot.y - 0.6, z: shot.z }, PARRY.splash * (shot.big ? 1.5 : 1), shot);
+  }
+  /** Does its shield take the punch? */
+  shielded(e, dir) { return this.horde.blocks(e, dir); }
+  /** Punching Explody lights it and sends it flying, so it goes off somewhere else. Returns whether that is all the punch does. */
+  punted(e, dir) {
+    if (e.kind !== 'explody') return false;
+    this.shove(e, { x: dir.x, y: 0.35, z: dir.z }, 22);
+    if (e.act !== 'fuse') this.game.play('fuse', e.body);
+    e.act = 'fuse'; e.clock = 0;
+    return true;
+  }
+
   update(dt, time) {
+    this.effects.showReturned(this.returned.list, dt);
     this.view.update(this.horde, dt, time);
     for (const [kind, v] of Object.entries(this.bossViews)) v.update(this.map.boss === kind ? this.boss : null, dt, time);
     if (this.boss && this.boss.up < 1 && this.boss.state !== 'hidden') { // boiling lava while it moves

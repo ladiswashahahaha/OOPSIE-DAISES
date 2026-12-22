@@ -47,6 +47,12 @@ const SOUNDS = {
     setTimeout(() => hiss(3600, 0.05, 0.4, 'bandpass'), 540); // and forward
   },
   air: () => { tone('sine', 340, 45, 0.3, 0.7); hiss(1500, 0.38, 0.9, 'bandpass'); hiss(5000, 0.15, 0.3, 'highpass'); },
+  swing: () => { hiss(1100, 0.13, 0.55, 'bandpass'); tone('sine', 210, 90, 0.1, 0.2); },
+  punch: () => { hiss(900, 0.14, 1.2); tone('sine', 170, 38, 0.2, 1.1); tone('square', 120, 45, 0.08, 0.4); },
+  parry: () => { // a bright ring over a heavy thump
+    hiss(5200, 0.09, 0.9, 'highpass'); tone('sine', 140, 40, 0.3, 1);
+    for (const [f, g] of [[1318, 0.4], [1976, 0.3], [2637, 0.2], [3322, 0.12]]) tone('triangle', f, f * 0.985, 0.7, g);
+  },
   shoved: () => tone('sine', 180, 90, 0.18, 0.5),
   empty: () => tone('square', 900, 700, 0.03, 0.08),
   reload: () => { tone('triangle', 300, 620, 0.09, 0.25); },

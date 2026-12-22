@@ -1,7 +1,7 @@
 // Debris, tracers and air blasts. All reused from fixed pools, so firing never stutters.
 import * as THREE from 'three';
 
-const BITS = 700, TRACERS = 48, BLASTS = 12, BOOMS = 14, WARNINGS = 24;
+const BITS = 700, TRACERS = 48, BLASTS = 12, BOOMS = 14, WARNINGS = 24, RETURNED = 24;
 
 export class Effects {
   constructor(scene) {
@@ -36,7 +36,11 @@ export class Effects {
       return { group, fill, life: 0, time: 1 };
     });
     this.nextWarning = 0;
-    scene.add(this.bitMesh);
+    // Parried shots: white-hot darts with a streak behind them.
+    this.returned = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.3).scale(1, 1, 3.4), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }), RETURNED);
+    this.returned.frustumCulled = false; this.returned.count = 0;
+    this.dummy = new THREE.Object3D(); this.tail = new THREE.Vector3();
+    scene.add(this.bitMesh, this.returned);
     this.colour = new THREE.Color(); this.matrix = new THREE.Matrix4(); this.quat = new THREE.Quaternion(); this.scale = new THREE.Vector3();
   }
   burst(at, colours, count, speed, size = 1) {
@@ -85,6 +89,20 @@ export class Effects {
     const w = this.warnings[this.nextWarning]; this.nextWarning = (this.nextWarning + 1) % WARNINGS;
     w.group.position.set(at.x, at.y + 0.07, at.z); w.group.scale.set(radius, 1, radius);
     w.life = w.time = seconds;
+  }
+  /** Takes back the warning for something that won't land after all. */
+  unwarn(at) { for (const w of this.warnings) if (Math.hypot(w.group.position.x - at.x, w.group.position.z - at.z) < 0.01) w.life = 0; }
+  /** Draws the shots in a Returned list. */
+  showReturned(list, dt = 0) {
+    this.returned.count = Math.min(RETURNED, list.length);
+    for (let i = 0; i < this.returned.count; i++) {
+      const s = list[i], d = this.dummy;
+      d.position.set(s.x, s.y, s.z); d.scale.setScalar(s.big ? 2.2 : 1);
+      d.lookAt(s.x + s.dir.x, s.y + s.dir.y, s.z + s.dir.z); d.updateMatrix();
+      this.returned.setMatrixAt(i, d.matrix);
+      if (dt > 0) this.tracer(this.tail.copy(d.position).addScaledVector(s.dir, -Math.min(5, s.flown)), d.position);
+    }
+    this.returned.instanceMatrix.needsUpdate = true;
   }
   clearWarnings() { for (const w of this.warnings) w.life = 0; }
   update(dt) {
