@@ -153,6 +153,7 @@ const SOUNDS = {
   screech: () => { tone('sawtooth', 900, 210, 1.5, 0.35); tone('sawtooth', 961, 190, 1.5, 0.35); tone('square', 110, 45, 1.6, 0.4); hiss(1900, 1.4, 0.7, 'bandpass'); },
   wave: () => { tone('square', 196, 196, 0.14, 0.2); setTimeout(() => ctx && tone('square', 294, 294, 0.3, 0.2), 150); },
   clear: () => { [392, 494, 587].forEach((f, i) => setTimeout(() => ctx && tone('triangle', f, f, 0.2, 0.3), i * 110)); },
+  page: () => { hiss(3400, 0.09, 0.5, 'bandpass'); later(70, () => hiss(5200, 0.16, 0.45, 'bandpass')); later(190, () => hiss(2300, 0.12, 0.3, 'bandpass')); }, // paper, unfolded
   // The Garden
   shutterDown: () => { hiss(900, 0.3, 0.7, 'bandpass'); for (let i = 0; i < 6; i++) later(i * 45, () => hiss(2400, 0.035, 0.45, 'bandpass')); later(300, () => { tone('sine', 95, 32, 0.32, 1); hiss(600, 0.25, 0.9); }); },
   shutterUp: () => { tone('sawtooth', 62, 128, 0.6, 0.16); for (let i = 0; i < 11; i++) later(i * 52, () => hiss(2000 + i * 120, 0.035, 0.32, 'bandpass')); later(610, () => { tone('sine', 120, 60, 0.14, 0.6); hiss(1400, 0.08, 0.5); }); },
