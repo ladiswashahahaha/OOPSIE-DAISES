@@ -224,7 +224,7 @@ function takeSpecial(id, price) {
   ammo[slot] = guns[slot].clip; loaded[slot] = id;
   if (gun === slot) { reloadTime = 0; swapTime = 0.06; } else swapGun(slot);
   play('confirm'); coop.dress();
-  toast('Yours: ', guns[slot].name, price ? `. That was ${price} max health.` : '.');
+  if (!price) toast('Yours: ', guns[slot].name, '.'); // Morel says it himself
   return true;
 }
 /** What you get for beating The Oopsie, for the rest of the run. The Garden never has it. */

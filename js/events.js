@@ -96,7 +96,7 @@ export function findCourse(map, nav, near, count, random = Math.random) {
       if (score > most) { most = score; best = { n, way }; }
     }
     if (!best) break;
-    out.push({ x: best.n.x, y: best.n.y + (i % 3 === 2 ? 2.6 : 1.7), z: best.n.z, turn: Math.atan2(best.way.x, best.way.z) });
+    out.push({ x: best.n.x, y: best.n.y + (i % 3 === 2 ? 3 : 2.2), z: best.n.z, turn: Math.atan2(best.way.x, best.way.z) });
     last = best.n; dir = best.way;
   }
   return out.map((o) => [...list3(o), r2(o.turn)]);
