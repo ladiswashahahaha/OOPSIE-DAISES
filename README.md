@@ -29,6 +29,7 @@ JavaScript modules in files opened that way.
 | `js/gunners.js` | The four bullet-heavy enemies, and every kind of bullet: speed, size, homing, splitting |
 | `js/demolisher.js` | The first boss, the Demolisher: its health, attacks and timing |
 | `js/lavapit.js` | The Demolisher's arena |
+| `js/cutscene.js`, `js/entrances.js` | Playing and skipping scenes, and the camera shots for each boss's entrance |
 | `js/devourer.js` | The second boss, the Devourer: its health, attacks and timing |
 | `js/acidwell.js` | The Devourer's arena, and the platforms it can eat |
 | `js/upgrades.js` | The Garden: every upgrade, what each level does, and what is on offer after a wave |
@@ -55,7 +56,6 @@ JavaScript modules in files opened that way.
 | `js/instruments.js`, `js/music.js` | What the instruments sound like, and the band that follows the fight |
 | `js/dials.js` | The health daisy and the speedometer, including where it starts to panic |
 | `js/menu.js`, `js/keybinds.js` | The menu's tabs, and which key does what |
-| `js/story.js`, `js/storyview.js` | The story: every page of it, where pages turn up, and how they look in a fight and in the Story tab |
 | `js/bestiary.js`, `js/progress.js` | The Index: its pages, and how many kills unlock them |
 | `style.css`, `assets/ui-*.png` | The look of the menus and displays: steel plates, keys, masking tape and paper. Sizes are for a 1280 by 720 window and scale to fit any other |
 | `js/display.js` | The gun panel, the swaying corners and the poster in the menu |

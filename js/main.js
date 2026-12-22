@@ -37,8 +37,6 @@ import { Gadgets } from './gadgets.js';
 import { GadgetView } from './gadgetview.js';
 import { Outfit, Bolts, dressHands } from './parts.js';
 import { Garden } from './garden.js';
-import { Story, PageDrop } from './story.js';
-import { PageView, PageCard, StoryTab } from './storyview.js';
 import { play, prepareSounds, wakeAudio, setVolume, setMusic, setMusicVolume } from './audio.js';
 import { cueFor, prepareMusic } from './music.js';
 
@@ -111,10 +109,16 @@ const battle = new Battle(scene, art.tiles, effects, {
   defeated,
   enter(next) { enterMap(next); placePlayer(); burning = 0; battle.arrive(next); },
   // The rest is for the nightmare (see nightmare.js).
-  blackout(on) { if (on) pageCard.clear(); $('fade').classList.add('slow'); $('fade').classList.toggle('blackout', on); },
+  blackout(on) { $('fade').classList.add('slow'); $('fade').classList.toggle('blackout', on); },
   white(on) { $('white').classList.toggle('on', on); },
   eyes: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: camera.rotation.y, pitch: camera.rotation.x }),
   rise() { if (status !== 'down' && status !== 'out') return; status = 'up'; health = Math.max(1, build.stats.maxHealth * REVIVE.wakeWith); revive = 0; },
+  // And this is for scenes (see cutscene.js).
+  free: () => !helpless() && !gardening,
+  stand({ x, y, z, yaw: turn, pitch: tilt = 0 }) {
+    Object.assign(player, { x, y, z, vx: 0, vy: 0, vz: 0, grounded: true, sliding: false, support: null, flight: null }); Object.assign(previous, { x, y, z });
+    yaw = turn; pitch = tilt; burning = 0; arsenal.hook = arsenal.dash = null;
+  },
   ready() { health = build.stats.maxHealth; burning = 0; loadGuns(); },
   wake(left) { health = left; burning = 0; sinceHurt = 0; loadGuns(); },
   reward: takeScarf,
@@ -136,13 +140,11 @@ hand.add(muzzleFlash);
 const figure = new PlayerFigure(art.guns);
 figure.root.visible = false;
 scene.add(figure.root);
-const portrait = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(30, 1, 0.1, 20), figure: new PlayerFigure(art.guns), backdrop: new THREE.Color('#2a0b12'), stand: new THREE.PerspectiveCamera(30, 1, 0.1, 20), body: createPlayer({ x: 0, y: 0, z: 0 }) };
+const portrait = { scene: new THREE.Scene(), figure: new PlayerFigure(art.guns), stand: new THREE.PerspectiveCamera(30, 1, 0.1, 20), body: createPlayer({ x: 0, y: 0, z: 0 }) };
 {
   const light = new THREE.DirectionalLight('#ffe2c4', 3.6);
   light.position.set(-2, 3, 3);
   portrait.scene.add(new THREE.HemisphereLight('#c9bcff', '#ff5a30', 2.4), light, portrait.figure.root);
-  portrait.camera.position.set(0, 1.5, 2.05);
-  portrait.camera.lookAt(0, 1.4, 0);
   portrait.stand.position.set(0, 1.5, 4.1); // in the menu: from the knees up, standing in the arena
   portrait.stand.lookAt(0, 1.32, 0);
 }
@@ -204,6 +206,8 @@ function takeScarf() {
 // How you are doing: 'up', 'down' (a friend can get you up), 'out' until the next wave, in the 'garden', or 'late',
 // when the host has started but you haven't clicked yet. Alone it is always 'up'.
 let status = 'up', bleed = 0, revive = 0;
+/** A scene is playing, and you just watch. */
+const holding = () => battle.dream.holds || battle.scene.holds;
 /** Knocked out, or anywhere else you can't do a thing. */
 const helpless = () => outTime > 0 || status !== 'up';
 const coop = new Coop({
@@ -302,7 +306,7 @@ const bestiary = new Bestiary(art.tiles, progress, drawPicture, (wave) => {
 }, $);
 /** yours: false when a friend got it. */
 function defeated(kind, yours = true) {
-  if (mode === 'waves') { if (yours) gadgets.killed(); foundPages(story.beaten(kind)); }
+  if (mode === 'waves' && yours) gadgets.killed();
   if (progress.add(kind)) toast('New in the Index: ', ENTRIES.find((e) => e.kind === kind).name);
   earned(closet.news());
 }
@@ -315,33 +319,8 @@ function showToast(before, name, after = '') {
   return $('toast').animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none', offset: 0.06 }, { opacity: 1, transform: 'none', offset: 0.92 }, { opacity: 0, transform: 'none' }], 4500).finished;
 }
 
-// ---------- The story: pages left behind in the fortress ----------
-const story = new Story(storage), pages = new PageDrop(story), pageView = new PageView(scene), pageCard = new PageCard($('pagecard'));
-const storyTab = new StoryTab(story, takePhoto, $);
-function foundPages(news) {
-  if (!news.length) return;
-  pageCard.show(news);
-  storyTab.badge();
-}
-function stepPages() {
-  if (battle.phase === 'fight') pages.begin(battle.wave, map, player, (s) => { const n = battle.nav.locate(s.x, s.y, s.z); return !!n && battle.nav.dist[n.id] < Infinity; });
-  const { at } = pages, news = pages.step(player);
-  if (!news.length) return;
-  play('page');
-  effects.burst(at, ['#ffffff', '#f4ead0', '#d0303a'], 30, 7, 1.2);
-  foundPages(news);
-}
-let daisyStage = null;
-/** The picture that goes with a page. name: 'player', 'daisy', 'fortress' or an enemy from the Index. */
+/** The pictures on the two buttons in the menu. name: 'friends' or 'daisy'. */
 function takePhoto(name, canvas) {
-  if (name === 'player') { portrait.figure.update(portrait.body, { yaw: Math.PI + 0.35, gun }, 0, 1); portrait.scene.background = portrait.backdrop; drawPicture(portrait.scene, portrait.camera, canvas); portrait.scene.background = null; return; }
-  if (name === 'fortress') { // whatever the Lantern has put together today
-    const eyes = new THREE.PerspectiveCamera(48, 1, 0.1, 900);
-    eyes.position.set(74, 30, 74); eyes.lookAt(0, 0, 0);
-    backdrop.sky.position.copy(eyes.position);
-    drawPicture(scene, eyes, canvas);
-    return;
-  }
   if (name === 'friends') {
     const light = new THREE.DirectionalLight('#ffe2c4', 3.6), group = new THREE.Scene(), eyes = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
     light.position.set(-2, 3, 3);
@@ -352,20 +331,13 @@ function takePhoto(name, canvas) {
     drawPicture(group, eyes, canvas);
     return;
   }
-  if (name === 'daisy') {
-    if (!daisyStage) {
-      const light = new THREE.DirectionalLight('#ffe2c4', 3.6);
-      daisyStage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(34, 1, 0.1, 20) };
-      light.position.set(-2, 3, 3);
-      daisyStage.scene.background = new THREE.Color('#2a0b12');
-      daisyStage.scene.add(new THREE.HemisphereLight('#c9bcff', '#ff5a30', 2.4), light);
-      for (const [x, z, turn] of [[-1.5, -0.7, 0.3], [0, 0, -0.05], [1.5, -0.7, -0.35]]) { const { root } = buildDaisy(); root.position.set(x, 0, z); root.rotation.y = turn; daisyStage.scene.add(root); }
-      daisyStage.camera.position.set(0, 1.7, 5.4); daisyStage.camera.lookAt(0, 1.25, 0);
-    }
-    drawPicture(daisyStage.scene, daisyStage.camera, canvas);
-    return;
-  }
-  bestiary.picture(ENTRIES.find((e) => e.kind === name), canvas, 0, 1, 0.25);
+  const light = new THREE.DirectionalLight('#ffe2c4', 3.6), pots = new THREE.Scene(), eyes = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
+  light.position.set(-2, 3, 3);
+  pots.background = new THREE.Color('#2a0b12');
+  pots.add(new THREE.HemisphereLight('#c9bcff', '#ff5a30', 2.4), light);
+  for (const [x, z, turn] of [[-1.5, -0.7, 0.3], [0, 0, -0.05], [1.5, -0.7, -0.35]]) { const { root } = buildDaisy(); root.position.set(x, 0, z); root.rotation.y = turn; pots.add(root); }
+  eyes.position.set(0, 1.7, 5.4); eyes.lookAt(0, 1.25, 0);
+  drawPicture(pots, eyes, canvas);
 }
 
 const poster = new Poster();
@@ -419,7 +391,6 @@ function enterMap(next) {
   arena?.dispose();
   effects.clearWarnings();
   arsenal.reset();
-  pages.clear();
   map = next;
   fallLimit = map.boss ? map.lavaLevel + 0.3 : LAVA_LEVEL + 1.5;
   backdrop.setSea(map.lavaLevel ?? LAVA_LEVEL, map.sea);
@@ -437,7 +408,6 @@ function loadMap(seed) {
   if (coop.running) return; // friends are counting on you
   status = 'up'; crew.clear();
   mode = 'practice'; foes = targets; started = false;
-  pageCard.clear();
   newBuild();
   GUNS.forEach((g, i) => { ammo[i] = Math.min(ammo[i], g.clip); });
   battle.stop();
@@ -469,8 +439,6 @@ function startWaves(wave, nightmare = false, invite = null) {
     if (nightmare) battle.startNightmare(map); else battle.start(wave, map);
     if (coop.running) coop.announce();
   }
-  pages.clear(); pageCard.clear();
-  if (!nightmare) foundPages(story.add('grew'));
   if (coop.running) { coop.dress(); lobby.fill(); showMenuButtons(); }
   if (status === 'late') { tabs.open('play'); $('result').hidden = true; play('wave'); }
 }
@@ -505,8 +473,6 @@ function showBest() { $('best').textContent = best ? `Best: wave ${best}` : ''; 
 showBest();
 // Runs from before the Index existed: getting past wave 10 meant beating the Demolisher.
 if (best > BOSS_EVERY && !progress.unlocked('demolisher')) progress.add('demolisher');
-for (const e of ENTRIES) if (e.boss && progress.unlocked(e.kind)) story.beaten(e.kind); // bosses beaten before there were pages
-storyTab.badge();
 
 // ---------- The Wardrobe: hats and the like, only for show ----------
 const closet = new Closet(progress, storage, best);
@@ -569,7 +535,7 @@ function showTitle(big, small) {
  * raw: falls and lava, which no upgrade softens.
  */
 function hurtPlayer(amount, from, { burn = false, shove = 0, raw = false } = {}) {
-  if (helpless() || !(playing || coop.running) || (coop.running && parryFlash > 0) || battle.dream.holds) return;
+  if (helpless() || !(playing || coop.running) || (coop.running && parryFlash > 0) || holding()) return;
   if (!raw && gadgets.guard()) { effects.burst({ x: player.x, y: player.y + 1, z: player.z }, ['#ece6d8', '#f0b020'], 16, 6); return; }
   if (!raw) amount *= build.stats.armour;
   health -= amount; sinceHurt = 0;
@@ -603,9 +569,13 @@ function press(code, again = false) {
   if (!action) return false;
   keys.add(code);
   if (again) return true;
+  if (battle.scene.holds) {
+    if ((action === 'jump' || action === 'punch') && battle.scene.skip()) keys.delete(code); // or you'd jump as well
+    return true;
+  }
   if (action === 'fire') firing = firePressed = true;
   if (action === 'punch' && !battle.dream.touch()) fist.press();
-  if (action === 'reload' && !battle.dream.holds) reload();
+  if (action === 'reload' && !holding()) reload();
   if (action === 'newmap' && mode === 'practice') { loadMap(randomSeedName()); started = true; }
   if (/^gun\d$/.test(action)) swapGun(Number(action.slice(3)) - 1);
   if (action === 'nextgun') swapGun((gun + 1) % GUNS.length);
@@ -624,7 +594,7 @@ addEventListener('mousedown', (e) => { if (playing && press(`Mouse${e.button}`))
 addEventListener('mouseup', (e) => { release(`Mouse${e.button}`); if (playing && e.button > 2) e.preventDefault(); }); // no going back a page
 addEventListener('mousemove', (e) => {
   // Browsers occasionally report one enormous jump, which would spin you around.
-  if (!playing || Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return;
+  if (!playing || battle.scene.holds || Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return;
   const turn = 0.0022 * settings.sensitivity * aiming.slow(settings.adsspeed);
   yaw -= e.movementX * turn;
   pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * turn));
@@ -647,7 +617,6 @@ function setPlaying(on) {
   showMenuButtons();
   if (!on && tabs.current === 'index') bestiary.fill();
   if (!on && tabs.current === 'wardrobe') wardrobeTab.open();
-  if (!on && tabs.current === 'story') storyTab.open();
   if (on && status === 'late') getUp(1, true);
   if (on) { $('notice').textContent = ''; document.activeElement?.blur(); }
 }
@@ -682,7 +651,7 @@ document.addEventListener('pointerlockchange', () => {
   }
   setPlaying(locked);
 });
-const tabs = makeTabs((id) => { controls.cancel(); $('menu').dataset.tab = id; if (id === 'index') bestiary.fill(); if (id === 'wardrobe') wardrobeTab.open(); if (id === 'story') storyTab.open(); });
+const tabs = makeTabs((id) => { controls.cancel(); $('menu').dataset.tab = id; if (id === 'index') bestiary.fill(); if (id === 'wardrobe') wardrobeTab.open(); });
 $('newmap').addEventListener('click', () => loadMap(randomSeedName()));
 $('seedform').addEventListener('submit', (e) => { e.preventDefault(); loadMap($('seed').value.trim() || randomSeedName()); });
 
@@ -838,6 +807,7 @@ const GORE = ['#c1121f', '#8a0a14', '#e9e0d2', '#e9e0d2', '#e0a020', '#3d7a34'];
 function hurtTarget(target, damage, crit, at, quiet = false) {
   damage *= 1 + (target.marked || 0);
   const centre = foes.centre(target);
+  gadgets.heard(target, damage);
   const died = foes.damage(target, damage);
   if (died || !quiet) play(died ? 'pop' : crit ? 'crit' : 'hit');
   effects.burst(at, ['#c1121f', '#8a0a14', '#e9e0d2'], 6, 4);
@@ -956,12 +926,12 @@ function readInput() {
 let jumpWas = false;
 function simulate(dt) {
   const { dream } = battle;
-  if (!helpless() && !dream.holds) stepFist(dt); // before the shots move, so a parry in time always counts
+  if (!helpless() && !holding()) stepFist(dt); // before the shots move, so a parry in time always counts
   arsenal.before(); if (coop.running) crew.arsenal.before();
   if (mode === 'waves') battle.step(dt, fallLimit); else targets.step(dt, map, fallLimit, lostTarget);
   arsenal.after(); if (coop.running) { crew.arsenal.after(); crew.arsenal.step(dt, false); }
   if (!playing && !coop.running) return; // that was the end of a rematch
-  if (dream.holds) { previous.x = player.x; previous.y = player.y; previous.z = player.z; firePressed = false; return; }
+  if (holding()) { previous.x = player.x; previous.y = player.y; previous.z = player.z; firePressed = false; return; }
   if (outTime > 0) {
     outTime -= dt;
     if (outTime <= 0) { if (mode === 'waves') endRun(); else spawn(); }
@@ -981,7 +951,7 @@ function simulate(dt) {
   player.events.length = 0;
   stepSmooth -= player.stepUp; player.stepUp = 0;
 
-  if (mode === 'waves') { gadgets.step(dt); stepPages(); }
+  if (mode === 'waves') gadgets.step(dt);
   sinceHurt += dt;
   burnTick -= dt;
   if (player.grounded && player.support?.hazard && burnTick <= 0) {
@@ -1050,16 +1020,17 @@ function placeCamera(dt) {
   const jolt = () => (Math.random() - 0.5) * shake * 0.06;
   const punch = swingPose(fist.time + leftover), lean = punch?.lean ?? 0;
   camera.rotation.set(pitch + jolt(), yaw + jolt(), tilt + jolt() - lean * 0.022);
-  film = battle.dream.film({ x: player.x, y: player.y, z: player.z, yaw });
+  film = battle.dream.film({ x: player.x, y: player.y, z: player.z, yaw }) ?? battle.scene.film();
   if (film) { camera.position.set(film.x, film.y, film.z); camera.rotation.set(film.pitch + jolt(), film.yaw + jolt(), film.roll + jolt()); }
   backdrop.sky.position.copy(camera.position);
 
   const widen = Math.min(28, Math.max(0, Math.hypot(speed, player.vy * 0.5) - 11) * 0.7);
   speedView += (widen - speedView) * ease(6);
   // Reloading needs both hands and your eyes, and so does punching if you're looking through a scope.
-  if (battle.dream.holds) aiming.reset(); // a scene never plays through a scope
-  aiming.step(dt, held('aim') && !battle.dream.holds && !helpless() && reloadTime <= 0 && !(guns[gun].scope && punch), guns[gun], settings.zoomonly);
+  if (holding()) aiming.reset(); // a scene never plays through a scope
+  aiming.step(dt, held('aim') && !holding() && !helpless() && reloadTime <= 0 && !(guns[gun].scope && punch), guns[gun], settings.zoomonly);
   applyView();
+  if (film?.fov) { camera.zoom = 1; camera.fov = film.fov; camera.updateProjectionMatrix(); } // a scene has its own lens
 
   // Gun sway, recoil and swap. The view model does the reload on top.
   recoil -= recoil * ease(13);
@@ -1094,6 +1065,7 @@ const back = new THREE.Vector3(), sighted = new THREE.Vector3();
 let fallen = null; // where the body lies, once you're knocked out
 /** Knocked out: step back out of your own eyes and watch yourself drop. */
 function watchFall(dt) {
+  if (battle.scene.figure) { figure.root.visible = true; figure.update(player, { yaw, pitch: 0, gun }, dt, time); return; }
   if (status === 'out') { const m = [...coop.members.values()].find((o) => o.up); if (m) crew.watch(m, yaw, pitch, camera); figure.root.visible = !m; backdrop.sky.position.copy(camera.position); if (m) return; }
   if ((outTime <= 0 && status !== 'down' && status !== 'out') || player.y < fallLimit) { fallen = null; figure.root.visible = false; return; }
   if (!fallen) {
@@ -1138,6 +1110,7 @@ function updateHud(dt) {
 function showGear() {
   const { own } = gadgets, rows = [];
   if (own.perfume) rows.push(['Perfume', gadgets.bottles.reduce((a, b) => a + Math.floor(b), 0) + '/' + gadgets.bottles.length, Math.max(...gadgets.bottles.map((b) => (b < 1 ? b : 0)), +gadgets.bottles.every((b) => b >= 1))]);
+  if (own.whatsapp) rows.push(['WhatsApp', gadgets.chat.size ? `${gadgets.chat.size} in chat` : gadgets.mail >= 1 ? 'ready' : 'typing...', gadgets.chat.size ? gadgets.chatTime / own.whatsapp.time : gadgets.mail]);
   if (own.petals) rows.push(['Petals', gadgets.petals >= 1 ? 'ready' : 'growing', gadgets.petals]);
   if (own.cactus) rows.push(['Cactus', gadgets.needles <= 0 ? 'ready' : 'growing', 1 - Math.max(0, gadgets.needles) / own.cactus.wait]);
   if (own.dynamo) rows.push(['Dynamo', `+${Math.round((gadgets.boost(Math.hypot(player.vx, player.vz)) - 1) * 100)}%`, (gadgets.boost(Math.hypot(player.vx, player.vz)) - 1) / own.dynamo.most]);
@@ -1176,6 +1149,10 @@ function showBattle() {
     $('track').replaceChildren(...waveTrack(v).map((className) => Object.assign(document.createElement('li'), { className })));
   });
   show('film', dream.holds, (v) => $('hud').classList.toggle('film', v));
+  const { scene: act } = battle;
+  show('scene', act.holds, (v) => $('hud').classList.toggle('scene', v));
+  show('scenename', act.name ? `${act.name.big}|${act.name.small}` : '', (v) => { $('scenename').hidden = !v; if (v) [$('scenename').firstElementChild.textContent, $('scenename').lastElementChild.textContent] = v.split('|'); });
+  show('skip', act.skippable ? ['jump', 'punch'].filter((id) => controls.binds[id].some(Boolean)).map((id) => controls.keyFor(id))[0] ?? '' : '', (v) => { $('skip').hidden = !v; $('skip').firstElementChild.textContent = v; });
   show('dream', asleep, (v) => $('hud').classList.toggle('dream', v));
   show('saying', dream.voice.text, (v) => { $('subtitle').textContent = v; });
   show('shouting', /[A-Z]{3}/.test(dream.voice.text), (v) => $('subtitle').classList.toggle('loud', v));
@@ -1224,7 +1201,7 @@ function advance(dt) {
     if (!playing && !coop.running) { leftover = 0; return; } // the run just ended
     placeCamera(dt);
     watchFall(dt);
-    if (!helpless() && !battle.dream.holds) updateGun(dt);
+    if (!helpless() && !holding()) updateGun(dt);
     if (mode === 'waves') {
       battle.update(dt, time);
       if (running) crew.update(dt, time, coop.members, camera);
@@ -1233,7 +1210,6 @@ function advance(dt) {
     } else targets.update(dt, time, player);
     lookAlong();
     arsenalView.update(dt, running ? { shots: [...arsenal.shots, ...crew.arsenal.shots], fields: [...arsenal.fields, ...crew.arsenal.fields], hook: arsenal.hook } : arsenal, vineStart());
-    pageCard.update(dt);
     updateHud(dt);
   } else { // slow fly-around behind the menu
     camera.position.set(Math.sin(time * 0.08) * 78, 34, Math.cos(time * 0.08) * 78);
@@ -1248,7 +1224,6 @@ function advance(dt) {
     if (tabs.current === 'wardrobe') wardrobeTab.update(dt, time);
   }
   if (live || mode === 'practice') effects.update(dt); // a paused run stands still
-  pageView.update(pages.at, time);
   if (arena.update(time)) backdrop.sun.shadow.needsUpdate = true;
   backdrop.update(time, camera.position);
 }
@@ -1319,7 +1294,7 @@ window.oopsie = {
   setHealth(v) { health = v; },
   hold(...codes) { keys.clear(); codes.forEach((c) => keys.add(c)); },
   trigger(on) { firing = firePressed = on; },
-  swapGun, reload, aiming, settings, press, release, defeated, progress, tabs, story, pages,
+  swapGun, reload, aiming, settings, press, release, defeated, progress, tabs,
   get build() { return build; }, gadgets, arsenal, garden, gadgetView, openGarden, closeGarden, applyBuild, coop, crew, lobby, closet, wardrobeTab, get status() { return status; },
   get tune() { return tune; }, get dream() { return battle.dream; },
   setAmmo(v) { ammo[gun] = v; },
