@@ -62,6 +62,7 @@ export class Side {
   damage(t, amount) { this.versus.send(this.id, t.id, 'hurt', [strength(amount)]); return false; }
   shove(t, dir, force) { this.versus.send(this.id, t.id, 'shove', [{ x: dir.x, y: dir.y, z: dir.z }, force * PVP.shove]); }
   push(t, x, y, z) { this.versus.send(this.id, t.id, 'push', [x, y, z]); }
+  warp(t, { x, y, z }) { this.versus.send(this.id, t.id, 'warp', [x, y, z]); }
   /** what: 'chill' or 'mark'. Some gadgets touch you all the time, so not every touch is a message. */
   afflict(t, what, n) {
     const now = this.versus.time, key = what + t.id, told = this.told ??= {};
