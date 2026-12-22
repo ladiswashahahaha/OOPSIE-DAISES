@@ -41,10 +41,20 @@ const $ = (id) => document.getElementById(id);
 const settings = { sensitivity: 1, fov: 100, volume: 0.5, pixels: 2.5 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('oopsie-settings-2'))); } catch { /* storage may be blocked */ }
 settings.pixels = Math.max(Number($('pixels').min), settings.pixels); // the pixel look can't be switched off
+/** Fills the bar up to the daisy and writes the value next to the name. */
+function showSlider(slider) {
+  const { min, max, step, value, dataset: { unit } } = slider;
+  slider.style.setProperty('--at', (value - min) / (max - min));
+  const text = unit === '%' ? `${Math.round(value * 100)}%` : `${Number(value).toFixed((step.split('.')[1] ?? '').length)}${unit === 'px' ? ' px' : unit}`;
+  slider.parentElement.querySelector('output').textContent = text;
+  slider.setAttribute('aria-valuetext', text);
+}
 for (const name of Object.keys(settings)) {
   $(name).value = settings[name];
+  showSlider($(name));
   $(name).addEventListener('input', () => {
     settings[name] = Number($(name).value);
+    showSlider($(name));
     applySettings();
     try { localStorage.setItem('oopsie-settings-2', JSON.stringify(settings)); } catch { /* fine */ }
   });
