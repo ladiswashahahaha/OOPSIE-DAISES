@@ -82,6 +82,7 @@ export class Lead {
       else if (m.k === 'blade') battle.boss?.stoppedByFriend?.();
       else if (m.k === 'bat') { const { body } = this.coop.members.get(from) ?? {}; if (body) battle.boss?.bat?.(body); }
       else if (m.k === 'folded' && battle.boss?.guarding) battle.boss.owes++;
+      else if (m.k === 'event') battle.events.from(from, { w: String(m.w), i: number(m.i, 1e4), n: number(m.n, 5000) });
       else if (m.k === 'touch') battle.dream.touchedBy(vector(this.coop.members.get(from)?.now, 1e4));
       else if (m.k === '-') { this.drop(m.s); this.tell('-', [m.s], from); }
       else if (m.k === 'show' && SHOWS.has(m.n) && Array.isArray(m.a)) { const a = m.n === 'boom' ? m.a.slice(0, 2) : m.a; // only the host's explosions hurt
