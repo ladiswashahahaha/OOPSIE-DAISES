@@ -5,12 +5,14 @@ import { Garage } from './garage.js';
 import { Bolts, buildGear } from './parts.js';
 import { Rack, buildGun, PIXEL } from './gunmodels.js';
 import { SLOTS, START, weapon } from './guns.js';
+import { Gardener } from './gardener.js';
+import { GardenerFigure } from './gardenermodel.js';
 import { offer, offerWeapons, offerMods, BODY, ALL } from './upgrades.js';
 
 const AREAS = { body: 'gardenbody', weapon: 'gardenguns', equipment: 'gardenitems', swap: 'gardenswap' };
 const PICKS = 3; // body, weapon and equipment; swapping a weapon is up to you
 // How far down the window each name sits.
-const ROWS = { head: 0.12, shoulders: 0.12, torso: 0.33, back: 0.28, arms: 0.54, legs: 0.44, feet: 0.75, compost: 0.12 };
+const ROWS = { head: 0.12, shoulders: 0.12, torso: 0.33, back: 0.28, arms: 0.54, legs: 0.44, feet: 0.66, compost: 0.12 };
 const byId = { ...Object.fromEntries(ALL.map((u) => [u.id, u])), ...weapon };
 const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -31,6 +33,12 @@ export class Garden {
       scene.add(new THREE.HemisphereLight('#c9bcff', '#ff8a60', 2.4), light);
       return { scene, camera };
     };
+    // The gardener from Tel Aviv, in his corner of the window. He is drawn on top of the garage, so he stays put when the camera moves.
+    this.gardener = new Gardener(() => play('mutter'));
+    this.corner = this.stage(); this.corner.scene.background = null;
+    this.corner.him = new GardenerFigure(); this.corner.scene.add(this.corner.him.root);
+    this.corner.camera.position.set(0, 0.72, 2.9); this.corner.camera.lookAt(0, 0.5, 0);
+    $('gardener').addEventListener('click', () => { if (this.inside) { this.gardener.poke(); this.jump = 1; } });
     // One small picture per gun.
     const turntable = () => {
       const s = this.stage();
@@ -70,12 +78,14 @@ export class Garden {
     $('gardennote').textContent = '';
     this.garage.open(build.levels, build.loadout, this.company().you); this.showGuns(build.loadout, build.levels);
     this.fill();
+    this.gardener.hush(); this.jump = 0;
     const visit = this.visit = {};
     await this.shutter(false);
     if (this.visit !== visit) return;
     this.inside = true; $('gardenmain').hidden = false; this.fit();
     this.play('gardenOpen');
     await this.shutter(true);
+    if (this.visit === visit && this.inside) this.gardener.say('hello');
   }
   /** Drawn for a 1280 by 720 window and scaled to fit any other, so nothing ever falls off the screen. */
   fit() {
@@ -221,8 +231,9 @@ export class Garden {
     $(AREAS[kind]).classList.add('done');
     this.explain(kind, id);
     this.play('confirm');
+    this.gardener.say(kind);
     $('garden').classList.add('working');
-    garage.install(() => { $('garden').classList.remove('working'); this.showGo(); if (this.ready) { this.play('allDone'); $('gardengo').focus(); } });
+    garage.install(() => { $('garden').classList.remove('working'); this.showGo(); if (this.ready) { this.play('allDone'); this.gardener.say('ready'); $('gardengo').focus(); } });
     this.showGuns(this.build.loadout, this.build.levels);
     this.showGo();
   }
@@ -233,6 +244,19 @@ export class Garden {
   }
 
   // ---------- Every frame ----------
+  stepGardener(dt) {
+    const { gardener, corner: { camera, him }, $ } = this, box = $('gardener').getBoundingClientRect(), says = $('gardensays');
+    gardener.step(dt, true);
+    this.jump = Math.max(0, this.jump - dt * 2.6);
+    this.talk = (this.talk ?? 0) + (gardener.talking - (this.talk ?? 0)) * (1 - Math.exp(-12 * dt));
+    him.root.rotation.y = -0.38 + Math.sin(this.garage.time * 0.6) * 0.1; // half turned towards you
+    him.pose(this.garage.time, { talk: this.talk, hop: Math.sin(this.jump * Math.PI), wave: this.jump > 0 ? Math.sin(this.jump * Math.PI) : 0 });
+    camera.aspect = box.width / box.height;
+    camera.setViewOffset(box.width, box.height, -box.left, -box.top, innerWidth, innerHeight);
+    const { text } = gardener;
+    if (says.textContent !== text) says.textContent = text;
+    says.hidden = !text;
+  }
   update(dt) {
     if (!this.inside) return;
     this.fit();
@@ -241,6 +265,7 @@ export class Garden {
     garage.window = { x: box.left / innerWidth, y: box.top / innerHeight, w: box.width / innerWidth, h: box.height / innerHeight };
     garage.setMates(this.company().mates);
     garage.update(dt);
+    this.stepGardener(dt);
     this.marks.forEach((mark, i) => {
       const m = garage.mates[i], at = m?.ready && !m.jobs.length ? garage.above(m) : null, x = at && at.x * innerWidth - box.left, y = at && at.y * innerHeight - box.top;
       const shown = !!at && x > 40 && x < box.width - 40 && y > 30 && y < box.height;

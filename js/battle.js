@@ -255,6 +255,7 @@ export class Battle {
     }
     this.timer -= dt;
     if (this.phase === 'calm' && this.link?.waiting) this.timer = Math.max(this.timer, 2.5);
+    if (this.phase === 'calm' && !this.link && this.scene.holds) this.timer = Math.max(this.timer, 1.5); // nothing starts behind a scene's back
     if (this.phase === 'dream') { this.dream.step(dt); if (this.phase !== 'dream' || this.dream.holds) return; }
     if (this.phase === 'calm' && this.timer <= 0) this.begin();
     if (this.phase === 'dark' && this.timer <= 0) {
