@@ -1,4 +1,5 @@
 /* One font per job, picked by the person who made the game. */
+@font-face { font-family: "VCR OSD Mono"; src: url("assets/vcr-osd-mono.woff2") format("woff2"); }
 @font-face { font-family: "Oxanium"; font-weight: 700; src: url("assets/oxanium-700.woff2") format("woff2"); }
 @font-face { font-family: "Share Tech Mono"; src: url("assets/share-tech-mono.woff2") format("woff2"); }
 @font-face { font-family: "Rajdhani"; font-weight: 500; src: url("assets/rajdhani-500.woff2") format("woff2"); }

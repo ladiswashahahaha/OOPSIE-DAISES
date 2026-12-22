@@ -50,5 +50,5 @@ don't keep showing old copies. The version is shown at the bottom of the menu.
 
 `npm test` checks that every section connects, every jump pad lands where it should, nobody
 gets stuck, every enemy can reach the player, and the boss's attacks can be dodged. `vendor/three.min.js` is [three.js](https://threejs.org) 0.188.0 (MIT).
-Each font has one job, set at the top of `style.css`: VCR OSD Mono for titles (its file still has to be added), Oxanium for boss names,
+Each font has one job, set at the top of `style.css`: VCR OSD Mono for titles, Oxanium for boss names,
 Share Tech Mono for the in-game display, Rajdhani for menus and VT323 for jokes. Licenses are in `assets/`.
