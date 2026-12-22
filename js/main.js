@@ -19,7 +19,7 @@ import { Bestiary, ENTRIES, GOALS } from './bestiary.js';
 import { Progress } from './progress.js';
 import { Controls, makeTabs } from './menu.js';
 import { actionFor } from './keybinds.js';
-import { Fist, punchHits, PUNCH, PARRY } from './punch.js';
+import { Fist, punchHits, swingPose, PUNCH, PARRY } from './punch.js';
 import { play, wakeAudio, setVolume } from './audio.js';
 
 checkForUpdate();
@@ -473,7 +473,11 @@ function stepFist(dt) {
   const news = fist.step(dt, parry, landPunch);
   if (news === 'swing') play('swing');
   if (news === 'hit') { play('punch'); freeze = PUNCH.stop; }
-  if (news === 'parry') { play('parry'); freeze = PARRY.stop; parryFlash = PARRY.stop; }
+  if (news === 'parry') { play('parry'); freeze = PARRY.stop; parryFlash = PARRY.stop; healed(PARRY.heal); }
+}
+function healed(amount) {
+  health = Math.min(100, health + amount); burning = 0;
+  $('health').animate([{ filter: 'brightness(3) saturate(0)' }, { filter: 'none' }], 700);
 }
 /** Sends back any enemy shots in reach. */
 function parry() {
@@ -607,7 +611,8 @@ function placeCamera(dt) {
   );
   shake = Math.max(0, shake - dt * 1.8);
   const jolt = () => (Math.random() - 0.5) * shake * 0.06;
-  camera.rotation.set(pitch + jolt(), yaw + jolt(), tilt + jolt());
+  const punch = swingPose(fist.time + leftover), lean = punch?.lean ?? 0;
+  camera.rotation.set(pitch + jolt(), yaw + jolt(), tilt + jolt() - lean * 0.022);
   backdrop.sky.position.copy(camera.position);
 
   const widen = Math.min(28, Math.max(0, Math.hypot(speed, player.vy * 0.5) - 11) * 0.7);
@@ -619,11 +624,11 @@ function placeCamera(dt) {
   const g = GUNS[gun];
   const pump = g.pellets > 1 && fireWait[gun] > 0.3 && fireWait[gun] < 0.7 ? Math.sin((Math.PI * (fireWait[gun] - 0.3)) / 0.4) : 0;
   hand.position.set(0.15 + Math.cos(bob) * 0.008 * running, -0.13 + Math.abs(Math.sin(bob)) * 0.01 * running - swapTime * 1.4 + Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)), -0.62 + recoil * 0.08 + pump * 0.07);
-  hand.position.x += fist.out * 0.05; hand.position.y -= fist.out * 0.05; // the gun makes room for the fist
-  hand.rotation.set(recoil * 0.13 - pump * 0.12, 0.04, (player.sliding ? 0.35 : 0));
+  hand.position.x += lean * 0.055; hand.position.y -= lean * 0.045; hand.position.z += lean * 0.05; // the gun swings back as the fist goes forward
+  hand.rotation.set(recoil * 0.13 - pump * 0.12 + lean * 0.05, 0.04 - lean * 0.1, (player.sliding ? 0.35 : 0) - lean * 0.12);
   viewModel.update(dt, {
     gun, reload: reloadTime > 0 ? 1 - reloadTime / g.reload : null, rounds: reloadRounds, pump,
-    charges: ammo[2], full: GUNS[2].clip, punch: fist.out,
+    charges: ammo[2], full: GUNS[2].clip, punch,
   });
   flashTime -= dt;
   muzzleFlash.visible = flashTime > 0;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Fist, Returned, punchHits, PUNCH, PARRY } from '../js/punch.js';
+import { Fist, Returned, punchHits, swingPose, PUNCH } from '../js/punch.js';
 import { Horde, KINDS } from '../js/enemies.js';
 import { Demolisher } from '../js/demolisher.js';
 import { buildLavaPit } from '../js/lavapit.js';
@@ -23,6 +23,21 @@ test('one press is one punch, held off until the last one is over', () => {
   for (let t = 0; t < 2; t += DT) { fist.press(); const n = fist.step(DT, () => false, () => { landed++; return true; }); if (n) news.push(n); }
   assert.equal(landed, Math.ceil(2 / PUNCH.every));
   assert.deepEqual(news.slice(0, 2), ['swing', 'hit']);
+});
+
+test('the punch flows: no jumps, and the hand is back on the gun before the next one', () => {
+  let last = swingPose(0), most = 0;
+  assert.equal(last.away, 0);
+  for (let t = 1 / 480; t < PUNCH.every; t += 1 / 480) {
+    const now = swingPose(t);
+    if (!now) { assert.ok(last.away < 0.01 && Math.abs(last.lean) < 0.01); last = null; break; }
+    most = Math.max(most, Math.hypot(...now.at.map((v, i) => v - last.at[i])), Math.abs(now.away - last.away) / 5);
+    last = now;
+  }
+  assert.equal(last, null);
+  assert.ok(most < 0.03, `moved ${most} in one 480th of a second`);
+  assert.ok(swingPose(PUNCH.lands).away > 0.99);
+  assert.equal(swingPose(Infinity), null);
 });
 
 /** Fires one shot at the player, who punches when it is this many seconds away. */

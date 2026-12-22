@@ -6,7 +6,7 @@ import { POSES, REST, REST_LEFT, REST_RIGHT, BLASTER_GRIP, blasterPull, cues } f
 
 const ELBOWS = { left: new THREE.Vector3(-0.3, -0.62, 0.05), right: new THREE.Vector3(0.36, -0.55, 0.3) };
 const SCALE = 0.55;
-const FIST = new THREE.Vector3(-0.05, -0.085, -0.6), PUNCH_ELBOW = new THREE.Vector3(-0.34, -0.46, 0.05); // where a punch ends, in front of your eyes
+const PUNCH_ELBOW = new THREE.Vector3(-0.34, -0.46, 0.05);
 
 export class ViewModel {
   constructor(scene, sheet, playSound) {
@@ -45,6 +45,7 @@ export class ViewModel {
     this.fall = new THREE.Vector3(); this.spin = 0;
     this.progress = null; this.charges = 3; this.pull = 0; this.thump = 0; this.lean = 0;
     this.pivot = new THREE.Vector3(); this.turned = new THREE.Vector3(); this.grip = new THREE.Vector3();
+    this.fist = new THREE.Vector3(); this.elbow = new THREE.Vector3();
   }
   /** A place on a gun's picture, in the gun's own space. */
   at(gun, [side, along, down], into = new THREE.Vector3()) {
@@ -53,9 +54,9 @@ export class ViewModel {
   /**
    * reload: 0 to 1, or null when not reloading. rounds: how many are going in.
    * pump: 0 to 1, racking after a shot. charges: air blaster charges, with the part-filled one.
-   * punch: 0 to 1, how far your left fist is stretched out.
+   * punch: how your left fist swings, from swingPose, or null.
    */
-  update(dt, { gun, reload, rounds, pump, charges, full, punch = 0 }) {
+  update(dt, { gun, reload, rounds, pump, charges, full, punch = null }) {
     const pose = reload === null ? REST : POSES[gun](reload, rounds);
     this.guns.forEach((g, i) => { g.model.visible = i === gun; });
     if (reload !== null) {
@@ -110,13 +111,13 @@ export class ViewModel {
     this.hand.updateMatrixWorld(true);
     this.reach(this.arms.left, ELBOWS.left, gun, left);
     this.reach(this.arms.right, ELBOWS.right, gun, REST_RIGHT[gun]);
-    if (punch > 0) { // the left hand lets go of whatever it was doing
+    if (punch) { // the left hand lets go of whatever it was doing, swings and comes back to it
       const { left: arm } = this.arms;
-      arm.position.lerp(FIST, punch);
-      arm.lookAt(PUNCH_ELBOW);
-      arm.rotateZ(Math.PI * Math.min(1, punch * 1.6)); // knuckles up
+      arm.position.lerp(this.fist.set(...punch.at), punch.away);
+      arm.lookAt(this.elbow.lerpVectors(ELBOWS.left, PUNCH_ELBOW, punch.away));
+      arm.rotateZ(Math.PI * punch.roll);
     }
-    this.arms.left.userData.curl?.(punch > 0 ? 1 : pose.curl);
+    this.arms.left.userData.curl?.(punch ? pose.curl + (1 - pose.curl) * punch.away : pose.curl);
 
     if (this.dropNext) {
       this.dropNext = false;
