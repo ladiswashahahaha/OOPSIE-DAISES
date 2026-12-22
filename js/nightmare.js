@@ -1,9 +1,11 @@
 // The nightmare: the small chance after every wave that everything goes black and you wake up in a dead
 // copy of the map you were on. This decides what happens when; oopsie.js is the fight itself, and
 // nightmareview.js draws what is lying around. No graphics in here.
+// With friends everyone has the same bad dream: the host's computer decides (`share`), and each plays it for itself.
 import { Oopsie } from './oopsie.js';
 import { raycast } from './world.js';
 import { Voice } from './voice.js';
+import { FRIENDS } from './waves.js';
 
 export const NIGHTMARE = {
   chance: 0.03,         // after every wave you complete
@@ -15,6 +17,10 @@ export const TOUCH = 3.6; // metres from which you can touch the shiny thing
 const BEFORE = 1.5, BLACK = 3.4;   // seconds: to notice that the wave is over, and in the dark
 const WALK = [1.4, 6], RAISE = 6.9, STRIKE = 8.3, FLASH = 8.42; // the losing scene: he walks up, lifts the blade, and then
 const WHITE = 1.7, STAND = 2.8, AFTER = 2.6;
+const NOBODY_UP = 1.8;             // seconds everyone has to be down before it counts as losing
+/** What the host may tell the others about the dream, and which of those move everyone to another arena. */
+export const TOLD = new Set(['begin', 'sleep', 'shine', 'rouse', 'speak', 'lost', 'wake']), MOVES = new Set(['sleep', 'wake']);
+export const moves = (name, [what] = []) => name === 'enter' || (name === 'dream' && MOVES.has(what));
 const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (k) => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * k;
 
 /** A dead copy of a map: same shape, no light, and an upside-down one hanging over it. */
@@ -45,15 +51,25 @@ export class Nightmare {
   constructor(battle, game) {
     Object.assign(this, { battle, game });
     this.voice = new Voice((word) => game.play(/[A-Z]{2}/.test(word) ? 'babbleLoud' : 'babble'));
+    this.voice.started = (line) => { if (this.host && this.phase !== 'mercy') battle.link.tell('dream', ['speak', line]); }; // over your own body you hear your own
     this.clear();
   }
-  clear() { this.phase = null; this.clock = 0; this.did = 0; this.shiny = null; this.home = null; this.sad = 0; this.fallen = null; this.rematch = false; this.won = false; this.graves = []; this.voice.clear(); }
+  get host() { return !!this.battle.link && !this.battle.link.guest; }
+  get guest() { return !!this.battle.link?.guest; }
+  /** Does it here, and in every friend's dream too. */
+  share(what, ...args) { if (this.battle.link) this.battle.share('dream', what, ...args); else this[what](...args); }
+  /** Something it says in the fight. The host picks the words for everyone. */
+  say(moment, now) { if (!this.guest) this.voice.say(moment, now); }
+  speak(line) { this.voice.recite(String(line)); }
+  clear() { this.phase = null; this.clock = 0; this.did = 0; this.shiny = null; this.home = null; this.sad = 0; this.fallen = null; this.rematch = false; this.won = false; this.beatenFor = 0; this.graves = []; this.voice.clear(); }
   enter(phase) { this.phase = phase; this.clock = 0; this.did = 0; }
   at(n, moment) { if (this.did > n || this.clock < moment) return false; this.did = n + 1; return true; }
 
   /** You have no control: it is dark, white, or a scene is playing. */
   get holds() { return ['slip', 'mercy', 'white', 'stand'].includes(this.phase); }
   get inside() { return ['quiet', 'duel', 'mercy', 'after'].includes(this.phase); }
+  /** Nobody can lose the run in here. */
+  get saves() { return !!this.phase && !NIGHTMARE.losingEndsRun; }
   /** The band stops dead. */
   get hush() { return this.phase === 'slip' || this.phase === 'white' || (this.phase === 'mercy' && this.clock < 1.6); }
   /** How broken the picture is, 0 to 1. */
@@ -69,37 +85,54 @@ export class Nightmare {
 
   step(dt) {
     this.clock += dt;
-    this.voice.step(dt, this.phase === 'duel' && !!this.battle.boss?.alive && this.battle.boss.state !== 'intro');
+    this.voice.step(dt, !this.guest && this.phase === 'duel' && !!this.battle.boss?.alive && this.battle.boss.state !== 'intro');
     this[this.phase]?.(dt);
   }
   before() { if (this.clock > BEFORE) { this.enter('slip'); this.goDark(); } }
   slip() {
-    if (!this.at(0, BLACK)) return;
+    if (this.guest || !this.at(0, BLACK)) return;
+    this.share('sleep');
+    const { battle, game } = this;
+    this.share('shine', middleOf(battle.map, battle.nav, game.player()));
+  }
+  /** You open your eyes somewhere else. */
+  sleep() {
     const { battle, game } = this;
     this.home = battle.map;
     const map = corrupt(battle.map.boss ? battle.freshArena(battle.map.boss) : battle.map);
     this.sad = 1;
     this.graves = [];
     game.enter(map);
-    const { nav } = battle, p = game.player();
-    this.shiny = middleOf(map, nav, p);
-    this.graves = map.spots.filter((s) => Math.hypot(s.x - this.shiny.x, s.z - this.shiny.z) > 4).map((s, i) => ({ x: s.x, y: s.y, z: s.z, turn: i * 2.4 })).slice(0, 18);
+    game.rise?.();
     this.enter('quiet');
     game.blackout(false);
   }
-  quiet() { if (this.at(0, 4)) this.voice.say('quiet'); }
+  shine(at) {
+    this.shiny = at;
+    this.graves = this.battle.map.spots.filter((s) => Math.hypot(s.x - this.shiny.x, s.z - this.shiny.z) > 4).map((s, i) => ({ x: s.x, y: s.y, z: s.z, turn: i * 2.4 })).slice(0, 18);
+  }
+  quiet() { if (this.at(0, 4)) this.say('quiet'); }
   /** Close enough to touch it? */
   get near() { const p = this.game.player(), s = this.shiny; return this.phase === 'quiet' && !!s && Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z) < TOUCH; }
   /** You touched the shiny thing. Returns whether there was anything to touch. */
   touch() {
     if (!this.near) return false;
+    if (this.guest) this.battle.link.touch(); else this.share('rouse');
+    return true;
+  }
+  /** Did a friend touch it? They know best where they are, give or take a moment. */
+  touchedBy({ x, y, z }) { const s = this.shiny; if (this.phase === 'quiet' && s && Math.hypot(x - s.x, y - s.y, z - s.z) < TOUCH + 4) this.share('rouse'); }
+  /** And up he gets. */
+  rouse() {
     const { battle, game, shiny } = this;
     this.shiny = null;
     game.ready();
     game.play('touch'); game.shake(0.6);
     this.enter('duel');
-    battle.boss = new Oopsie(this.rematch ? NIGHTMARE.rematchLevel : Math.max(1, battle.wave - 1), battle.map, battle.nav, battle.api, game.player(), shiny);
-    return true;
+    if (this.guest) return; // the host's messages bring him along
+    battle.hunted = null;
+    const boss = battle.boss = new Oopsie(this.rematch ? NIGHTMARE.rematchLevel : Math.max(1, battle.wave - 1), battle.map, battle.nav, battle.api, game.player(), shiny);
+    boss.maxHealth = boss.health *= 1 + FRIENDS.boss * ((battle.link?.players ?? 1) - 1);
   }
   /** It hit you with something. */
   struck() { if (this.phase === 'duel' && Math.random() < 0.16) this.voice.say('hit'); }
@@ -109,7 +142,14 @@ export class Nightmare {
   fall() {
     if (!this.inside) return this.holds;
     if (this.phase !== 'duel' || !this.battle.boss?.alive) return true; // not started yet, or already over: nothing can kill you
-    if (NIGHTMARE.losingEndsRun) return false;
+    if (NIGHTMARE.losingEndsRun || this.battle.link) return false; // with friends you go down, and they can still get you up
+    this.lost();
+    return true;
+  }
+  /** The scene: you on the ground, and him. */
+  lost() {
+    if (!this.battle.boss) { this.enter('after'); this.won = null; return; } // jumped in a moment ago
+    this.game.rise?.();
     const { battle, game } = this, p = game.player(), { boss, nav } = battle, over = nav.ground(p.x, p.z, p.y);
     battle.clearShots();
     const at = Number.isFinite(over) && p.y - over < 6 ? { x: p.x, y: over, z: p.z } : { ...battle.footing };
@@ -128,7 +168,6 @@ export class Nightmare {
     boss.enter('mercy'); boss.glitch = boss.flash = boss.loose = 0;
     this.enter('mercy');
     game.play('fell'); game.shake(0.8);
-    return true;
   }
   mercy() {
     const { battle: { boss }, fallen: f, game } = this, t = this.clock;
@@ -146,32 +185,58 @@ export class Nightmare {
   }
   whiteOut(won) { this.won = won; this.enter('white'); this.game.white(true); this.game.play('whiteout'); this.voice.clear(); }
   white() {
-    const { battle, game } = this;
-    if (this.at(0, 0.4)) { // where you were before, as if nothing happened
-      this.sad = 0; this.shiny = null; this.graves = [];
-      battle.boss = null;
-      game.enter(this.home);
-      if (this.won) game.heal(); else game.wake(NIGHTMARE.wakeWith);
-    }
-    if (this.clock < WHITE) return;
+    const { game } = this;
+    if (!this.guest && this.at(0, 0.4)) this.share('wake', this.won);
+    if (this.clock < WHITE || !this.did || (this.rematch && this.guest)) return; // the host says when a rematch is over
     game.white(false);
     if (this.rematch) { const { won } = this; this.clear(); game.rematchOver(won); return; }
     if (this.won) { this.finish(); return; }
     this.enter('stand');
     game.play('gasp');
   }
+  /** Where you were before, as if nothing happened. */
+  wake(won) {
+    const { battle, game } = this;
+    if (this.phase !== 'white') this.whiteOut(won);
+    this.won = won; this.did = 1;
+    this.sad = 0; this.shiny = null; this.graves = [];
+    battle.boss = null;
+    game.enter(this.home);
+    game.rise?.();
+    if (won) game.heal(); else game.wake(NIGHTMARE.wakeWith);
+  }
   stand() { if (this.clock > STAND) this.finish(); }
   finish() {
     const { won } = this;
     this.clear();
-    this.battle.carryOn();
+    if (!this.guest) this.battle.carryOn();
     if (won) this.game.reward();
   }
 
   // ---------- You beat it ----------
-  duel(dt) { if (this.battle.boss?.state === 'dying') this.sad = Math.max(0, this.sad - dt / 4.5); } // the colour comes back
+  duel(dt) {
+    const { boss, link } = this.battle;
+    if (boss?.state === 'dying') this.sad = Math.max(0, this.sad - dt / 4.5); // the colour comes back
+    if (!this.host || !boss?.alive || NIGHTMARE.losingEndsRun) return;
+    this.beatenFor = link.hope ? 0 : this.beatenFor + dt;
+    if (this.beatenFor > NOBODY_UP) this.share('lost');
+  }
   beaten() { this.enter('after'); }
-  after() { this.sad = 0; if (this.clock > AFTER) this.whiteOut(true); }
+  after() { this.sad = 0; if (this.clock > AFTER && this.won !== null) this.whiteOut(true); }
+
+  // ---------- A friend who comes in halfway ----------
+  /** What they need to know. They are told about the map everyone fell asleep on. */
+  pack() { const { phase, clock, shiny, rematch, sad } = this; return phase && phase !== 'stand' && !(phase === 'white' && this.did) ? { phase, clock, shiny, rematch, sad } : null; }
+  join({ phase, clock, shiny, rematch, sad }) {
+    this.begin(!!rematch);
+    if (phase === 'before') { this.clock = clock; return; }
+    if (phase === 'slip') { if (!rematch) { this.enter('slip'); this.goDark(); } return; }
+    this.sleep();
+    if (shiny) this.shine(shiny);
+    this.sad = sad;
+    if (phase === 'duel') this.enter('duel');
+    else if (phase !== 'quiet') { this.enter('after'); this.won = null; } // too late for the scene: just wait for the morning
+  }
 
   /** Where your eyes are while a scene plays, or null. look: { x, y, z, yaw } standing up. */
   film(look) {

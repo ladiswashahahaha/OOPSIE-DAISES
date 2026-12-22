@@ -1,6 +1,7 @@
 // The host's side of a fight with friends: its battle.js runs the enemies as always, and this tells the
 // others what happens, a few times a second, and takes in what they hit.
 import { plain, packEnemy, packShot, packThrown, THROWN } from './wire.js';
+import { moves } from './nightmare.js';
 
 const EVERY = 0.05; // seconds between messages
 /** What the others may show on everybody's screen. */
@@ -17,6 +18,8 @@ export class Lead {
   get everyone() { return [this.coop.you, ...this.coop.members.values()]; }
   get team() { return this.everyone.filter((m) => m.up); }
   get players() { return this.everyone.filter((m) => m.state !== 'late').length || 1; }
+  /** Someone is still standing. Someone in the Garden will be back, so then there is still hope. */
+  get hope() { return this.everyone.some((m) => m.state === 'up' || m.state === 'garden'); }
   get out() { return !this.coop.you.up; }
   /** The next wave waits for whoever is still in the Garden, though not for ever. */
   get waiting() {
@@ -25,7 +28,7 @@ export class Lead {
     return !this.patience || this.coop.clock() < this.patience;
   }
   tell(name, args, from = 0) {
-    if (name === 'enter') this.arena++;
+    if (moves(name, args)) this.arena++;
     this.news.push([Math.round(this.coop.clock() * 1000) / 1000, name, plain(args), from]);
   }
   shake(n) { this.shook = Math.max(this.shook, n); }
@@ -74,6 +77,9 @@ export class Lead {
       else if (m.k === 'chill' && e) this.gadgets.chill(e, number(m.n, 10));
       else if (m.k === 'mark' && e) this.gadgets.mark(e, number(m.n, 1));
       else if (m.k === 'air') battle.airBlast(vector(m.from, 1e4), vector(m.aim, 1));
+      else if (m.k === 'blade') battle.boss?.stoppedByFriend?.();
+      else if (m.k === 'folded' && battle.boss?.guarding) battle.boss.owes++;
+      else if (m.k === 'touch') battle.dream.touchedBy(vector(this.coop.members.get(from)?.now, 1e4));
       else if (m.k === '-') { this.drop(m.s); this.tell('-', [m.s], from); }
       else if (m.k === 'show' && SHOWS.has(m.n) && Array.isArray(m.a)) { const a = m.n === 'boom' ? m.a.slice(0, 2) : m.a; // only the host's explosions hurt
         battle.by = from; battle.each(() => battle.acts[m.n](...a)); this.tell(m.n, a, from);  }

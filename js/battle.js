@@ -13,7 +13,7 @@ import { DevourerView } from './devourermodel.js';
 import { buildAcidWell } from './acidwell.js';
 import { Oopsie } from './oopsie.js';
 import { OopsieView } from './oopsiemodel.js';
-import { Nightmare, NIGHTMARE, corrupt } from './nightmare.js';
+import { Nightmare, NIGHTMARE, TOLD, corrupt } from './nightmare.js';
 import { NightmareView } from './nightmareview.js';
 import { generateMap } from './mapgen.js';
 import { randomSeedName } from './rng.js';
@@ -83,6 +83,13 @@ export class Battle {
         game.defeated(kind, true); game.heal();
         game.title(BOSSES[kind].beaten, `Wave ${wave} survived`);
       },
+      dream: (what, ...args) => { if (!TOLD.has(what)) return; this.phase = 'dream'; this.dream[what](...args); },
+      forgiven: () => {
+        this.kills++;
+        game.title(BOSSES.oopsie.beaten, 'You can wake up now');
+        this.dream.beaten();
+        game.defeated('oopsie');
+      },
       pop: (at, radius) => { effects.explode(at, radius); effects.burst(at, [...this.sparks, ...PLATES], 40, 15, 3); game.play('boom', at); },
       crumble: (n) => {
         const slab = this.map.slabs[n];
@@ -95,7 +102,8 @@ export class Battle {
       spent: (s) => this.link?.spent(s),
       fire: (look, from, dir, damage) => this.horde.fire({ damage }, look, from, dir),
       clash: (boss) => game.struck(boss, PARRY.damage.shots, false, boss.centre()),
-      say: (...a) => this.dream.voice.say(...a),
+      say: (...a) => this.dream.say(...a),
+      folded: () => this.link?.folded?.(),
       clearShots: () => this.clearShots(),
       shake: (n) => { game.shake(n); if (!this.apart) this.link?.shake?.(n); },
       announce: (text) => this.share('announce', text),
@@ -187,7 +195,7 @@ export class Battle {
   waveDone() {
     this.cleared++; this.wave++;
     this.share('sound', 'clear');
-    if (!this.link && Math.random() < NIGHTMARE.chance) { this.phase = 'dream'; this.dream.begin(); } else this.carryOn();
+    if (Math.random() < NIGHTMARE.chance) { this.phase = 'dream'; this.dream.share('begin'); } else this.carryOn();
   }
   /** On to the next wave, or the Garden first. */
   carryOn() {
@@ -197,13 +205,7 @@ export class Battle {
   /** Straight into the nightmare, from the Index. */
   startNightmare(map) { this.start(1, map); this.phase = 'dream'; this.dream.begin(true); }
   bossBeaten() {
-    if (this.dream.phase) { // the boss stays: it lies there until you wake up
-      this.kills++;
-      this.game.title(BOSSES.oopsie.beaten, 'You can wake up now');
-      this.dream.beaten();
-      this.game.defeated('oopsie');
-      return;
-    }
+    if (this.dream.phase) { this.share('forgiven'); return; } // the boss stays: it lies there until you wake up
     this.boss = null;
     this.share('beaten', this.spec.bossKind, this.wave);
     this.waveDone();
@@ -222,7 +224,11 @@ export class Battle {
   step(dt, floor) {
     const player = this.game.player(), yours = this.link?.out ? NOBODY() : player; // what can still hit you
     if (player.grounded && !player.support?.hazard) Object.assign(this.footing, { x: player.x, y: player.y, z: player.z });
-    if (this.link?.guest) { this.link.step(dt); this.returned.step(dt, this, this.map.solids, (shot, hit) => this.landReturned(shot, hit)); this.each(() => this.own(dt, yours)); return; }
+    if (this.link?.guest) {
+      if (this.dream.phase) { this.dream.step(dt); if (this.dream.holds) return; }
+      this.link.step(dt); this.returned.step(dt, this, this.map.solids, (shot, hit) => this.landReturned(shot, hit)); this.each(() => this.own(dt, yours));
+      return;
+    }
     this.timer -= dt;
     if (this.phase === 'calm' && this.link?.waiting) this.timer = Math.max(this.timer, 2.5);
     if (this.phase === 'dream') { this.dream.step(dt); if (this.phase !== 'dream' || this.dream.holds) return; }
@@ -349,7 +355,7 @@ export class Battle {
     const caught = this.returned.catch([[this.horde, 'shots'], [this.boss, 'bolts'], [this.boss, 'blobs']], this, this.map.solids, eye, aim, this.echoes);
     for (const s of caught) this.link?.spent(s);
     const blade = this.boss?.parried?.(eye, aim);
-    if (blade) caught.push(blade);
+    if (blade) { caught.push(blade); this.link?.blade?.(); }
     for (const s of caught) if (s.to) this.effects.unwarn(s.to); // nothing will land there any more
     return caught;
   }
