@@ -4,7 +4,7 @@ import { raycast } from './world.js';
 
 export const PUNCH = {
   every: 0.55,   // seconds from one punch to the next
-  lands: 0.05,   // seconds from pressing the key to hitting
+  lands: 0.07,   // seconds from pressing the key to hitting
   reach: 3.7, bossReach: 5.5, // metres; a boss is measured to its skin
   damage: 100, shielded: 0.5, // the share that gets through Shieldy's shield
   push: 9, lift: 3,           // how hard hitting something throws you back, and the least it lifts you
@@ -15,6 +15,7 @@ export const PARRY = {
   window: 0.2, more: 0.38,    // seconds a punch can parry, and how long it keeps going after the first catch, enough for a whole burst
   reach: 4.4,
   stop: 0.26,                 // the pause
+  heal: 100,                  // health you get back, once per punch; 100 is all of it
   speed: 95,                  // metres per second on the way back
   damage: { shots: 130, bolts: 130, blobs: 260 }, splash: 4,
   assist: 0.96,               // cosine of how far from the crosshair an enemy can be and still be aimed at
@@ -48,13 +49,35 @@ export class Fist {
     if (!this.landed && this.time >= PUNCH.lands) { this.landed = true; if (land()) return 'hit'; }
     return news;
   }
-  /** 0 at rest, 1 fully stretched out. For drawing. */
-  get out() {
-    const t = this.time;
-    if (t < 0.05) return 0.35 + 0.65 * (t / 0.05);
-    if (t < 0.13) return 1;
-    return t < 0.36 ? (1 - (t - 0.13) / 0.23) ** 2 : 0;
-  }
+}
+
+// How the punch looks. at: where the fist is, in front of your eyes. away: 0 with the hand on the gun, 1 on this path.
+// roll: 1 is knuckles up. lean: how far the gun and your view swing along with it.
+const SWING = [
+  { t: 0, at: [-0.27, -0.27, -0.3], away: 0, roll: 0, lean: 0 },
+  { t: 0.03, at: [-0.23, -0.2, -0.38], away: 0.75, roll: 0.45, lean: -0.25 },  // out to the side
+  { t: 0.07, at: [-0.05, -0.085, -0.61], away: 1, roll: 1, lean: 0.8 },        // lands
+  { t: 0.12, at: [0.015, -0.07, -0.68], away: 1, roll: 1.1, lean: 1 },         // carries on through
+  { t: 0.21, at: [0, -0.1, -0.62], away: 1, roll: 0.98, lean: 0.7 },
+  { t: 0.35, at: [-0.12, -0.24, -0.48], away: 0.6, roll: 0.45, lean: 0.2 },    // drops and comes back in an arc
+  { t: 0.52, at: [-0.2, -0.3, -0.4], away: 0, roll: 0, lean: 0 },
+];
+/** One value on a smooth curve through the moments of SWING, without stops or corners. */
+function along(t, read) {
+  const n = SWING.length;
+  let i = 0;
+  while (i < n - 2 && SWING[i + 1].t < t) i++;
+  const slope = (k) => (k === 0 || k === n - 1 ? 0 : (read(SWING[k + 1]) - read(SWING[k - 1])) / (SWING[k + 1].t - SWING[k - 1].t));
+  const a = SWING[i], b = SWING[i + 1], span = b.t - a.t, k = (t - a.t) / span, k2 = k * k, k3 = k2 * k;
+  return (2 * k3 - 3 * k2 + 1) * read(a) + (k3 - 2 * k2 + k) * span * slope(i) + (3 * k2 - 2 * k3) * read(b) + (k3 - k2) * span * slope(i + 1);
+}
+/** The pose this long after pressing the key, or null once the hand is back on the gun. */
+export function swingPose(t) {
+  if (!(t >= 0 && t < SWING.at(-1).t)) return null;
+  return {
+    at: [0, 1, 2].map((n) => along(t, (s) => s.at[n])),
+    away: Math.max(0, Math.min(1, along(t, (s) => s.away))), roll: along(t, (s) => s.roll), lean: along(t, (s) => s.lean),
+  };
 }
 
 /** Is something within reach of a fist, in front of you and not behind a wall? */
