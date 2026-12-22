@@ -21,7 +21,7 @@ const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 
 export class Arsenal {
   /**
-   * game: { foes(), solids(), player(), floor(), strike(target, damage, at, crit), shove(e, dir, force), sound(name, at), burst,
+   * game: { foes(), solids(), player(), floor(), strike(target, damage, at, crit, quiet), shove(e, dir, force), nudge(e, x, y, z), sound(name, at), burst,
    *   boom(at, radius, look), beam(from, to, colour), landed(g, at, hit), gadgets, guest()?: true if a friend's computer moves the enemies }
    */
   constructor(game) { this.game = game; this.shrooms = SHROOMS; this.reset(); }
@@ -47,8 +47,8 @@ export class Arsenal {
     }
     return best;
   }
-  hurt(target, g, damage, at, crit = false) {
-    this.game.strike(target, damage, at, crit);
+  hurt(target, g, damage, at, crit = false, quiet = false) {
+    this.game.strike(target, damage, at, crit, quiet);
     if (g.burn && !target.look && target.alive !== false) this.game.gadgets.ignite(target, g.burn, at);
   }
   /** Lightning Rod: hits what you aim at, or the enemy closest to it, and jumps on from there. Returns where it went. */
@@ -75,20 +75,22 @@ export class Arsenal {
     }
     return path;
   }
-  /** Snapdragon: everything in front of you, less further away. */
+  /** Snapdragon: one lick of fire over everything in front of you, less further away. Returns how far it got. */
   breathe(g, from, dir, power) {
     const foes = this.game.foes(), { range, width } = g.cone;
+    let quiet = false; // one hit marker for each lick, however many it burns
     for (const e of [...foes.list]) {
       if (!e.alive) continue;
       const c = foes.centre(e), to = minus(c, from), d = size(to), way = unit(to);
       if (d > range || (d > 1.5 && dot(way, dir) < width) || !this.game.gadgets.clear(from, c)) continue;
       if (foes.shielded?.(e, way)) { this.game.sound('clang', c); continue; }
-      this.hurt(e, g, g.damage * power * (1 - 0.4 * (d / range)), c);
-      this.game.shove(e, { x: way.x, y: 0.25, z: way.z }, g.shove);
+      const push = g.shove / (e.weight ?? 1); // a plain push: a real shove would interrupt them ten times a second
+      this.game.nudge(e, way.x * push, 0, way.z * push);
+      this.hurt(e, g, g.damage * power * (1 - 0.4 * (d / range)), c, false, quiet); quiet = true;
     }
     const wall = raycast(this.game.solids(), from, dir, range), big = foes.hit(from, dir, wall?.t ?? range);
-    if (big && !foes.list.includes(big.target)) this.hurt(big.target, g, g.damage * power, along(from, dir, big.t));
-    this.game.landed(g, along(from, dir, big?.t ?? Math.min(wall?.t ?? range, range * 0.7)), big);
+    if (big && !foes.list.includes(big.target)) this.hurt(big.target, g, g.damage * power, along(from, dir, big.t), false, quiet);
+    return big && !foes.list.includes(big.target) ? big.t : wall?.t ?? range;
   }
 
   // ---------- Gadgets ----------
