@@ -8,6 +8,8 @@ import { GUNS } from './guns.js';
 import { offer, BODY, ALL } from './upgrades.js';
 
 const AREAS = { body: 'gardenbody', weapon: 'gardenguns', equipment: 'gardenitems' };
+// How far down the window each name sits.
+const ROWS = { head: 0.12, shoulders: 0.12, torso: 0.33, back: 0.28, arms: 0.54, legs: 0.44, feet: 0.75, compost: 0.12 };
 const byId = Object.fromEntries(ALL.map((u) => [u.id, u]));
 const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -17,6 +19,7 @@ export class Garden {
   constructor({ tiles, sheet, play, draw, leave, $ }) {
     Object.assign(this, { play, draw, leave, $ });
     this.garage = new Garage(tiles, sheet, play);
+    this.needsMouse = true; // tests can go back without it
     this.inside = false; // is the garage what's on screen?
     this.stage = () => {
       const scene = new THREE.Scene(), light = new THREE.DirectionalLight('#ffe2c4', 3.4), camera = new THREE.PerspectiveCamera(26, 1, 0.01, 20);
@@ -31,7 +34,7 @@ export class Garden {
     this.gunStages = guns.map((g) => {
       const s = this.stage(), turn = new THREE.Group();
       g.model.position.z = -g.right * 0.0125 / 2; turn.add(g.model); s.scene.add(turn);
-      s.camera.position.set(-2.15, 0.25, 0); s.camera.lookAt(0, 0, 0); s.turn = turn;
+      s.camera.position.set(-1.12, 0.13, 0); s.camera.lookAt(0, 0, 0); s.turn = turn;
       return s;
     });
     this.gearStages = {};
@@ -57,13 +60,17 @@ export class Garden {
     $('garden').hidden = false; $('gardenmain').hidden = true;
     $('gardenwave').textContent = `Wave ${wave} survived. Pick one body part, one weapon mod and one special item.`;
     $('gardennote').textContent = '';
-    this.build3 = null;
     this.garage.open(build.levels); this.bolts.set(build.levels);
     this.fill();
     await this.shutter(false);
-    this.inside = true; $('gardenmain').hidden = false;
+    this.inside = true; $('gardenmain').hidden = false; this.fit();
     this.play('gardenOpen');
     await this.shutter(true);
+  }
+  /** Drawn for a 1280 by 720 window and scaled to fit any other, so nothing ever falls off the screen. */
+  fit() {
+    const k = this.scale = Math.max(0.4, Math.min(2.5, innerWidth / 1280, innerHeight / 720)), { style } = this.$('gardenmain');
+    style.width = `${innerWidth / k}px`; style.height = `${innerHeight / k}px`; style.transform = `scale(${k})`;
   }
   async close(change) {
     await this.shutter(false);
@@ -161,6 +168,7 @@ export class Garden {
     this.done[kind] = id; this.chosen = null; this.picked++;
     this.build.take(id);
     for (const [key, b] of Object.entries(this.buttons[kind])) { b.disabled = true; b.classList.toggle('taken', key === id); }
+    this.buttons[kind][id].querySelectorAll('.pips i')[this.build.level(id) - 1]?.classList.add('on');
     $(AREAS[kind]).classList.add('done');
     this.explain(kind, id);
     this.play('confirm');
@@ -178,21 +186,22 @@ export class Garden {
   // ---------- Every frame ----------
   update(dt) {
     if (!this.inside) return;
-    const { garage, $ } = this, box = $('gardenbody').getBoundingClientRect();
+    this.fit();
+    const { garage, $, scale } = this, box = $('gardenbody').getBoundingClientRect();
     garage.aspect = innerWidth / innerHeight;
     garage.window = { x: box.left / innerWidth, y: box.top / innerHeight, w: box.width / innerWidth, h: box.height / innerHeight };
     garage.update(dt);
     const busy = !!garage.job, spots = Object.entries(this.buttons.body).map(([id, b]) => ({ b, ...garage.marker(id) }));
     // Names go to the side their part is on, spread out so they never sit on top of each other.
-    const middle = box.left + box.width / 2, reach = Math.min(box.width * 0.36, 250), order = Object.keys(this.buttons.body);
+    const middle = box.left + box.width / 2, reach = Math.min(box.width * 0.36, box.height * 0.6), order = Object.keys(this.buttons.body);
     spots.forEach((s, i) => {
       const side = ['head', 'torso', 'arms', 'feet', 'compost'].includes(order[i]) ? 1 : -1, x = s.x * innerWidth, y = s.y * innerHeight;
       const at = middle + side * reach, clamp = Math.max(box.left + 6, Math.min(box.right - 6, at));
       s.b.classList.toggle('left', side < 0); s.b.classList.toggle('behind', !s.front);
-      s.b.style.transform = `translate(${clamp - box.left}px, ${(ROWS[order[i]] ?? 0.9) * box.height}px)`;
+      s.b.style.transform = `translate(${(clamp - box.left) / scale}px, ${(ROWS[order[i]] * box.height) / scale}px)`;
       // The thin line from the name to the part.
-      const lx = x - clamp, ly = y - box.top - (ROWS[order[i]] ?? 0.9) * box.height, line = s.b.firstElementChild;
-      line.style.width = `${Math.hypot(lx, ly)}px`; line.style.transform = `rotate(${Math.atan2(ly, lx)}rad)`;
+      const lx = x - clamp, ly = y - box.top - ROWS[order[i]] * box.height, line = s.b.firstElementChild;
+      line.style.width = `${Math.hypot(lx, ly) / scale}px`; line.style.transform = `rotate(${Math.atan2(ly, lx)}rad)`;
     });
     $('spots').classList.toggle('quiet', busy || !!this.chosen);
     // Two of the small pictures each frame is plenty.
@@ -204,5 +213,3 @@ export class Garden {
     }
   }
 }
-// How far down the window each name sits.
-const ROWS = { head: 0.13, shoulders: 0.24, torso: 0.33, back: 0.42, arms: 0.52, legs: 0.62, feet: 0.72, compost: 0.13 };

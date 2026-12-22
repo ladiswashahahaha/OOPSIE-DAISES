@@ -69,8 +69,8 @@ const GROWTH = {
 };
 // Where to point at each body part: joint, and the place on it.
 export const SPOTS = {
-  head: ['head', [0, 0.16, 0.05]], shoulders: ['armL', [0.08, 0.04, 0.02]], torso: ['body', [0, 0.2, 0.12]], back: ['body', [0, 0.42, -0.24]],
-  arms: ['foreR', [0, -0.12, 0]], legs: ['thighR', [0, -0.24, 0.06]], feet: ['footL', [0, 0, 0.06]], compost: ['hips', [0, 0, 0.1]],
+  head: ['head', [0, 0.16, 0.05]], shoulders: ['armR', [-0.08, 0.04, 0.02]], torso: ['body', [0, 0.2, 0.12]], back: ['body', [0, 0.42, -0.24]],
+  arms: ['foreL', [0, -0.12, 0]], legs: ['thighR', [0, -0.24, 0.06]], feet: ['footL', [0, 0, 0.06]], compost: ['hips', [0, 0, 0.1]],
 };
 
 // ---------- The gadgets ----------

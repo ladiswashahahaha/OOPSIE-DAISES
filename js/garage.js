@@ -15,10 +15,12 @@ const LEAF = '#5fae2e', DEEP = '#2f6b24', STEEL = '#8f8ba6', GOLD = '#f0b020';
 export const INSTALL = { reach: 0.32, fit: 0.78, done: 1.35 }; // seconds: arms arrive, the part appears, all over
 // How far to turn the character to show something, and how close to go.
 const VIEW = {
-  head: [0.35, 0.55], shoulders: [0.75, 0.6], torso: [0.3, 0.62], back: [Math.PI - 0.5, 0.8], arms: [-0.95, 0.62], legs: [-0.45, 0.7], feet: [0.75, 0.55], compost: [0, 1],
+  head: [0.35, 0.55], shoulders: [-0.55, 0.6], torso: [0.3, 0.62], back: [Math.PI - 0.5, 0.8], arms: [0.6, 0.62], legs: [-0.45, 0.7], feet: [0.75, 0.55], compost: [0, 1],
   gun: [-1.15, 0.62], float: [0.2, 0.95], worn: [0.2, 0.7],
 };
 const WORN_TURN = { cactus: -0.4, nectar: 1.2, stomp: -1.2, mower: 0.5, dynamo: 0, spring: -1.1, grease: Math.PI };
+const ELBOW = new THREE.Vector3(0, 1, -0.6); // which way the robot arms bend
+const CLOSE = 0.5;        // gadgets float closer to you in here, so they fit in the window
 const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 const spring = (k) => (k >= 1 ? 1 : 1 + 1.1 * Math.cos(k * 11) * (1 - k) ** 3); // overshoots, then settles
 
@@ -77,9 +79,10 @@ function scenery() {
       px = nx; py -= 0.26;
     }
   }
-  s.joint('table', null, [0, 0, 0]);
-  s.loft([[0, 2.1, 2.1], [0.12, 2.1, 2.1]], { cell: 'armour', tint: '#5b586e', section: SECTION.round.length ? Array.from({ length: 16 }, (_, i) => [Math.sin(i * Math.PI / 8), Math.cos(i * Math.PI / 8)]) : undefined });
+  // The turntable.
   const sixteen = Array.from({ length: 16 }, (_, i) => [Math.sin(i * Math.PI / 8), Math.cos(i * Math.PI / 8)]);
+  s.joint('table', null, [0, 0, 0]);
+  s.loft([[0, 2.1, 2.1], [0.12, 2.1, 2.1]], { cell: 'armour', tint: '#5b586e', section: sixteen });
   s.loft([[0.12, 1.95, 1.95], [0.16, 1.95, 1.95]], { ...lit('#7dff3a', 0.9), section: sixteen });
   s.loft([[0.16, 1.8, 1.8], [TABLE, 1.74, 1.74]], { cell: 'armour', tint: STEEL, section: sixteen });
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; s.box([0.18, 0.012, 0.05], { cell: 'plain', tint: GOLD, at: [Math.sin(a) * 0.74, TABLE + 0.004, Math.cos(a) * 0.74], turn: [0, a, 0] }); }
@@ -149,7 +152,7 @@ export class Garage {
     this.window = { x: 0, y: 0, w: 1, h: 1 };
     this.time = 0; this.levels = {}; this.reset();
   }
-  reset() { this.turn = -2.2; this.spin = 0; this.hands = 0; this.chosen = null; this.job = null; this.gun = 0; this.hop = 0; this.fast = 1; this.far = 1.25; this.look.set(0, 1.2, 0); }
+  reset() { this.turn = -2.2; this.spin = 0; this.hands = 0; this.chosen = null; this.job = null; this.gun = 0; this.hop = 0; this.armed = 0; this.fast = 1; this.far = 1.25; this.look.set(0, 1.2, 0); }
   open(levels) { this.levels = { ...levels }; this.reset(); this.outfit.set(this.levels); }
 
   /** what: { kind: 'body' | 'equipment' | 'weapon', id } or null. Shows it on the character, not yet fitted. */
@@ -174,7 +177,7 @@ export class Garage {
   placeOf(what, into) {
     if (what.kind === 'weapon') return this.figure.joints.gun.localToWorld(into.set(0, 0, 0.45));
     if (what.kind === 'body') { const [joint, at] = SPOTS[what.id]; return this.figure.joints[joint].localToWorld(into.set(...at)); }
-    if (what.id === 'perfume' || what.id === 'bee') { const count = Math.max(0, (this.shown?.[what.id] ?? 1) - 1), s = floatSpot(what.id === 'bee' ? 'bee' : 'bottle', Math.min(2, count), this.time, this.body, this.facing); return into.set(s.x, s.y, s.z); }
+    if (what.id === 'perfume' || what.id === 'bee') { const count = Math.max(0, (this.shown?.[what.id] ?? 1) - 1), s = floatSpot(what.id === 'bee' ? 'bee' : 'bottle', Math.min(2, count), this.time, this.body, this.facing, CLOSE); return into.set(s.x, s.y, s.z); }
     if (what.id === 'petals') return into.set(0, TABLE + 0.35, 0.8);
     const [m] = this.outfit.latest(what.id, 1);
     return m ? m.children[0].getWorldPosition(into) : into.set(0, 1.2, 0);
@@ -237,12 +240,13 @@ export class Garage {
     this.hop = Math.max(0, this.hop - dt);
     const up = this.hop > 0 ? Math.sin((1 - this.hop / 0.42) * Math.PI) : 0;
     body.y = TABLE + up * 0.2; body.grounded = up < 0.15;
-    figure.update(body, { yaw: this.facing, pitch: up * 0.25, gun: this.gun }, dt, time);
+    this.armed = Math.max(0, Math.min(1, this.armed + (what?.kind === 'weapon' ? dt : -dt) * 4)); // only takes a gun out when that is what you're looking at
+    figure.update(body, { yaw: this.facing, pitch: up * 0.25, gun: this.gun, armed: smooth(this.armed) }, dt, time);
 
     const shown = this.shown ?? this.levels, count = (id) => Math.min(3, shown[id] ?? 0);
     const pulse = 0.16 + 0.16 * Math.sin(time * 7);
     if (this.chosen && !job) this.outfit.flash(this.chosen.id, pulse);
-    this.floats.update(dt, { time, bottles: Array(count('perfume')).fill(1), stings: Array(count('bee')).fill(0), petals: +(count('petals') > 0) }, body, this.facing);
+    this.floats.update(dt, { time, bottles: Array(count('perfume')).fill(1), stings: Array(count('bee')).fill(0), petals: +(count('petals') > 0) }, body, this.facing, CLOSE);
     figure.root.updateWorldMatrix(true, true);
 
     // Fitting something.
@@ -256,13 +260,13 @@ export class Garage {
       const hot = job.time > INSTALL.reach && job.time < INSTALL.fit;
       if (hot && Math.random() < dt * 45) this.spark(this.target, 4, 1.6);
       this.weld.position.copy(this.target); this.weld.position.z += 0.35;
-      this.weld.intensity = hot ? 3 + Math.random() * 9 : this.weld.intensity * Math.exp(-9 * dt);
+      this.weld.intensity = hot ? 2 + Math.random() * 5 : this.weld.intensity * Math.exp(-9 * dt);
       if (!job.fitted && job.time > INSTALL.fit) {
         job.fitted = true;
         const level = this.levels[job.id] = (this.levels[job.id] ?? 0) + 1;
         this.shown = this.levels; this.outfit.set(this.levels);
         job.fresh = this.outfit.latest(job.id, level);
-        this.weld.intensity = 26; this.hop = 0.42;
+        this.weld.intensity = 12; this.hop = 0.42;
         this.spark(this.target, 45, 3);
         this.floats.boom(this.target, 1.1, 'sonic');
         this.play('fitted');
@@ -279,7 +283,7 @@ export class Garage {
       const goal = working > 0 ? idle.lerp(this.v.clone().copy(this.target).add({ x: side * 0.1, y: 0.05, z: 0.06 }), working) : idle;
       if (job && !job.fitted && job.welding) goal.x += (Math.random() - 0.5) * 0.03;
       tip.copy(goal); root.updateWorldMatrix(true, false);
-      reach(joints.upper, joints.fore, ARM, root.worldToLocal(goal.clone()), this.look2 ??= new THREE.Vector3(0, 1, -0.6));
+      reach(joints.upper, joints.fore, ARM, root.worldToLocal(goal.clone()), ELBOW);
     }
 
     // Small things in the air.

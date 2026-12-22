@@ -73,7 +73,7 @@ function shape() {
 }
 
 const GUN_SIZE = 0.85;
-const at = new THREE.Vector3(), pole = new THREE.Vector3();
+const at = new THREE.Vector3(), pole = new THREE.Vector3(), loose = new THREE.Quaternion(), angle = new THREE.Euler();
 
 export class PlayerFigure {
   constructor(gunSheet) {
@@ -85,9 +85,9 @@ export class PlayerFigure {
     this.stride = 0; this.air = 0; this.low = 0; this.go = 0; this.ahead = 0; this.aside = 0; this.flap = 0;
   }
   /**
-   * body: from player.js. how: { yaw, pitch, gun, down: 0 to 1 as it collapses }
+   * body: from player.js. how: { yaw, pitch, gun, down: 0 to 1 as it collapses, armed: 0 for empty hands }
    */
-  update(body, { yaw = 0, pitch = 0, gun = 0, down = 0 }, dt, time) {
+  update(body, { yaw = 0, pitch = 0, gun = 0, down = 0, armed = 1 }, dt, time) {
     const j = this.joints, ease = 1 - Math.exp(-12 * dt), to = (from, goal) => from + (goal - from) * ease;
     const speed = Math.hypot(body.vx, body.vz);
     this.root.position.set(body.x, body.y, body.z);
@@ -120,7 +120,7 @@ export class PlayerFigure {
 
     // Both hands on the gun, wherever it points.
     const g = this.guns[gun];
-    this.guns.forEach((other, i) => { other.model.visible = i === gun; });
+    this.guns.forEach((other, i) => { other.model.visible = i === gun && armed > 0.5; });
     const hold = new THREE.Vector3(-0.13, 0.22 + pitch * 0.06, 0.25);
     const place = ([side, along, below]) => at.set(side * PIXEL, (16 - below) * PIXEL, (g.right - along) * PIXEL);
     j.gun.rotation.set(pitch * 0.12 - down * 0.5, Math.PI - 0.18, down * 0.8);
@@ -129,6 +129,10 @@ export class PlayerFigure {
     j.gun.updateMatrix();
     reach(j.armR, j.foreR, [ARM[0], 0.3], place(REST_RIGHT[gun]).applyMatrix4(j.gun.matrix), pole.set(-0.75, -1, -0.5));
     reach(j.armL, j.foreL, [ARM[0], 0.3], place(REST_LEFT[gun]).applyMatrix4(j.gun.matrix), pole.set(0.7, -1, -0.1));
+    if (armed < 1) for (const [n, side] of [['L', 1], ['R', -1]]) { // arms hang a little away from the body
+      j['arm' + n].quaternion.slerp(loose.setFromEuler(angle.set(0.08 + breath * 0.02, 0, (0.42 + breath * 0.015) * side)), 1 - armed);
+      j['fore' + n].quaternion.slerp(loose.setFromEuler(angle.set(-0.5, 0, -0.12 * side)), 1 - armed);
+    }
     this.material.userData.pulse.value = down ? Math.max(0, 1 - down * 1.4) : 1 + breath * 0.1;
   }
 }

@@ -2,7 +2,7 @@
 
 A fast retro-styled arena shooter that runs in a web browser: random arenas, movement with no
 speed limit and three guns that throw you around. Survive as many waves as you can, with a boss
-every tenth wave, or practise on angry daisies.
+every tenth wave and an upgrade garage between them, or practise on angry daisies.
 
 ## Play
 
@@ -30,6 +30,10 @@ JavaScript modules in files opened that way.
 | `js/lavapit.js` | The Demolisher's arena |
 | `js/devourer.js` | The second boss, the Devourer: its health, attacks and timing |
 | `js/acidwell.js` | The Devourer's arena, and the platforms it can eat |
+| `js/upgrades.js` | The Garden: every upgrade, what each level does, and what is on offer after a wave |
+| `js/gadgets.js`, `js/gadgetview.js` | How the special equipment works in a fight, and how it is drawn |
+| `js/garden.js`, `js/garage.js` | The Garden's menu, and the 3D garage in it: turntable, robot arms, camera |
+| `js/parts.js` | What every upgrade looks like on your character, on the guns and in your hands |
 | `js/battle.js` | Runs a game of waves mode: arrivals, explosions, moving between arenas |
 | `js/nav.js` | How enemies find their way around any map |
 | `js/bossmodel.js`, `js/devourermodel.js` | What the bosses look like |

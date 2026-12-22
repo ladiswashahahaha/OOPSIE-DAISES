@@ -35,26 +35,26 @@ export class GadgetView {
     }
   }
   /** has: { time, bottles: [how full], stings: [one per bee], petals: 0 to 1 }. at: the player's feet. */
-  update(dt, has, at, yaw) {
+  update(dt, has, at, yaw, near = 1) {
     const { time } = has;
-    const put = (g, kind, n, size) => { const s = floatSpot(kind, n, time, at, yaw); g.position.set(s.x, s.y, s.z); g.scale.setScalar(size); };
+    const put = (g, kind, n, size) => { const s = floatSpot(kind, n, time, at, yaw, near); g.position.set(s.x, s.y, s.z); g.scale.setScalar(size); };
     this.bottles.forEach((g, i) => {
       const full = has.bottles[i];
       g.visible = full !== undefined && full > 0.08;
       if (!g.visible) return;
-      put(g, 'bottle', i, full >= 1 ? 1 : 0.35 + full * 0.4); // grows back small, then snaps to full size
+      put(g, 'bottle', i, full >= 1 ? 0.85 : 0.3 + full * 0.35); // grows back small, then snaps to full size
       g.rotation.y = time * 1.4 + i;
       g.userData.material.userData.pulse.value = full >= 1 ? 1.2 + Math.sin(time * 5) * 0.5 : 0.2;
     });
     this.bees.forEach((g, i) => {
       g.visible = i < has.stings.length;
       if (!g.visible) return;
-      put(g, 'bee', i, 1);
+      put(g, 'bee', i, 0.65);
       g.rotation.set(0, yaw + Math.PI + Math.sin(time * 1.7 + i) * 0.4, Math.sin(time * 40 + i) * 0.12);
     });
     const [p] = this.petals;
     p.visible = has.petals > 0.08;
-    if (p.visible) { p.position.set(at.x, at.y + 0.35, at.z); p.rotation.set(-Math.PI / 2, 0, time * 1.6); p.scale.setScalar(has.petals >= 1 ? 5 : 1 + has.petals * 2.5); }
+    if (p.visible) { p.position.set(at.x, at.y + 0.35, at.z); p.rotation.set(-Math.PI / 2, 0, time * 1.6); p.scale.setScalar((has.petals >= 1 ? 5 : 1 + has.petals * 2.5) * (near < 1 ? 0.7 : 1)); }
     for (const r of this.rings) {
       if (r.life <= 0) { r.mesh.visible = false; continue; }
       if ((r.wait -= dt) > 0) continue;

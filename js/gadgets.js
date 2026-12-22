@@ -13,8 +13,9 @@ const FLOATS = {
   bottle: [[-0.75, 1.7, 1], [0.75, 1.7, 1], [3.1, 1.5, 1.2]],
   bee: [[0.62, 1.8, 2.15], [-0.62, 1.8, 2.15], [2.6, 1.5, 2.1]],
 };
-export function floatSpot(kind, n, time, p, yaw) {
-  const [angle, out, high] = FLOATS[kind][n], quick = kind === 'bee' ? 2.6 : 1;
+/** near: less than 1 pulls them in. */
+export function floatSpot(kind, n, time, p, yaw, near = 1) {
+  const [angle, far, high] = FLOATS[kind][n], out = far * near, quick = kind === 'bee' ? 2.6 : 1;
   const a = yaw + angle + Math.sin(time * 1.3 * quick + n * 2) * 0.08;
   return { x: p.x - Math.sin(a) * out, y: p.y + high + Math.sin(time * 2.1 * quick + n) * 0.07, z: p.z - Math.cos(a) * out };
 }
@@ -159,17 +160,17 @@ export class Gadgets {
     }
   }
   /** Sets something alight. at: where to show it if it is a boss. */
-  ignite(target, { dps, time }, at) { this.fires.set(target, { dps, left: time, wait: this.fires.get(target)?.wait ?? TICK, at }); }
+  ignite(target, { dps, time }, at) { this.fires.set(target, { dps, ticks: Math.round(time / TICK), wait: this.fires.get(target)?.wait ?? TICK, at }); }
   burn(dt, foes) {
     for (const [target, f] of this.fires) {
-      f.left -= dt; f.wait -= dt;
-      if (target.alive === false || target.gone || f.left <= -TICK) { this.fires.delete(target); continue; }
+      f.wait -= dt;
+      if (target.alive === false || target.gone) { this.fires.delete(target); continue; }
       if (f.wait > 0) continue;
       f.wait += TICK;
       const at = target.body ? foes.centre(target) : f.at;
       this.game.burst(at, ['#ff5a1f', '#ffd23f'], 6, 4);
       this.game.strike(target, f.dps * TICK, at, true);
-      if (f.left <= 0) this.fires.delete(target);
+      if (--f.ticks <= 0) this.fires.delete(target);
     }
   }
   /** The blaster's marks. e.speed goes back to normal when the cold wears off. */

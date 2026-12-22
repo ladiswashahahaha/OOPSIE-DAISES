@@ -87,6 +87,9 @@ function parried(strength) {
   strike(launch, out, now + 0.2, 0.22, 0.22, 0.07);
 }
 
+/** The rest of a sound, a moment later and just as loud. */
+function later(ms, make) { const loud = loudness; setTimeout(() => { loudness = loud; make(); loudness = 1; }, ms); }
+
 const SOUNDS = {
   rifle: () => { tone('square', 210 + Math.random() * 30, 55, 0.08, 0.28); hiss(4200, 0.07, 0.5); hiss(700, 0.12, 0.4); },
   shotgun: () => {
@@ -150,6 +153,30 @@ const SOUNDS = {
   screech: () => { tone('sawtooth', 900, 210, 1.5, 0.35); tone('sawtooth', 961, 190, 1.5, 0.35); tone('square', 110, 45, 1.6, 0.4); hiss(1900, 1.4, 0.7, 'bandpass'); },
   wave: () => { tone('square', 196, 196, 0.14, 0.2); setTimeout(() => ctx && tone('square', 294, 294, 0.3, 0.2), 150); },
   clear: () => { [392, 494, 587].forEach((f, i) => setTimeout(() => ctx && tone('triangle', f, f, 0.2, 0.3), i * 110)); },
+  // The Garden
+  shutterDown: () => { hiss(900, 0.3, 0.7, 'bandpass'); for (let i = 0; i < 6; i++) later(i * 45, () => hiss(2400, 0.035, 0.45, 'bandpass')); later(300, () => { tone('sine', 95, 32, 0.32, 1); hiss(600, 0.25, 0.9); }); },
+  shutterUp: () => { tone('sawtooth', 62, 128, 0.6, 0.16); for (let i = 0; i < 11; i++) later(i * 52, () => hiss(2000 + i * 120, 0.035, 0.32, 'bandpass')); later(610, () => { tone('sine', 120, 60, 0.14, 0.6); hiss(1400, 0.08, 0.5); }); },
+  gardenOpen: () => { [262, 330, 392, 494, 587].forEach((f, i) => later(420 + i * 85, () => { tone('triangle', f, f, 0.5, 0.2); tone('sine', f * 2, f * 2, 0.35, 0.07); })); },
+  hover: () => tone('sine', 1250, 1350, 0.03, 0.06),
+  select: () => { tone('square', 660, 990, 0.06, 0.09); hiss(3800, 0.03, 0.3, 'bandpass'); },
+  confirm: () => { hiss(2200, 0.06, 0.6, 'bandpass'); tone('square', 330, 330, 0.07, 0.14); later(75, () => tone('square', 495, 495, 0.12, 0.14)); },
+  servo: () => { tone('sawtooth', 170, 410, 0.17, 0.13); later(170, () => tone('sawtooth', 390, 250, 0.14, 0.12)); hiss(2700, 0.3, 0.13, 'bandpass'); },
+  weld: () => { for (let i = 0; i < 11; i++) later(i * 38 + Math.random() * 16, () => { hiss(4200 + Math.random() * 2500, 0.045, 0.32 + Math.random() * 0.3, 'highpass'); tone('sawtooth', 100, 92, 0.035, 0.12); }); },
+  fitted: () => { parried(0.3); hiss(1500, 0.09, 1.1, 'bandpass'); tone('sine', 190, 44, 0.24, 0.95); [523, 659, 784, 1047].forEach((f, i) => later(90 + i * 60, () => tone('triangle', f, f, 0.3, 0.2))); },
+  allDone: () => { [392, 523, 659, 784].forEach((f, i) => later(i * 90, () => { tone('square', f, f, 0.14, 0.1); tone('triangle', f / 2, f / 2, 0.25, 0.22); })); },
+  // Special equipment
+  sonic: () => { tone('sine', 160, 30, 0.42, 1.1); tone('sine', 2100, 280, 0.24, 0.32); hiss(5200, 0.3, 0.55, 'highpass'); hiss(700, 0.3, 0.9); },
+  refill: () => { tone('sine', 720, 1180, 0.09, 0.16); later(60, () => hiss(6000, 0.09, 0.2, 'highpass')); },
+  sting: () => { tone('sawtooth', 1500, 480, 0.07, 0.13); tone('square', 250, 230, 0.06, 0.05); },
+  petalsBreak: () => { tone('triangle', 1700, 520, 0.2, 0.4); hiss(3400, 0.16, 0.6, 'bandpass'); },
+  petalsBack: () => { [784, 1175].forEach((f, i) => later(i * 70, () => tone('sine', f, f, 0.2, 0.16))); },
+  needles: () => { hiss(3600, 0.14, 0.8, 'bandpass'); tone('square', 880, 240, 0.09, 0.2); },
+  quake: () => { hiss(460, 0.4, 1.2); tone('sine', 105, 28, 0.4, 1.1); },
+  mow: () => { tone('sawtooth', 300, 95, 0.12, 0.32); hiss(2900, 0.1, 0.6, 'bandpass'); },
+  flap: () => { hiss(850, 0.15, 0.8, 'bandpass'); tone('sine', 230, 530, 0.12, 0.22); },
+  bounce: () => tone('sine', 640, 1350, 0.07, 0.18),
+  podPop: () => { hiss(1300, 0.16, 0.7); tone('square', 520, 90, 0.12, 0.25); },
+  springBack: () => { tone('sine', 110, 880, 0.55, 0.45); [523, 659, 784, 1047, 1319].forEach((f, i) => later(180 + i * 70, () => tone('triangle', f, f, 0.4, 0.22))); },
   oopsie: () => { tone('sawtooth', 620, 110, 0.75, 0.25); },
 };
 /** loud: 1 is right next to you, 0 is too far away to hear. */
