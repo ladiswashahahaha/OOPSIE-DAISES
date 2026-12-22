@@ -20,6 +20,7 @@ import { Progress } from './progress.js';
 import { Controls, makeTabs } from './menu.js';
 import { actionFor } from './keybinds.js';
 import { Fist, punchHits, swingPose, PUNCH, PARRY } from './punch.js';
+import { Dials } from './dials.js';
 import { play, wakeAudio, setVolume } from './audio.js';
 
 checkForUpdate();
@@ -658,19 +659,15 @@ function watchFall(dt) {
   backdrop.sky.position.copy(camera.position);
 }
 
+const dials = new Dials($);
 const shown = {};
 function show(id, value, apply) { if (shown[id] !== value) { shown[id] = value; apply(value); } }
-function updateHud() {
+function updateHud(dt) {
   const speed = Math.hypot(player.vx, player.vz);
   if (mode === 'waves') showBattle();
   show('popped', mode === 'waves' ? battle.kills : popped, (v) => { $('popped').textContent = v; });
   show('oopsies', oopsies, (v) => { $('oopsies').textContent = v; });
-  show('health', Math.max(0, Math.ceil(health)), (v) => {
-    $('health').firstElementChild.style.transform = `scaleX(${v / 100})`;
-    $('health').lastElementChild.textContent = v;
-    $('health').classList.toggle('low', v < 35);
-  });
-  show('speed', Math.round(speed * 3.6), (v) => { $('speed').textContent = `${v} km/h`; });
+  dials.update({ health, maxHealth: 100, burning, speed: speed * 3.6 }, dt);
   show('ammo', reloadTime > 0 ? 'RELOADING' : `${Math.floor(ammo[gun])}/${GUNS[gun].clip}`, (v) => {
     const [now, clip] = v.split('/');
     $('ammo').replaceChildren(clip ? now : Object.assign(document.createElement('small'), { textContent: now }), clip ? Object.assign(document.createElement('small'), { textContent: ` / ${clip}` }) : '');
@@ -721,7 +718,7 @@ function advance(dt) {
     watchFall(dt);
     if (outTime <= 0) updateGun(dt);
     if (mode === 'waves') battle.update(dt, time); else targets.update(dt, time, player);
-    updateHud();
+    updateHud(dt);
   } else { // slow fly-around behind the menu
     camera.position.set(Math.sin(time * 0.08) * 78, 34, Math.cos(time * 0.08) * 78);
     camera.lookAt(0, 0, 0);
