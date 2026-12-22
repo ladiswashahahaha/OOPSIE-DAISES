@@ -9,19 +9,31 @@ const ELBOWS = { left: new THREE.Vector3(-0.3, -0.62, 0.05), right: new THREE.Ve
 const SCALE = 0.55;
 const PUNCH_ELBOW = new THREE.Vector3(-0.34, -0.46, 0.05);
 
+/** The spring of the Jack-in-the-Box, one metre of it. */
+function coil() {
+  const at = Array.from({ length: 121 }, (_, i) => new THREE.Vector3(Math.cos(i * 0.9) * 0.035, Math.sin(i * 0.9) * 0.035, i / 120));
+  const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(at), 360, 0.007, 4), new THREE.MeshLambertMaterial({ color: '#cfcddc' }));
+  m.visible = false; m.frustumCulled = false;
+  return m;
+}
+
 export class ViewModel {
   constructor(scene, sheet, playSound) {
     this.play = playSound;
     this.hand = new THREE.Group();          // moved by main.js: sway, recoil, swapping
     this.hand.scale.setScalar(SCALE);
     this.rig = new THREE.Group();           // moved here: reloading
-    this.rack = new Rack(sheet, this.rig);
+    this.onHand = new THREE.Group();        // what is on your left fist
+    this.rack = new Rack(sheet, this.rig, this.onHand);
     this.guns = this.rack.guns; // the one in each slot
     this.rack.equip(START);
     this.hand.add(this.rig);
     scene.add(this.hand);
     this.arms = buildArms();
     for (const arm of Object.values(this.arms)) { arm.scale.setScalar(SCALE); scene.add(arm); }
+    this.arms.left.add(this.onHand);
+    this.mouth = new THREE.Vector3(); this.end = new THREE.Vector3(); this.to = new THREE.Vector3(); this.ahead = new THREE.Vector3(0, 0, 1); this.aside = new THREE.Quaternion();
+    this.coil = coil(); this.arms.left.add(this.coil);
 
     const paint = (color) => new THREE.MeshLambertMaterial({ color });
     const block = (w, h, d, material) => new THREE.Mesh(new THREE.BoxGeometry(w * PIXEL, h * PIXEL, d * PIXEL), material);
@@ -54,9 +66,10 @@ export class ViewModel {
    * reload: 0 to 1, or null when not reloading. rounds: how many are going in.
    * pump: 0 to 1, racking after a shot. charges: air blaster charges, with the part-filled one.
    * drawn: how far a bow is pulled, 0 to 1. empty: nothing left to throw.
-   * punch: how your left fist swings, from swingPose, or null. spin: how fast the barrels turn, 0 to 1. gone: the front end is off flying.
+   * punch: how your left fist swings, from swingPose, or null. stretch: metres that a glove on a spring is out.
+   * spin: how fast the barrels turn, 0 to 1. gone: the front end is off flying.
    */
-  update(dt, { gun, reload, rounds, pump, charges, full, punch = null, spin = 0, gone = false, drawn = 0, empty = false }) {
+  update(dt, { gun, reload, rounds, pump, charges, full, punch = null, spin = 0, gone = false, drawn = 0, empty = false, stretch = 0 }) {
     const { info, parts, right } = this.guns[gun], { load, hold } = info, pose = reload === null || !POSES[load] ? REST : POSES[load](reload, rounds, info);
     this.guns.forEach((g, i) => { g.model.visible = i === gun; });
     if (reload !== null) {
@@ -128,8 +141,10 @@ export class ViewModel {
       const { left: arm } = this.arms;
       arm.position.lerp(this.fist.set(...punch.at), punch.away);
       arm.lookAt(this.elbow.lerpVectors(ELBOWS.left, PUNCH_ELBOW, punch.away));
+      arm.rotateY(punch.turn ?? 0);
       arm.rotateZ(Math.PI * punch.roll);
     }
+    this.wield(punch, stretch);
     this.arms.left.userData.curl?.(punch ? pose.curl + (1 - pose.curl) * punch.away : pose.curl);
 
     if (this.dropNext) {
@@ -147,6 +162,24 @@ export class ViewModel {
       this.dropped.rotateX(-5 * dt);
       if (this.dropped.position.y < -1.2) this.dropped.visible = false;
     }
+  }
+  /** What is on your left fist. Small and out of the way while that hand holds the gun. */
+  wield(punch, stretch) {
+    const { fist: { info, model, parts: { glove } } } = this.rack, out = punch?.away ?? 0, { coil, arms: { left } } = this;
+    this.onHand.scale.setScalar(0.6 + 0.4 * out);
+    this.onHand.rotation.z = info.dash ? -Math.PI * 0.5 : 0.55 * out;
+    if (info.worn) model.visible = out > 0.25;
+    coil.visible = !!glove && stretch > 0;
+    if (!glove) return;
+    glove.position.set(0, 0, 0.16 * (1 - out)); // back in its box
+    if (!coil.visible) return;
+    left.updateMatrixWorld(true);
+    const mouth = this.onHand.localToWorld(this.mouth.set(0, 0, -0.14)), end = this.end.copy(mouth).lerp(this.fist.set(0, 0, -stretch - 0.5), Math.min(1, stretch / 2)); // towards your crosshair
+    coil.position.copy(left.worldToLocal(mouth.clone()));
+    coil.quaternion.copy(left.quaternion).invert().multiply(this.aside.setFromUnitVectors(this.ahead, this.to.subVectors(end, mouth).normalize()));
+    coil.scale.set(1, 1, mouth.distanceTo(end) / SCALE);
+    model.worldToLocal(end);
+    glove.position.set(end.x, end.y - 2 * PIXEL, end.z - 10 * PIXEL);
   }
   /** Your paint job and gun skin, from cosmetics.js. */
   dress({ paint, gun }) { this.rack.paint(gun); paintArms(this.arms, paint); }

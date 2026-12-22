@@ -46,11 +46,11 @@ export class Garden {
       s.camera.position.set(-1.12, 0.13, 0); s.camera.lookAt(0, 0, 0);
       return s;
     };
-    this.gunStages = START.map(turntable);
+    this.gunStages = START.slice(0, 3).map(turntable);
     this.rack = new Rack(sheet, new THREE.Group());
     this.rack.equip(START);
     this.bolts = new Bolts(this.rack.guns);
-    this.newStages = START.map(turntable); // the three on offer
+    this.newStages = START.map(turntable); // what is on offer, by slot
     this.sheet = sheet;
     this.gearStages = {};
     this.next = 0;
@@ -162,7 +162,7 @@ export class Garden {
       s.canvas = canvas;
       return b;
     }));
-    this.pictures = [...this.gunStages, ...this.newStages, ...offers.equipment.map((u) => this.gearStages[u.id])];
+    this.pictures = [...this.gunStages, ...offers.swap.map((w) => this.newStages[w.slot]), ...offers.equipment.map((u) => this.gearStages[u.id])];
     for (const kind of Object.keys(AREAS)) { $(AREAS[kind]).classList.remove('done'); this.explain(kind, null); }
     this.showGo();
   }
@@ -178,7 +178,7 @@ export class Garden {
   fillMods() {
     const { offers, build, done } = this;
     this.buttons.weapon = {};
-    this.$('gunlist').replaceChildren(...build.loadout.map((id, gun) => {
+    this.$('gunlist').replaceChildren(...build.loadout.slice(0, 3).map((id, gun) => {
       const row = el('div', 'gunrow'), canvas = el('canvas');
       canvas.dataset.w = 84; canvas.dataset.h = 34;
       const mods = offers.weapon.filter((m) => m.gun === gun);

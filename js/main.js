@@ -25,7 +25,7 @@ import { checkForUpdate } from './update.js';
 import { Coop, REVIVE, COLOURS, TOGETHER } from './coop.js';
 import { Versus, TEAMS, RULES } from './versus.js';
 import { VersusPlate } from './versusplate.js';
-import { Crew, teamFigure } from './crew.js';
+import { Crew, showFist, teamFigure } from './crew.js';
 import { Lobby } from './lobby.js';
 import { Bestiary, ENTRIES, GOALS } from './bestiary.js';
 import { Progress } from './progress.js';
@@ -34,7 +34,8 @@ import { Wardrobe } from './wardrobe.js';
 import { Controls, makeTabs } from './menu.js';
 import { actionFor } from './keybinds.js';
 import { Aim } from './aim.js';
-import { Fist, punchHits, swingPose, PUNCH, PARRY } from './punch.js';
+import { Fist, swingPose, PUNCH, PARRY } from './punch.js';
+import { Knuckles } from './fists.js';
 import { Dials } from './dials.js';
 import { GunPanel, Poster, Sway } from './display.js';
 import { Build } from './upgrades.js';
@@ -204,6 +205,7 @@ const arsenal = new Arsenal({
     if (gun === g.slot) reloadTime = 0;
   },
   streak: (a, b, colour) => effects.tracer(new THREE.Vector3(a.x, a.y, a.z), new THREE.Vector3(b.x, b.y, b.z), colour),
+  look: () => { const c = Math.cos(pitch); return { from: { x: player.x, y: player.y + eyeHeight(player), z: player.z }, dir: { x: -Math.sin(yaw) * c, y: Math.sin(pitch), z: -Math.cos(yaw) * c } }; },
   nuke(at, left) { goNuclear(at, left); if (!left) earned(closet.add('nukes')); }, scorch(at) { if (foes !== battle) return false; battle.scorch(at); return true; },
   landed(g, at, hit) { if (g.pop && ++podCount % g.pop.every === 0) popPod(new THREE.Vector3(at.x, at.y, at.z), g.pop, hit); },
 });
@@ -216,7 +218,7 @@ function applyBuild() {
   guns = build.stats.guns;
   gadgets.equip(build.stats);
   viewModel.equip(build.loadout);
-  arsenalView.prepare(guns); if (guns[2].nuke) nukeView.prepare();
+  arsenalView.prepare([...guns, ...(build.stats.fist.gulp ? [{ shot: 'gulp' }] : [])]); if (guns[2].nuke) nukeView.prepare();
   for (const w of wardrobe) w.set(build.levels, build.loadout);
   showKeys();
   dressArms(build.level('arms'));
@@ -237,7 +239,8 @@ function takeSpecial(id, price) {
   if (build.stats.maxHealth - price < RULES_EVENTS.leastHealth) return false;
   build.pay(price); build.swap(id); applyBuild();
   health = Math.min(health, build.stats.maxHealth);
-  const { slot } = build.stats.guns.find((g) => g.id === id);
+  const { slot } = weapon[id];
+  if (slot === 3) { play('confirm'); coop.dress(); return true; }
   ammo[slot] = guns[slot].clip; loaded[slot] = id;
   if (gun === slot) { reloadTime = 0; swapTime = 0.06; } else swapGun(slot);
   play('confirm'); coop.dress();
@@ -473,6 +476,18 @@ let recoil = 0, stepSmooth = 0, bob = 0, tilt = 0, eye = 1.6;
 const ammo = GUNS.map((g) => g.clip);
 const fireWait = GUNS.map(() => 0); // each gun waits for its own next shot, so swapping never slows you down
 const fist = new Fist();
+let slapping = false; // the punch key is down for punching, not for pressing something
+const knuckles = new Knuckles({
+  foes: () => foes, solids: () => map.solids, player: () => player, stats: () => build.stats, clear: (a, b) => gadgets.clear(a, b),
+  strike: (target, damage, at) => { if (target.alive !== false) hurtTarget(target, damage, false, at); },
+  shove(e, dir, force) { if (foes.shove) foes.shove(e, dir, force); else boostPlayer(e.body, dir, force); },
+  sound: (name, at) => battle.game.play(name, at), burst: (...a) => effects.burst(...a), boom: ring,
+  spit(g, eye, dir) { play('spit'); arsenal.launch(g, eye, dir, 1); shareFist(['spit']); },
+  punched(hits) { gadgets.tricks.punched(hits[0].at); earned(closet.add('punches')); if (build.stats.fist.far) { showFist(effects, build.stats.fist, fistPoint(), aim, hits[0].at); shareFist([hits[0].at]); } },
+  ready() { fist.time = Infinity; play('ready'); if (!coop.running) freeze = PUNCH.stop; },
+});
+/** Where your left fist is, for whatever flies off it. */
+const fistPoint = () => from.clone().addScaledVector(aim, 0.6).add(new THREE.Vector3(0, -0.25, 0));
 let freeze = 0, parryFlash = 0; // seconds the game still holds, and how long it has shown the impact frame
 const spark = new THREE.Vector3();
 const keys = new Set();
@@ -627,7 +642,7 @@ function waveCleared(wave) {
 function spawn() {
   placePlayer();
   health = build.stats.maxHealth; burning = 0;
-  fist.reset(); freeze = 0;
+  fist.reset(); knuckles.reset(); freeze = 0;
 }
 function placePlayer() {
   const at = (versus.on && versus.home) || map.spawns[Math.floor(Math.random() * map.spawns.length)];
@@ -694,7 +709,7 @@ function showKeys() {
   // Runs once while `controls` is still being made, before there is anything to show.
   queueMicrotask(() => {
     const key = (id) => (controls.binds[id].some(Boolean) ? controls.keyFor(id) : '');
-    gunPanel.carry(guns, guns.map((_, i) => key(`gun${i + 1}`)), key('punch'));
+    gunPanel.carry(guns, guns.map((_, i) => key(`gun${i + 1}`)), key('punch'), build.stats.fist);
     $('newmapkey').textContent = controls.keyFor('newmap');
   });
 }
@@ -711,7 +726,7 @@ function press(code, again = false) {
     return true;
   }
   if (action === 'fire') firing = firePressed = true;
-  if (action === 'punch' && !battle.dream.touch() && !battle.events.press()) fist.press();
+  if (action === 'punch' && !battle.dream.touch() && !battle.events.press()) { fist.press(); slapping = true; }
   if (action === 'reload' && !holding()) reload();
   if (action === 'newmap' && mode === 'practice') { loadMap(randomSeedName()); started = true; }
   if (/^gun\d$/.test(action)) swapGun(Number(action.slice(3)) - 1);
@@ -812,7 +827,7 @@ function muzzlePoint() {
   const [side, down] = gunSide();
   return from.clone().addScaledVector(right, side).addScaledVector(up, -down).addScaledVector(aim, 0.7);
 }
-let drawn = 0, swing = 0;         // how far the bow is pulled, and how far the scythe still has to swing, both 0 to 1
+let drawn = 0;                   // how far the bow is pulled, 0 to 1
 let spun = 0;                    // how fast the Sprinkler's barrels turn, 0 to 1
 let focused = null, focus = 0, focusTime = 0; // what the Sunlamp is burning, how hot it is by now, and when it last touched it
 
@@ -866,7 +881,6 @@ function fire(g) {
   else if (!g.air) {
     const { tricks } = gadgets, power = (gadgets.boost(Math.hypot(player.vx, player.vz)) + tricks.mods(g, ammo[gun] + 1)) * tricks.luck();
     if (g.shot) { arsenal.launch(g, from, g.spread ? scatter(g.spread) : aim, power, g.draw ? drawn : 1); shareShot(); }
-    else if (g.reap) { swing = 1; ammo[gun] = Math.min(g.clip, ammo[gun] + arsenal.reap(g, from, aim, power)); effects.slash(from.clone().addScaledVector(up, -0.35), aim, g.reap.range); shareShot(); }
     else if (g.chain) { const path = arsenal.bolt(g, from, aim, power); effects.lightning([muzzlePoint(), ...path]); shareShot(path); }
     else if (g.cone) { const end = from.clone().addScaledVector(aim, arsenal.breathe(g, from, aim, power)); effects.flame(muzzlePoint(), end, player, g.delay); shareShot([end]); }
     else shootBullets(g, power);
@@ -875,7 +889,7 @@ function fire(g) {
   recoil = Math.min(1.6, recoil + (g.auto ? 0.35 : 1) * (g.kick ? 1 : 0.15));
   pitch = Math.min(1.55, pitch + g.kick);
   yaw += (Math.random() - 0.5) * g.kick * 0.6;
-  if ((g.air && g.use !== 'blast') || g.reap || g.draw || g.shot === 'banana') return; // no flash
+  if ((g.air && g.use !== 'blast') || g.draw || g.shot === 'banana') return; // no flash
   muzzleFlash.visible = true;
   muzzleFlash.scale.setScalar(g.auto ? 1 : 1.9);
   muzzleFlash.rotation.z = Math.random() * 6;
@@ -1013,17 +1027,25 @@ function lookAlong() {
 }
 function stepFist(dt) {
   lookAlong();
-  const news = fist.step(dt, parry, landPunch);
-  if (news === 'swing') { play('swing'); foes.swung?.(); lunge(); }
+  const kit = build.stats.fist;
+  if (kit.flurry && slapping && held('punch')) fist.press(); // this one you can hold down
+  const news = fist.step(dt, parry, landPunch, kit);
+  if (news === 'swing') {
+    play(kit.sound); if (fist.opened) foes.swung?.();
+    knuckles.swing(from, aim, lunge());
+    if (kit.dash) showFist(effects, kit, from.clone().addScaledVector(up.set(0, 1, 0), -0.35), aim);
+    if (!kit.far && !(kit.gulp && knuckles.full) && fist.opened) shareFist();
+  }
+  knuckles.step(dt, from, aim);
   // With friends the world can't hold still. You still see the impact, and nothing can hurt you while you do.
-  if (news === 'hit') { play('punch'); if (!coop.running) freeze = PUNCH.stop; }
+  if (news === 'hit') { play(kit.hit); if (!coop.running) freeze = kit.stop; }
   if (news === 'parry' && foes.seen) { play('clang'); announce('HE SAW THAT COMING'); }
   else if (news === 'parry') { earned(closet.add('parries')); play('parry'); if (coop.running) parryFlash = 0.12; else { freeze = PARRY.stop; parryFlash = PARRY.stop; } healed((PARRY.heal / 100) * build.stats.maxHealth * build.stats.parryHeal); gadgets.tricks.punched(); }
 }
-/** Lunge Vine: a punch throws you at whoever you look at. */
+/** Lunge Vine: a punch throws you at whoever you look at. Returns whether it did. */
 function lunge() {
   const far = build.stats.traits.lunge;
-  if (!far) return;
+  if (!far) return false;
   const wall = raycast(map.solids, from, aim, far), big = foes.hit(from, aim, wall?.t ?? far);
   let to = big && !big.target.look ? from.clone().addScaledVector(aim, big.t) : null, best = 0.93;
   if (!to) for (const e of foes.list) {
@@ -1031,13 +1053,14 @@ function lunge() {
     const c = foes.centre(e), way = new THREE.Vector3(c.x, c.y, c.z).sub(from), d = way.length(), k = way.dot(aim) / d;
     if (d < far && k > best && gadgets.clear(from, c)) { best = k; to = new THREE.Vector3(c.x, c.y, c.z); }
   }
-  if (!to || to.distanceTo(from) < 2.5) return;
+  if (!to || to.distanceTo(from) < 2.5) return false;
   const way = to.sub(from), d = way.length();
   way.normalize();
   boostPlayer(player, { x: way.x, y: way.y, z: way.z }, 14 + d * 1.6);
   pushPlayer(player, 0, Math.max(0, 2 - player.vy), 0); // off the ground, or it would hold you back
   fist.chase = 0.4;
   play('lunge');
+  return true;
 }
 function healed(amount) {
   health = Math.max(health, Math.min(fullest(), health + amount)); burning = 0;
@@ -1054,30 +1077,14 @@ function parry() {
   shake = Math.max(shake, 0.5);
   return true;
 }
-/** The fist arrives: hurts and throws everything near, and throws you back. */
+/** The fist arrives: fists.js knows what that does. */
 function landPunch() {
-  const { punch } = build.stats, damage = PUNCH.damage * punch.damage, shove = PUNCH.shove * punch.shove;
-  const hits = punchHits(foes, map.solids, from, aim, punch.reach);
-  if (!hits.length) return false;
-  gadgets.tricks.punched(hits[0].at);
-  earned(closet.add('punches'));
-  for (const { target, at, dir, boss } of hits) {
-    effects.burst(at, ['#ffffff', '#ffd23f'], 8, 8, 0.9);
-    if (boss) { hurtTarget(target, damage, false, at); continue; }
-    if (foes.punted?.(target, dir)) continue;
-    const blocked = foes.shielded?.(target, dir);
-    if (blocked) play('clang');
-    const away = { x: dir.x, y: 0.3, z: dir.z };
-    if (foes.shove) foes.shove(target, away, shove); else boostPlayer(target.body, away, shove);
-    hurtTarget(target, damage * (blocked ? PUNCH.shielded : 1), false, at);
-  }
-  // A boss is a wall you bounce off; smaller things you can still punch your way through at speed.
-  if (hits.some((h) => h.boss)) boostPlayer(player, { x: -aim.x, y: -aim.y, z: -aim.z }, PUNCH.push);
-  else pushPlayer(player, -aim.x * PUNCH.push, 0, -aim.z * PUNCH.push);
-  pushPlayer(player, 0, hits.some((h) => h.boss) ? PUNCH.lift : Math.max(PUNCH.lift, -aim.y * PUNCH.push), 0);
-  shake = Math.max(shake, 0.35);
+  if (!knuckles.land(from, aim)) return false;
+  shake = Math.max(shake, build.stats.fist.flurry ? 0.12 : build.stats.fist.blast ? 0.7 : 0.35);
   return true;
 }
+/** Tells friends you swing your fist. ends: see punched() in crew.js. */
+function shareFist(ends = []) { coop.link?.tell('fired', [3, from, aim, ends]); }
 
 function blastAir(spec) {
   effects.airBlast(muzzlePoint(), aim, spec.range);
@@ -1222,6 +1229,12 @@ function springBack(fell = false) {
   return true;
 }
 
+/** How far the glove of the Jack-in-the-Box is out, this long after pressing the key. */
+function reachOut(t) {
+  const { far, lands } = build.stats.fist;
+  if (!far || !knuckles.stretch) return far && t < lands ? (t / lands) * 1.5 : 0;
+  return t < lands + 0.3 ? Math.max(0, knuckles.stretch - 0.9) * Math.max(0, 1 - Math.max(0, t - lands - 0.05) / 0.25) : 0;
+}
 function placeCamera(dt) {
   const k = leftover / STEP;
   const speed = Math.hypot(player.vx, player.vz);
@@ -1240,7 +1253,7 @@ function placeCamera(dt) {
   shake = Math.max(0, shake - dt * 1.8);
   if (rumble > 0) { rumble -= dt; shake = Math.max(shake, rumble * 0.22); emberRain(dt); }
   const jolt = () => (Math.random() - 0.5) * shake * 0.06;
-  const punch = swingPose(fist.time + leftover), lean = punch?.lean ?? 0;
+  const punch = swingPose(fist.time + leftover, build.stats.fist), lean = punch?.lean ?? 0;
   camera.rotation.set(pitch + jolt(), yaw + jolt(), tilt + jolt() - lean * 0.022);
   film = battle.dream.film({ x: player.x, y: player.y, z: player.z, yaw }) ?? battle.scene.film();
   if (film) { camera.position.set(film.x, film.y, film.z); camera.rotation.set(film.pitch + jolt(), film.yaw + jolt(), film.roll + jolt()); }
@@ -1261,8 +1274,6 @@ function placeCamera(dt) {
   hand.position.set(0.15 + Math.cos(bob) * 0.008 * running, -0.13 + Math.abs(Math.sin(bob)) * 0.01 * running - swapTime * 1.4 + Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)), -0.62 + recoil * 0.08 + pump * 0.07);
   hand.position.x += lean * 0.055; hand.position.y -= lean * 0.045; hand.position.z += lean * 0.05; // the gun swings back as the fist goes forward
   hand.rotation.set(recoil * 0.13 - pump * 0.12 + lean * 0.05, 0.04 - lean * 0.1, (player.sliding ? 0.35 : 0) - lean * 0.12);
-  swing = Math.max(0, swing - dt * 2.8);
-  if (swing > 0) { const k = swing > 0.7 ? (1 - swing) / 0.3 : swing / 0.7; hand.position.x -= k * 0.26; hand.position.z -= k * 0.12; hand.rotation.y += k * 1.15; hand.rotation.z += k * 0.9; } // across in a blink, then back
   if (aiming.up > 0) { // up to your eye and dead straight, with only a little of all that movement left
     viewModel.sight(gun, sighted);
     sighted.z += recoil * 0.05 + pump * 0.04; sighted.y -= pump * 0.02 + swapTime * 1.4;
@@ -1271,7 +1282,7 @@ function placeCamera(dt) {
   }
   viewModel.update(dt, {
     gun, reload: reloadTime > 0 ? 1 - reloadTime / g.reload : null, rounds: reloadRounds, pump,
-    charges: ammo[2], full: guns[2].clip, punch, spin: Math.max(spun, flashTime > -0.15 ? 0.6 : 0), gone: gun === 2 && !!arsenal.hook, drawn, empty: ammo[gun] < 1,
+    charges: ammo[2], full: guns[2].clip, punch, spin: Math.max(spun, flashTime > -0.15 ? 0.6 : 0), gone: gun === 2 && !!arsenal.hook, drawn, empty: ammo[gun] < 1, stretch: reachOut(fist.time + leftover),
   });
   flashTime -= dt;
   muzzleFlash.visible = flashTime > 0;
@@ -1616,7 +1627,7 @@ window.oopsie = {
   trigger(on) { firing = firePressed = on; },
   swapGun, reload, aiming, settings, press, release, defeated, progress, tabs,
   get build() { return build; }, gadgets, arsenal, garden, opening, gadgetView, openGarden, closeGarden, applyBuild, coop, crew, lobby, closet, wardrobeTab, versus, versusPlate, get status() { return status; },
-  get tune() { return tune; }, get dream() { return battle.dream; },
+  knuckles, get tune() { return tune; }, get dream() { return battle.dream; },
   setAmmo(v) { ammo[gun] = v; },
   event(kind) { battle.startEvent(kind); }, // starts one from events.js right away
   arm(id) { build.swap(id); applyBuild(); guns.forEach((g, i) => { ammo[i] = g.clip; }); }, // takes any weapon from guns.js

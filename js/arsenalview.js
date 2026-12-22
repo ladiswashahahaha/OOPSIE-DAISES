@@ -71,12 +71,24 @@ const SHAPES = {
     s.limb([0.27, 0.4, 0.05], [0.27, 0.46, 0.55], [[0, 0.1, 0.1], [1, 0.08, 0.08]], { cell: 'armour', tint: '#77748a' });
     s.limb([0.27, 0.46, 0.53], [0.27, 0.465, 0.6], [[0, 0.13, 0.13], [1, 0.13, 0.13]], { ...lit('#ffb13d', 1) });
   },
+  pigeon(s) {
+    s.limb([0, 0, -0.42], [0, 0.03, 0.3], [[0, 0.1, 0.06], [0.45, 0.4, 0.34], [1, 0.2, 0.22]], { cell: 'bone', tint: '#8d8aa0', section: SECTION.round });
+    s.limb([0, 0.08, 0.22], [0, 0.16, 0.5], [[0, 0.2, 0.2], [0.6, 0.24, 0.24], [1, 0.12, 0.12]], { ...lit('#2f8f8a', 0.4), section: SECTION.round });
+    s.limb([0, 0.14, 0.48], [0, 0.12, 0.66], [[0, 0.09, 0.07], [1, 0.02, 0.02]], { ...lit('#ff9a2a', 0.6) });
+    for (const x of [-0.11, 0.11]) s.limb([x * 0.8, 0.19, 0.38], [x, 0.19, 0.4], [[0, 0.07, 0.07], [1, 0.06, 0.06]], lit('#ff3a1a', 1.8));
+    s.both((side) => s.slab([[0, -0.2], [0.75, -0.32], [0.95, -0.1], [0.5, 0.2], [0, 0.22]].map(([x, y]) => [x * side, y]), 0.05, { cell: 'bone', tint: '#c8c6d8', at: [0.14 * side, 0.1, 0], turn: [Math.PI / 2, 0, 0.35 * side] }));
+    s.slab([[-0.08, 0], [0.08, 0], [0.22, 0.34], [-0.22, 0.34]], 0.04, { cell: 'bone', tint: '#6a677c', at: [0, 0, -0.36], turn: [-Math.PI / 2, 0, 0] });
+  },
+  gulp(s) { // somebody, chewed
+    s.loft([[-0.3, 0.2, 0.2], [-0.15, 0.5, 0.5], [0.1, 0.56, 0.56], [0.28, 0.24, 0.24]], { ...lit('#6fae3c', 0.5), section: SECTION.round });
+    ring(5, (a, i) => s.limb([Math.sin(a) * 0.2, (i % 3 - 1) * 0.14, Math.cos(a) * 0.2], [Math.sin(a) * 0.36, (i % 3 - 1) * 0.26, Math.cos(a) * 0.36], [[0, 0.14, 0.14], [1, 0.08, 0.08]], { cell: 'bone', tint: i % 2 ? '#c1121f' : '#e9e0d2' }));
+  },
   claw(s) {
     s.limb([0, 0, -0.15], [0, 0, 0.08], [[0, 0.08, 0.08], [1, 0.12, 0.12]], { cell: 'armour', tint: '#8f8ba6' });
     ring(3, (a) => s.limb([Math.sin(a) * 0.05, Math.cos(a) * 0.05, 0.05], [Math.sin(a) * 0.17, Math.cos(a) * 0.17, 0.26], [[0, 0.06, 0.06], [0.5, 0.05, 0.05], [1, 0.01, 0.01]], { cell: 'bone', tint: '#ece6d8', section: SECTION.edge }));
   },
 };
-const COUNT = { wasp: 32, saw: 8, pumpkin: 6, tulip: 8, shroom: 9, jar: 8, claw: 1, nuke: 5, banana: 12, arrow: 16, burr: 90, melon: 8, gnome: 12 };
+const COUNT = { wasp: 32, saw: 8, pumpkin: 6, tulip: 8, shroom: 9, jar: 8, claw: 1, nuke: 5, banana: 12, arrow: 16, burr: 90, melon: 8, gnome: 12, pigeon: 8, gulp: 4 };
 const LINKS = 26; // leaves along the vine
 
 export class ArsenalView {
@@ -117,7 +129,7 @@ export class ArsenalView {
       else if (s.kind === 'banana') { g.rotation.set(0.25, -s.age * 24, 0.15); g.scale.setScalar(1.35); }
       else {
         g.lookAt(s.x + s.dir.x, s.y + s.dir.y, s.z + s.dir.z);
-        if (s.kind === 'melon') g.rotateX(s.roll ?? 0); else if (s.kind !== 'wasp' && s.kind !== 'arrow') g.rotateX(s.age * 7);
+        if (s.kind === 'melon') g.rotateX(s.roll ?? 0); else if (!['wasp', 'arrow', 'pigeon'].includes(s.kind)) g.rotateX(s.age * 7);
       }
     }
     let clouds = 0, hoops = 0;

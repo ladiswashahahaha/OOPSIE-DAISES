@@ -17,6 +17,7 @@ const ARROW = { speed: 60, more: 70, drop: 7, life: 3 };         // more: extra 
 const BURR = { speed: 85, life: 1.2, most: 60, trap: 9, near: 1.9 }; // trap: seconds that one on a wall waits. near: what sets it off
 const MELON = { speed: 31, size: 0.55, life: 4.5, again: 0.7, more: 0.2 }; // more: how much stronger it gets with every hit
 const GNOMES = 3;
+const PIGEON = { speed: 27, life: 5 };
 const REWIND = 3;                                             // seconds
 const DRIFT = 3.5;                                            // how fast a bubble floats off, metres per second
 const SHROOMS = 2;                                            // more than this and the oldest one wilts
@@ -33,6 +34,7 @@ export class Arsenal {
    *   boom(at, radius, look), beam(from, to, colour), landed(g, at, hit), gadgets, guest()?: true if a friend's computer moves the enemies,
    *   warp(e, at): puts an enemy somewhere else, place(at, health): puts you somewhere else, health(): yours,
    *   caught(g): a banana is back in your hand, streak(from, to, colour): a line of light,
+   *   look()?: { from, dir }, where your eyes are and where they point,
    *   nuke(at, left): a nuclear bomb ticks, left seconds to go, or goes off at 0,
    *   scorch(at)?: hands the harm it does to the battle, and returns true if there is one }
    */
@@ -53,6 +55,7 @@ export class Arsenal {
     if (g.shot === 'arrow') { const v = ARROW.speed + ARROW.more * drawn; Object.assign(s, { vx: dir.x * v, vy: dir.y * v, vz: dir.z * v, met: new Set(), drawn, left: drawn > 0.95 ? g.pierce : 1, power: power * (g.draw.least + (1 - g.draw.least) * drawn ** 1.5) }); }
     if (g.shot === 'melon') Object.assign(s, { vx: dir.x * MELON.speed, vy: dir.y * MELON.speed + 1, vz: dir.z * MELON.speed, cut: new Map(), hits: 0 });
     if (g.shot === 'gnome') Object.assign(s, { vx: dir.x * TOSS.speed, vy: dir.y * TOSS.speed + TOSS.lift, vz: dir.z * TOSS.speed });
+    if (g.shot === 'pigeon') s.look = () => this.game.look?.();
     this.shots.push(s);
     return s;
   }
@@ -112,26 +115,6 @@ export class Arsenal {
     const wall = raycast(this.game.solids(), from, dir, range), big = foes.hit(from, dir, wall?.t ?? range);
     if (big && !foes.list.includes(big.target)) this.hurt(big.target, g, g.damage * power, along(from, dir, big.t), false, quiet);
     return big && !foes.list.includes(big.target) ? big.t : wall?.t ?? range;
-  }
-
-  /** Grim Reaper: one swing at everything in front of you, round any shield. Returns how many it finished off. */
-  reap(g, from, dir, power) {
-    const foes = this.game.foes(), { range, width } = g.reap, ahead = (c, reach) => { const to = minus(c, from), d = size(to); return d < reach && (d < 1.6 || dot(to, dir) / d > width); };
-    let kills = 0;
-    for (const e of [...foes.list]) {
-      if (!e.alive) continue;
-      const c = foes.centre(e);
-      if (!ahead(c, range) || !this.game.gadgets.clear(from, c)) continue;
-      const flat = Math.hypot(c.x - from.x, c.z - from.z) || 1;
-      this.game.shove(e, { x: (c.x - from.x) / flat, y: 0.35, z: (c.z - from.z) / flat }, g.shove);
-      this.hurt(e, g, g.damage * power, c);
-      this.game.landed(g, c, { target: e });
-      if (e.alive === false) kills++;
-    }
-    const wall = raycast(this.game.solids(), from, dir, range), big = foes.hit(from, dir, wall?.t ?? range);
-    if (big && !foes.list.includes(big.target)) this.hurt(big.target, g, g.damage * power, along(from, dir, big.t));
-    for (const s of foes.horde?.shots ?? []) if (ahead(s, range + 0.5)) { s.health = 0; this.game.burst(s, ['#ffffff', '#d8ff8a'], 3, 5, 0.7); }
-    return kills;
   }
 
   // ---------- Gadgets ----------
@@ -484,10 +467,35 @@ export class Arsenal {
   pumpkin(s, dt, p) {
     const met = this.fly(s, dt);
     if (!met) return s.age < PUMPKIN.life && s.y > this.game.floor();
+    return this.burstOpen(s, met, p, 'pumpkin', ['#f28a2a', '#ffb45a', '#6fae3c', '#ffe58a'], 'squash');
+  }
+  /** What Chompers spits out: whoever it ate, in a hurry. */
+  gulp(s, dt, p) {
+    const met = this.fly(s, dt);
+    if (!met) return s.age < PUMPKIN.life && s.y > this.game.floor();
+    return this.burstOpen(s, met, p, 'pop', ['#c1121f', '#8fd06a', '#e9e0d2', '#ffe58a'], 'squash');
+  }
+  /** Turns towards what its owner is looking at, no faster than a pigeon can. */
+  pigeon(s, dt, p) {
+    const { g } = s, eyes = s.look?.();
+    if (eyes) {
+      const { from, dir } = eyes, wall = raycast(this.game.solids(), from, dir, 90), hit = this.game.foes().hit(from, dir, wall?.t ?? 90);
+      const far = size(minus(s, from)), t = Math.max(hit?.t ?? wall?.t ?? 90, wall || hit ? 0 : far + 12); // open air: just that way
+      const want = unit(minus(along(from, dir, t), s)), angle = Math.acos(Math.max(-1, Math.min(1, dot(want, s.dir)))), k = angle < 1e-3 ? 1 : Math.min(1, (g.steer.turn * dt) / angle);
+      s.dir = unit({ x: s.dir.x + (want.x - s.dir.x) * k, y: s.dir.y + (want.y - s.dir.y) * k, z: s.dir.z + (want.z - s.dir.z) * k });
+    }
+    const far = PIGEON.speed * dt, wall = raycast(this.game.solids(), s, s.dir, far), hit = this.game.foes().hit(s, s.dir, wall?.t ?? far), at = along(s, s.dir, hit?.t ?? wall?.t ?? far);
+    Object.assign(s, at);
+    if (!hit && !wall && s.age < PIGEON.life) return s.y > this.game.floor();
+    const met = { at, normal: hit || !wall ? { x: 0, y: 1, z: 0 } : wall.normal, hit };
+    return this.burstOpen({ ...s, power: s.power * (1 + g.steer.more * Math.min(1, s.age / g.steer.time)) }, met, p, 'pop', ['#ffffff', '#c8c6d8', '#8d8aa0', '#ff8a5a'], 'cooBoom');
+  }
+  /** Goes off against whatever it met. */
+  burstOpen(s, met, p, look, colours, sound) {
     const { g } = s, at = along(met.at, met.normal, met.hit ? 0 : 0.2);
-    this.game.boom(at, g.blast, 'pumpkin');
-    this.game.burst(at, ['#f28a2a', '#ffb45a', '#6fae3c', '#ffe58a'], 34, 12, 1.6);
-    this.game.sound('squash', at);
+    this.game.boom(at, g.blast, look);
+    this.game.burst(at, colours, 34, 12, 1.6);
+    this.game.sound(sound, at);
     this.game.gadgets.blast(at, g.blast, g.damage * s.power, g.shove);
     const foes = this.game.foes();
     if (met.hit && !foes.list.includes(met.hit.target)) this.game.strike(met.hit.target, g.damage * s.power, at);

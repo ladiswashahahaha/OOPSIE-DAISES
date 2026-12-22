@@ -1,6 +1,6 @@
 // Every weapon in the game. Change numbers here to retune one.
-// There are three slots: 0 primary, 1 secondary, 2 gadget. You start with the first weapon of each,
-// and The Garden offers the others. Weapons in one slot should be different, not better than
+// There are three slots for guns: 0 primary, 1 secondary, 2 gadget. You start with the first weapon of each,
+// and The Garden offers the others. The fourth slot, 3, is for what is on your fist: see fists.js. Weapons in one slot should be different, not better than
 // each other. Secondaries hit harder than primaries, but have to get closer or shoot slower. See tests/weapons.test.js.
 //
 // spread is in radians. push is how hard each shot shoves you the opposite way
@@ -9,7 +9,9 @@
 // pixels of that picture. barrel: how far down the muzzle is. load: how it reloads, see reload.js.
 // zoom: how much closer things look when you aim. scope: you look through a scope, whatever the player's aiming setting is.
 // skip: upgrades from upgrades.js that do nothing on it, so the Garden doesn't offer them.
-export const SLOTS = ['Primary', 'Secondary', 'Gadget'];
+import { FISTS } from './fists.js';
+
+export const SLOTS = ['Primary', 'Secondary', 'Gadget', 'Fist'];
 
 const primary = { slot: 0, load: 'mag', grip: [0, 23, 20], hold: [0, 50, 17], mag: [0, 40, 26], bolt: [-6, 45, 10], barrel: 9.5, thick: 3 };
 const secondary = { slot: 1, load: 'mag', grip: [0, 22, 13], hold: [0, 55, 13], mag: [0, 37, 20], bolt: [-6, 43, 8], barrel: 8, thick: 3 };
@@ -44,8 +46,8 @@ export const WEAPONS = [
   { ...secondary, id: 'melon', row: 22, zoom: 1.3, name: 'Bowling Melon', text: 'Rolls along the floor and bowls everyone over. Every hit makes it hit harder.', auto: false, delay: 1, pellets: 1, damage: 138, blast: 4, spread: 0, clip: 4, reload: 1.8, kick: 0.04, push: 8, shove: 15, shot: 'melon', skip: ['choke', 'closetalker'], sound: 'melon' },
   // turret: damage is what one gnome does in its whole life, spread over this many shots.
   { ...secondary, id: 'gnome', row: 23, zoom: 1.4, name: 'Garden Gnome', text: 'Throw a gnome. It shoots whoever comes close until it runs out of patience.', auto: false, delay: 0.9, pellets: 1, damage: 170, turret: { shots: 12, every: 0.5, range: 26 }, spread: 0, clip: 3, reload: 2.2, kick: 0.03, push: 3, shove: 1, shot: 'gnome', skip: ['choke', 'closetalker'], sound: 'gnome' },
-  // reap: a swing of this reach and width (see cone). push below 0 pulls you forward.
-  { ...secondary, id: 'scythe', row: 24, zoom: 1.15, name: 'Grim Reaper', text: 'A scythe. Swings you forward, cuts everyone in front, and every kill is a free swing.', auto: false, delay: 0.75, pellets: 1, damage: 124, reap: { range: 5.5, width: 0.35 }, spread: 0, clip: 5, reload: 1.3, kick: 0.01, push: -9, shove: 9, skip: ['choke', 'closetalker', 'mulcher'], sound: 'scythe' },
+  // steer: flies wherever its owner looks, turning this many radians per second. more: how much harder it hits after `time` seconds in the air.
+  { ...secondary, id: 'pigeon', row: 34, zoom: 1.4, name: 'Homing Pigeon', text: 'Flies wherever you look, then blows up. Steer it round corners. The longer it flies, the harder it hits.', auto: false, delay: 1, pellets: 1, damage: 130, blast: 4.5, steer: { turn: 7, more: 0.35, time: 1.2 }, spread: 0, clip: 4, reload: 1.7, kick: 0.03, push: 5, shove: 10, shot: 'pigeon', skip: ['choke', 'closetalker'], sound: 'pigeon' },
 
   // ---------- Gadgets ----------
   // None of these do damage: they move you, or they move enemies. The Atom Blossom is the one exception. air holds what the upgrades change:
@@ -80,7 +82,8 @@ export const SPECIALS = [
   special('blaster', { id: 'hiccup', price: 10, name: 'Hiccups', text: 'Six little blasts instead of three big ones.', clip: 6, push: 11, air: { range: 8, width: 0.75, force: 15, refillGround: 0.6, refillAir: 1.5 }, tint: ['#3a4a08', '#c8f02a', '#fbffd8'] }),
   special('tulip', { id: 'bigsip', price: 10, name: 'The Big Sip', text: 'Sucks in half an island, for longer. Takes ages to get thirsty again.', air: { range: 13, force: 13, hold: 3.2, refillGround: 10, refillAir: 12 }, tint: ['#2a0a3a', '#d03ad8', '#ffd8ff'] }),
 ];
-export const weapon = Object.fromEntries([...WEAPONS, ...SPECIALS].map((w) => [w.id, w]));
+export const weapon = Object.fromEntries([...WEAPONS, ...SPECIALS, ...FISTS].map((w) => [w.id, w]));
 /** What you start every run with, by slot. */
-export const START = ['rifle', 'shotgun', 'blaster'];
-export const GUNS = START.map((id) => weapon[id]);
+export const START = ['rifle', 'shotgun', 'blaster', 'fist'];
+/** The three guns of those. */
+export const GUNS = START.slice(0, 3).map((id) => weapon[id]);
