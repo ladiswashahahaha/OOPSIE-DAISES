@@ -74,6 +74,46 @@ export const ENTRIES = [
     beat: 'Shoot them down, parry them, lead them into a wall, or sidestep at the last moment. They stop turning when they get close.',
   },
   {
+    kind: 'stompy', name: KINDS.stompy.name, seen: 8, eye: [1.5, 1.7, 4.8], look: [0, 1.2, 0],
+    tease: 'The neighbours downstairs have written several letters.',
+    line: 'Banned from every trampoline park in the country.',
+    about: 'Never learned to walk down stairs. Found out that you can skip all of them at once.',
+    does: 'Leaps onto you from far away. The landing sends a shockwave along the ground.',
+    beat: 'Leave the spot where it will land, then jump over the wave. It stands still for a moment after it lands.',
+  },
+  {
+    kind: 'yoinky', name: KINDS.yoinky.name, seen: 9, eye: [1.4, 1.7, 4.6], look: [0, 1.2, 0],
+    tease: 'It has something to show you. Closer. Closer.',
+    line: 'Has caught 31 umbrellas, a bicycle and one very surprised cow.',
+    about: 'A fishing champion with no patience for fish. You are bigger, and you scream more.',
+    does: 'Fires a hook on a chain, drags you over and hits you with the other hand.',
+    beat: 'Sidestep when it winds up, or parry the hook. If it does catch you, shoot on the way in or punch it when you arrive.',
+  },
+  {
+    kind: 'snipey', name: KINDS.snipey.name, seen: 11, eye: [1.6, 1.5, 4.4], look: [0, 1.1, 0.2],
+    tease: 'That red dot is not a laser pointer. You are not a cat.',
+    line: 'Has not blinked since Tuesday.',
+    about: 'Sits very far away and calls it social distancing. Its aim is perfect. Its timing, not so much.',
+    does: 'Follows you with a red laser. When the laser goes thick it stops moving and fires where it points.',
+    beat: 'Get behind a wall and it starts over. Out in the open, wait until the laser stops following you, then move.',
+  },
+  {
+    kind: 'healy', name: KINDS.healy.name, seen: 13, eye: [1.1, 1.5, 3.9], look: [0, 1, 0],
+    tease: 'The doctor will see you now. Then it will help everyone else.',
+    line: 'Five stars from every patient. None of them were you.',
+    about: 'Took an oath to do no harm, and it never has. It just makes sure the others can keep going.',
+    does: 'Hooks a green beam to a friend. As long as it holds, that friend heals and cannot die.',
+    beat: 'Follow the beam and take out the Healy first. A wall between the two also breaks it.',
+  },
+  {
+    kind: 'sneaky', name: KINDS.sneaky.name, seen: 16, eye: [1.2, 1.3, 3.9], look: [0, 0.9, 0],
+    tease: 'You have met it already. You just did not notice.',
+    line: 'Won employee of the month. Nobody knew who to give it to.',
+    about: 'Spent years being ignored at parties and turned it into a career.',
+    does: 'Creeps up almost invisible, hisses, strikes, and vanishes again.',
+    beat: 'Look for two white eyes and a smile. It shows itself when you hit it and when it hisses, so turn around and punch.',
+  },
+  {
     kind: 'demolisher', boss: true, seen: 10, eye: [10, 24, 62], look: [0, 14, 0],
     tease: 'The lava is bubbling. Lava should not have shoulders.',
     about: 'It was sent to knock down one old fortress. It did, and nobody told it to stop.',
@@ -133,7 +173,7 @@ export class Bestiary {
       stage.update = (dt, time) => view.update(boss, dt, time);
     } else {
       const figure = buildEnemy(entry.kind);
-      const e = { body: { vx: 0, vz: 0, grounded: true }, facing: 0, flash: 0, phase: 0, act: 'chase', clock: 0 };
+      const e = { body: { vx: 0, vz: 0, grounded: true }, facing: 0, flash: 0, phase: 0, act: 'chase', clock: 0, posing: true };
       scene.add(figure.root);
       stage.update = (dt, time) => poseEnemy(figure, e, dt, time);
     }

@@ -7,7 +7,7 @@ import { Horde, BLAST } from './enemies.js';
 import { HordeView, SHOT_COLOURS } from './enemymodels.js';
 import { Demolisher } from './demolisher.js';
 import { DemolisherView } from './bossmodel.js';
-import { GARDEN_EVERY, waveSpec, waveEnemies } from './waves.js';
+import { GARDEN_EVERY, waveSpec, waveEnemies, waveTheme } from './waves.js';
 import { buildLavaPit } from './lavapit.js';
 import { Devourer } from './devourer.js';
 import { DevourerView } from './devourermodel.js';
@@ -35,6 +35,8 @@ const GORE = {
   shieldy: ['#8d8aa0', '#d0303a', '#7dff3a'], explody: ['#ff7a2a', '#ffd23f', '#1a1522'],
   floaty: ['#3f8cff', '#8e1622', '#f4efe4'], spinny: ['#12d0b0', '#8d8aa0', '#1a1522'],
   splitty: ['#ff5fa8', '#8e1622', '#f4efe4'], seeky: ['#9be021', '#8d8aa0', '#1a1522'],
+  stompy: ['#5a50e8', '#8e1622', '#8d8aa0'], yoinky: ['#d08a30', '#8e1622', '#8d8aa0'], snipey: ['#a8ad5c', '#ff2a2a', '#1a1522'],
+  healy: ['#eaf2e6', '#5dffb0', '#8e1622'], sneaky: ['#4a3672', '#e8e0ff', '#1a1522'],
 };
 const EMBERS = ['#ff5a1f', '#ffd23f', '#3a1a1c'];
 const ACID = ['#7dff2a', '#d8ff5a', '#1c3a12'];
@@ -100,6 +102,12 @@ export class Battle {
         game.defeated('oopsie');
       },
       pop: (at, radius) => { effects.explode(at, radius); effects.burst(at, [...this.sparks, ...PLATES], 40, 15, 3); game.play('boom', at); },
+      ring: (at, damage, burn) => {
+        this.horde.rings.push({ ...at, r: 0.8, damage, burn: !!burn });
+        effects.burst({ x: at.x, y: at.y + 0.2, z: at.z }, RUBBLE, 22, 9, 2);
+        const p = game.player();
+        game.shake(Math.max(0, 0.5 - Math.hypot(at.x - p.x, at.z - p.z) * 0.02));
+      },
       crumble: (n) => {
         const slab = this.map.slabs[n];
         for (let i = 0; i < 12; i++) effects.burst({ x: slab.x + (Math.random() - 0.5) * slab.w, y: slab.y - Math.random() * 3, z: slab.z + (Math.random() - 0.5) * slab.d }, RUBBLE, 9, 12, 5);
@@ -123,6 +131,7 @@ export class Battle {
       killed: (e) => this.kill(e),
       lost: (e) => { this.share('bits', this.horde.centre(e), EMBERS, 20, 9, 1.6); this.kill(e, true); },
       relocate: (e) => { const s = this.pickSpot(); if (s) { Object.assign(e.body, { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0 }); e.appear = 0.5; e.leap = null; this.arriveAt(s); } },
+      ring: (...a) => this.share('ring', ...a),
       geyser: (at) => this.share('bits', at, this.sparks, 24, 20, 5),
       burst: (at, count, speed, size) => this.share('bits', at, this.sparks, count, speed, size),
       pop: (at, radius) => this.share('pop', at, radius),
@@ -170,7 +179,7 @@ export class Battle {
     this.game.fade(false); this.game.blackout(false); this.game.white(false);
   }
   clearShots() { this.share('clear'); }
-  wipeShots() { this.horde.shots = []; this.returned.list = []; this.effects.clearWarnings(); }
+  wipeShots() { this.horde.shots = []; this.horde.rings = []; this.returned.list = []; this.effects.clearWarnings(); }
   freshArena(kind) { return BOSSES[kind].arena(); }
   /** Called for every new arena. */
   arrive(map) {
@@ -199,8 +208,10 @@ export class Battle {
       return;
     }
     this.phase = 'fight'; this.arrival = 0;
-    this.queue = waveEnemies(this.wave, Math.random, players);
-    this.share('title', `WAVE ${this.wave}`, '');
+    const theme = waveTheme(this.wave);
+    this.queue = waveEnemies(this.wave, Math.random, players, theme);
+    if (theme) { this.spec.gap *= theme.gap ?? 1; this.spec.maxAlive = Math.round(this.spec.maxAlive * (theme.alive ?? 1)); }
+    this.share('title', `WAVE ${this.wave}`, theme?.name ?? '');
     this.share('sound', 'wave');
   }
   waveDone() {
@@ -263,7 +274,11 @@ export class Battle {
       if (this.queue.length && this.arrival <= 0 && this.horde.list.length < this.spec.maxAlive) {
         this.arrival = this.spec.gap;
         const spot = this.pickSpot();
-        if (spot) { this.horde.add(this.queue.shift(), spot, this.spec); this.arriveAt(spot); }
+        if (spot) {
+          const kind = this.queue.shift(), big = this.horde.add(kind, spot, this.spec, false, Math.random() < this.spec.bigs).size > 1;
+          if (big) this.queue.pop(); // it takes the place of two
+          this.arriveAt(spot);
+        }
       }
       if (!this.left && !this.fallout.fires.length) this.waveDone(); // nobody goes home before the smoke clears
     }
@@ -356,7 +371,14 @@ export class Battle {
       return true;
     }
     if (!t.alive) return false;
-    t.health -= amount; t.flash = 0.12;
+    t.flash = 0.12;
+    if (this.horde.guarded(t) && t.health - amount < 1) { // a Healy won't let it die
+      t.health = Math.min(t.health, 1);
+      const at = this.horde.centre(t);
+      this.share('bits', at, ['#5dffb0', '#ffffff'], 6, 6, 1); this.share('sound', 'clang', at);
+      return false;
+    }
+    t.health -= amount;
     if (t.health > 0) return false;
     this.kill(t);
     return true;

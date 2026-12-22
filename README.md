@@ -28,6 +28,7 @@ JavaScript modules in files opened that way.
 | `js/reload.js` | How each gun and your hands move while reloading. Follows the reload times in `js/guns.js` |
 | `js/waves.js` | Waves mode: which enemies come when, and how fast it gets harder |
 | `js/enemies.js` | The regular enemies: health, speed and damage, and how the first four think |
+| `js/specials.js` | The five special enemies (Stompy, Yoinky, Snipey, Healy, Sneaky): numbers and how they think. Looks, lasers and shockwaves are in `js/specialmodels.js` |
 | `js/gunners.js` | The four bullet-heavy enemies, and every kind of bullet: speed, size, homing, splitting |
 | `js/demolisher.js` | The first boss, the Demolisher: its health, attacks and timing |
 | `js/lavapit.js` | The Demolisher's arena |
