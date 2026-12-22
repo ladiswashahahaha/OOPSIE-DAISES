@@ -6,7 +6,7 @@ import { raycast } from './world.js';
 import { createPlayer, stepPlayer, pushPlayer, boostPlayer, eyeHeight } from './player.js';
 import { createBackdrop, buildArena, drawMinimap, LAVA_LEVEL } from './scene.js';
 import { GUNS } from './guns.js';
-import { BOSS_EVERY } from './waves.js';
+import { BOSS_EVERY, GARDEN_EVERY } from './waves.js';
 import { ViewModel } from './viewmodel.js';
 import { PlayerFigure } from './playermodel.js';
 import { loadArt } from './art.js';
@@ -87,7 +87,7 @@ const battle = new Battle(scene, art.tiles, effects, {
   player: () => player,
   hurt: hurtPlayer,
   heal() { health = build.stats.maxHealth; burning = 0; },
-  cleared(wave) { gardenWait = (wave % BOSS_EVERY ? 1.1 : 2.8); }, // time to see the last one fall
+  cleared(wave) { if (wave % GARDEN_EVERY === 0) gardenWait = (wave % BOSS_EVERY ? 1.1 : 2.8); }, // time to see the last one fall
   shake(amount) { shake = Math.max(shake, amount); },
   play: (name, at) => play(name, at && at !== player ? Math.min(1, 14 / (6 + Math.hypot(at.x - player.x, at.z - player.z))) : 1),
   announce: (text) => announce(text),

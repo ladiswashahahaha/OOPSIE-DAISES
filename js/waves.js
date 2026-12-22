@@ -1,5 +1,6 @@
 // What each wave holds and how the difficulty climbs. Change numbers here to retune the mode.
 export const BOSS_EVERY = 10;
+export const GARDEN_EVERY = 2; // the Garden opens after every second wave
 export const BOSS_ORDER = ['demolisher', 'devourer']; // they take turns: waves 10, 20, 30, 40...
 
 // weight: how common it is. cost: how much of the wave it uses up. from: first wave it appears in.

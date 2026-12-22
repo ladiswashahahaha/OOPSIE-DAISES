@@ -226,6 +226,10 @@ export const RECIPES = {
   // ---------- Waves ----------
   wave: sound(2.1, -13, (k) => { k.crack(0, 1, 0.04); k.thump(0, 110, 29, 2.6, 0.6); k.metal(0, 98, 0.5, 1.2); k.chord(0, 73.4, 0.9, 1.1, { hold: 0.25 }); }, { drive: 6, room: 0.34, wander: 0 }),
   clear: sound(2.6, -14, (k) => { k.thump(0, 100, 28, 2.2, 0.5); k.chord(0, 65.4, 0.8, 0.12, { hold: 0.12, cut: 1600, cutTo: 500 }); k.crack(0.3, 0.9, 0.04); k.thump(0.3, 120, 30, 2.4, 0.6); k.metal(0.3, 131, 0.5, 1.3); k.chord(0.3, 98, 0.9, 1.4, { hold: 0.3, cut: 3200 }); }, { drive: 6, room: 0.36, wander: 0 }),
+  page: sound(0.45, -23, (k) => { // old paper, unfolded
+    k.hiss(0, 'bandpass', 2600, 4200, 1, 0.05, { q: 1.2, attack: 0.02 }); k.hiss(0.07, 'bandpass', 4600, 2400, 1, 0.12, { attack: 0.03 }); k.hiss(0.19, 'bandpass', 2200, 1500, 0.8, 0.1, { attack: 0.01 });
+    for (let i = 0; i < 9; i++) k.crack(some(0, 0.28), some(0.2, 0.6), 0.006);
+  }, { takes: 2, room: 0.12 }),
 
   // ---------- The Garden ----------
   shutterDown: sound(1.1, -11, (k) => { for (let i = 0; i < 7; i++) k.clack(i * 0.042, 640 + i * 20, 0.55); k.hiss(0, 'bandpass', 420, 900, 1, 0.05, { attack: 0.26, q: 1.2 }); k.crack(0.3, 1.4, 0.04); k.thump(0.3, 100, 28, 3, 0.5); k.metal(0.3, 118, 1, 1); k.hiss(0.3, 'lowpass', 2000, 160, 2, 0.3); }, { drive: 4, room: 0.32, wander: 0 }),

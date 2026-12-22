@@ -2,7 +2,7 @@
 
 A fast retro-styled arena shooter that runs in a web browser: random arenas, movement with no
 speed limit and three guns that throw you around. Survive as many waves as you can, with a boss
-every tenth wave and an upgrade garage between them, or practise on angry daisies.
+every tenth wave and an upgrade garage every second wave, or practise on angry daisies.
 
 ## Play
 
