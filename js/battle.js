@@ -35,7 +35,7 @@ export const BOSSES = {
 };
 
 export class Battle {
-  /** game: { player, struck(target, damage, crit, at), defeated(kind), hurt, heal, shake, play, announce, title, fade, enter } */
+  /** game: { player, struck(target, damage, crit, at), defeated(kind), hurt, heal, shake, play, announce, title, fade, enter, cleared(wave) } */
   constructor(scene, tiles, effects, game) {
     this.effects = effects; this.game = game;
     this.view = new HordeView(scene); this.bossViews = Object.fromEntries(Object.entries(BOSSES).map(([kind, b]) => [kind, new b.View(scene, tiles)]));
@@ -114,6 +114,7 @@ export class Battle {
     this.cleared++; this.wave++;
     this.game.play('clear');
     this.calm(CALM);
+    this.game.cleared?.(this.wave - 1);
   }
   bossBeaten() {
     this.boss = null;

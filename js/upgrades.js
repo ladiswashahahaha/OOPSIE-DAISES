@@ -1,0 +1,186 @@
+// The Garden: every upgrade there is, what each level does, and which ones are on offer.
+// Numbers only, no graphics. parts.js holds what they look like, gadgets.js how the gadgets work.
+import { TUNING } from './player.js';
+import { GUNS } from './guns.js';
+
+export const BASE = { health: 100, regenWait: 3, regenRate: 15 };
+
+const pick = (list, level) => (level > 0 ? list[Math.min(level, list.length) - 1] : 0);
+const percent = (k) => `${k > 0 ? '+' : ''}${Math.round(k * 100)}%`;
+const seconds = (n) => `${Math.round(n * 10) / 10} s`;
+
+// ---------- 1. Body parts ----------
+// change(s, level) changes the stats. facts(s) lists what the player should see change: [name, value].
+export const BODY = [
+  {
+    id: 'head', part: 'Head', name: 'Second Bloom', max: 3, text: 'A fresh ring of petals. Your health comes back sooner and faster.',
+    change(s, l) { s.regenWait -= 0.5 * l; s.regenRate += 6 * l; },
+    facts: (s) => [['Healing starts after', seconds(s.regenWait)], ['Healing', `${s.regenRate} per second`]],
+  },
+  {
+    id: 'shoulders', part: 'Shoulders', name: 'Bark Plating', max: 4, text: 'Thick layered bark. Every hit hurts less.',
+    change(s, l) { s.armour *= 0.93 ** l; },
+    facts: (s) => [['Damage taken', `${Math.round(s.armour * 100)}%`]],
+  },
+  {
+    id: 'torso', part: 'Torso', name: 'Heartwood Core', max: 4, text: 'A bigger, tougher trunk. More health.',
+    change(s, l) { s.maxHealth += 25 * l; },
+    facts: (s) => [['Max health', s.maxHealth]],
+  },
+  {
+    id: 'back', part: 'Back', name: 'Leaf Wings', max: 2, text: 'Press jump again in the air for one more flap. Landing refills it.',
+    change(s, l) { s.airJumps = l; },
+    facts: (s) => [['Extra jumps in the air', s.airJumps]],
+  },
+  {
+    id: 'arms', part: 'Arms', name: 'Thorn Fists', max: 4, text: 'Knuckles full of thorns. Punches hit harder, throw further and reach further.',
+    change(s, l) { s.punch.damage *= 1 + 0.35 * l; s.punch.shove *= 1 + 0.12 * l; s.punch.reach *= 1 + 0.06 * l; },
+    facts: (s) => [['Punch damage', Math.round(s.punch.damage * 100)], ['Punch reach', percent(s.punch.reach - 1)]],
+  },
+  {
+    id: 'legs', part: 'Legs', name: 'Racing Stems', max: 4, text: 'Pistons in the thighs. You run faster, on the ground and in the air.',
+    change(s, l) { s.tuning.runSpeed *= 1 + 0.07 * l; },
+    facts: (s) => [['Running speed', `${Math.round(s.tuning.runSpeed * 3.6)} km/h`]],
+  },
+  {
+    id: 'feet', part: 'Feet', name: 'Spring Roots', max: 3, text: 'Coiled roots under the heels. Higher jumps and a harder kick when you slide.',
+    change(s, l) { s.tuning.jumpSpeed += 0.7 * l; s.tuning.slideBoost += 0.8 * l; },
+    facts: (s) => [['Jump height', `${(s.tuning.jumpSpeed ** 2 / 44).toFixed(1)} m`], ['Slide boost', `+${Math.round(s.tuning.slideBoost * 3.6)} km/h`]],
+  },
+  {
+    id: 'compost', part: 'All over', name: 'Compost', max: Infinity, spare: true, text: 'Everything is grown, so feed it. A little more health.',
+    change(s, l) { s.maxHealth += 5 * l; },
+    facts: (s) => [['Max health', s.maxHealth]],
+  },
+];
+
+// ---------- 2. Special equipment ----------
+// Each level's numbers are read by gadgets.js.
+const gadget = (id, name, max, text, numbers, facts, more) => ({
+  id, name, max, text, ...more,
+  change(s, l) { if (l) s.gadgets[id] = Object.fromEntries(Object.entries(numbers).map(([k, list]) => [k, pick(list, l)])); },
+  facts: (s) => (s.gadgets[id] ? facts(s.gadgets[id]) : facts(Object.fromEntries(Object.keys(numbers).map((k) => [k, null]))).map(([k]) => [k, 'none'])),
+});
+export const EQUIPMENT = [
+  gadget('perfume', 'Sonic Perfume', 3, 'A bottle that floats beside you. When something gets close it goes off with a sonic boom, then refills.',
+    { bottles: [1, 2, 3], damage: [90, 100, 110], refill: [8, 7.5, 7], trigger: [4.5, 4.5, 4.5], radius: [5.5, 5.5, 6] },
+    (n) => [['Bottles', n.bottles], ['Blast damage', n.damage], ['Refills in', `${n.refill} s`]]),
+  gadget('bee', 'Guard Bee', 3, 'A small angry machine that stings the nearest enemy it can see. A boss counts if you look at it.',
+    { bees: [1, 2, 3], damage: [12, 13, 14], every: [0.9, 0.9, 0.9] },
+    (n) => [['Bees', n.bees], ['Damage per sting', n.damage]]),
+  gadget('petals', 'Petal Shield', 3, 'Three petals circle you and take one whole hit for you. Then they grow back.',
+    { refill: [13, 10, 7] },
+    (n) => [['Grows back in', `${n.refill} s`]]),
+  gadget('cactus', 'Cactus Coat', 3, 'Getting hurt fires a ring of needles at everything around you.',
+    { damage: [40, 60, 80], radius: [6, 6.5, 7], wait: [2.5, 2.5, 2.5] },
+    (n) => [['Needle damage', n.damage]]),
+  gadget('nectar', 'Nectar Pump', 3, 'Every enemy you beat gives some health back.',
+    { heal: [5, 8, 12] },
+    (n) => [['Health per kill', n.heal]]),
+  gadget('stomp', 'Quake Seeds', 3, 'Land hard and the ground bursts. Knocks enemies up and hurts them.',
+    { damage: [45, 65, 90], radius: [5, 5.5, 6] },
+    (n) => [['Landing damage', n.damage]]),
+  gadget('mower', 'Lawn Mower', 3, 'Slide through enemies to cut them down.',
+    { damage: [50, 75, 105] },
+    (n) => [['Slide damage', n.damage]]),
+  gadget('dynamo', 'Speed Dynamo', 3, 'The faster you move, the harder your guns hit.',
+    { most: [0.15, 0.25, 0.35] },
+    (n) => [['Gun damage at 100 km/h', percent(n.most)]]),
+  gadget('spring', 'Second Spring', 1, 'The next time you would die, you come back with half your health. Used up after that.',
+    { health: [0.5] },
+    (n) => [['Extra life', 1]]),
+  {
+    id: 'grease', name: 'Gadget Grease', max: Infinity, spare: true, text: 'Everything is installed, so oil it. All gadgets hit a bit harder.',
+    change(s, l) { s.gadgetPower += 0.06 * l; },
+    facts: (s) => [['Gadget damage', percent(s.gadgetPower - 1)]],
+  },
+];
+
+// ---------- 3. Weapon mods ----------
+// gun: 0 rifle, 1 shotgun, 2 air blaster. No mod adds knockback or fire rate to the shotgun:
+// it has to stay too slow to fly with. The blaster stays harmless on its own.
+const mod = (gun, id, name, max, text, change, facts, more) => ({
+  id, gun, name, max, text, ...more,
+  change(s, l) { if (l) change(s.guns[gun], l); },
+  facts: (s) => facts(s.guns[gun]),
+});
+const rounds = (g) => ['Shots per second', (1 / g.delay).toFixed(1)];
+export const MODS = [
+  mod(0, 'seeds', 'Sharp Seeds', 4, 'Heavier, pointier bullets.', (g, l) => { g.damage *= 1 + 0.14 * l; }, (g) => [['Damage per bullet', g.damage.toFixed(1)]]),
+  mod(0, 'barrel', 'Hot Barrel', 3, 'Fires faster, and glows about it.', (g, l) => { g.delay *= 0.91 ** l; }, (g) => [rounds(g)]),
+  mod(0, 'drum', 'Seed Drum', 3, 'A fat magazine. More bullets before you reload.', (g, l) => { g.clip += 12 * l; }, (g) => [['Magazine', g.clip]]),
+  mod(0, 'bounce', 'Bouncing Beans', 2, 'Bullets that miss bounce off walls into the nearest enemy.', (g, l) => { g.bounce = { damage: 0.4 + 0.25 * l, range: 12 }; }, (g) => [['Bounce damage', g.bounce ? percent(g.bounce.damage).slice(1) : 'none']]),
+  mod(0, 'popper', 'Popping Pods', 2, 'Every few bullets, one explodes.', (g, l) => { g.pop = { every: 9 - 2 * l, damage: 28 + 10 * l, radius: 3 }; }, (g) => [['Exploding bullet', g.pop ? `every ${g.pop.every}th` : 'none'], ['Blast damage', g.pop?.damage ?? 'none']]),
+
+  mod(1, 'bouquet', 'Bigger Bouquet', 3, 'More pellets in every shell.', (g, l) => { g.pellets += 2 * l; }, (g) => [['Pellets', g.pellets]]),
+  mod(1, 'quickhands', 'Shell Rack', 3, 'Spare shells on the side, for quicker reloads.', (g, l) => { g.reload *= 0.82 ** l; }, (g) => [['Reload time', seconds(g.reload)]]),
+  mod(1, 'pepper', 'Ghost Pepper', 3, 'Pellets that set enemies on fire. Bosses too.', (g, l) => { g.burn = { dps: 10 + 8 * l, time: 3 }; }, (g) => [['Fire damage', g.burn ? `${g.burn.dps} per second` : 'none']]),
+  mod(1, 'choke', 'Long Stem', 2, 'A tighter spread, so far away enemies feel it too.', (g, l) => { g.spread *= 0.72 ** l; g.damage *= 1 + 0.06 * l; }, (g) => [['Spread', percent(g.spread / GUNS[1].spread).slice(1)], ['Damage per pellet', g.damage.toFixed(1)]]),
+  mod(1, 'tube', 'Deep Pockets', 2, 'Room for more shells.', (g, l) => { g.clip += 2 * l; }, (g) => [['Shells', g.clip]]),
+
+  mod(2, 'tank', 'Extra Lung', 2, 'One more charge to fly with.', (g, l) => { g.clip += l; }, (g) => [['Charges', g.clip]]),
+  mod(2, 'coil', 'Deep Breath', 3, 'Charges come back faster.', (g, l) => { g.air.refillGround *= 0.87 ** l; g.air.refillAir *= 0.87 ** l; }, (g) => [['Refill in the air', seconds(g.air.refillAir)], ['Refill on the ground', seconds(g.air.refillGround)]]),
+  mod(2, 'bell', 'Trumpet Flower', 3, 'A wide mouth. Blasts reach further and throw enemies harder.', (g, l) => { g.air.range += 1.5 * l; g.air.force *= 1 + 0.12 * l; }, (g) => [['Reach', `${g.air.range} m`], ['Throwing force', percent(g.air.force / GUNS[2].air.force - 1)]]),
+  mod(2, 'frost', 'First Frost', 2, 'Enemies you blast freeze up and move at half speed.', (g, l) => { g.air.chill = 2 + 1.5 * l; }, (g) => [['Slowed for', g.air.chill ? `${g.air.chill} s` : 'none']]),
+  mod(2, 'pollen', 'Sticky Pollen', 2, 'Enemies you blast take extra damage from everything for 5 seconds.', (g, l) => { g.air.mark = 0.1 + 0.15 * l; }, (g) => [['Extra damage', g.air.mark ? percent(g.air.mark) : 'none']]),
+  mod(2, 'gust', 'Crosswind', 1, 'A blast also blows enemy bullets out of the air.', (g) => { g.air.sweep = true; }, (g) => [['Clears bullets', g.air.sweep ? 'yes' : 'no']]),
+
+  mod(0, 'polish0', 'Rifle Polish', Infinity, 'Nothing left to bolt on, so polish it.', (g, l) => { g.damage *= 1 + 0.03 * l; }, (g) => [['Damage per bullet', g.damage.toFixed(1)]], { spare: true }),
+  mod(1, 'polish1', 'Shotgun Polish', Infinity, 'Nothing left to bolt on, so polish it.', (g, l) => { g.damage *= 1 + 0.03 * l; }, (g) => [['Damage per pellet', g.damage.toFixed(1)]], { spare: true }),
+  mod(2, 'polish2', 'Blaster Polish', Infinity, 'Nothing left to bolt on, so polish it.', (g, l) => { g.air.force *= 1 + 0.02 * l; }, (g) => [['Throwing force', percent(g.air.force / GUNS[2].air.force - 1)]], { spare: true }),
+];
+
+export const CATEGORIES = { body: BODY, equipment: EQUIPMENT, weapon: MODS };
+export const ALL = [...BODY, ...EQUIPMENT, ...MODS];
+const byId = Object.fromEntries(ALL.map((u) => [u.id, u]));
+
+/** What a set of levels adds up to. */
+function add(levels) {
+  const s = {
+    maxHealth: BASE.health, regenWait: BASE.regenWait, regenRate: BASE.regenRate, armour: 1, airJumps: 0,
+    punch: { damage: 1, shove: 1, reach: 1 }, tuning: { ...TUNING }, gadgets: {}, gadgetPower: 1,
+    guns: GUNS.map((g) => ({ ...g, ...(g.air && { air: { ...g.air } }) })),
+  };
+  for (const u of ALL) if (levels[u.id]) u.change(s, levels[u.id]);
+  return s;
+}
+
+/** Everything picked so far in this run. */
+export class Build {
+  constructor() { this.levels = {}; this.stats = add({}); }
+  level(id) { return this.levels[id] ?? 0; }
+  full(id) { return this.level(id) >= byId[id].max; }
+  take(id) {
+    if (this.full(id)) return false;
+    this.levels[id] = this.level(id) + 1;
+    this.stats = add(this.levels);
+    return true;
+  }
+  /** Takes one away again, for things that get used up. */
+  spend(id) { delete this.levels[id]; this.stats = add(this.levels); }
+  /** What one more level changes: [{ name, now, next }] */
+  compare(id) {
+    const u = byId[id], next = u.facts(add({ ...this.levels, [id]: this.level(id) + 1 })), now = u.facts(this.stats);
+    return next.map(([name, value], i) => ({ name, now: now[i][1], next: value })).filter((f) => f.now !== f.next);
+  }
+}
+
+function some(list, count, random) {
+  const left = list.slice(), out = [];
+  while (left.length && out.length < count) out.push(left.splice(Math.floor(random() * left.length), 1)[0]);
+  return out;
+}
+/** What the Garden offers: any body part, four special items, and two mods for each gun. */
+export function offer(build, random = Math.random) {
+  const open = (list) => list.filter((u) => !u.spare && !build.full(u.id));
+  const orSpare = (list, spare) => (list.length ? list : [spare]);
+  const gear = open(EQUIPMENT);
+  let items = some(gear, 4, random);
+  // The perfume is the star of the show, so the first visit always has it.
+  if (!EQUIPMENT.some((u) => build.level(u.id)) && !items.includes(byId.perfume)) items = [byId.perfume, ...items.slice(1)];
+  return {
+    body: orSpare(open(BODY), byId.compost),
+    equipment: orSpare(items, byId.grease),
+    weapon: [0, 1, 2].flatMap((gun) => orSpare(some(open(MODS).filter((m) => m.gun === gun), 2, random), byId[`polish${gun}`])),
+  };
+}
