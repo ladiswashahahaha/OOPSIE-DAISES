@@ -89,6 +89,9 @@ export const EQUIPMENT = [
   gadget('spring', 'Second Spring', 1, 'The next time you would die, you come back with half your health. Used up after that.',
     { health: [0.5] },
     (n) => [['Extra life', 1]]),
+  gadget('fireflies', 'Firefly Jar', 1, 'Fireflies trace a thin glow around every enemy, near or far, even behind walls.',
+    { glow: [1] },
+    () => [['Glow around', 'all enemies']]),
   {
     id: 'grease', name: 'Gadget Grease', max: Infinity, spare: true, text: 'Everything is installed, so oil it. All gadgets hit a bit harder.',
     change(s, l) { s.gadgetPower += 0.06 * l; },

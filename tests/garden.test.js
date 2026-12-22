@@ -91,6 +91,15 @@ test('the petal ring fades when you look down, and only then', () => {
   for (const pitch of [-0.5, -1, -1.55]) assert.ok(petalFade(pitch) > 0.1 && petalFade(pitch) < 0.25);
 });
 
+test('the Firefly Jar is one pick, and changes nothing but what you see', () => {
+  const plain = new Build(), b = new Build();
+  b.take('fireflies'); b.take('fireflies');
+  assert.equal(b.level('fireflies'), 1);
+  assert.ok(b.full('fireflies') && b.stats.gadgets.fireflies);
+  assert.deepEqual({ ...b.stats, gadgets: {} }, plain.stats);
+  for (let i = 0; i < 50; i++) assert.ok(!offer(b).equipment.some((u) => u.id === 'fireflies'));
+});
+
 test('Leaf Wings: a fresh press flaps once per level, holding the key does not', () => {
   const flaps = (airJumps, press) => {
     const p = Object.assign(createPlayer({ x: 0, y: 0, z: 0 }), { airJumps });

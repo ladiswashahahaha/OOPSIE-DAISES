@@ -105,12 +105,19 @@ const GEAR = {
   mower(s) { s.limb([-0.17, 0, 0], [0.17, 0, 0], [[0, 0.07, 0.07], [1, 0.07, 0.07]], { cell: 'ribbed', tint: under, section: SECTION.round }); ring(s, 5, (a) => s.slab([[-0.16, 0], [0.16, 0], [0.13, 0.12], [-0.19, 0.12]], 0.012, { ...metal, at: [0, Math.cos(a) * 0.03, Math.sin(a) * 0.03], turn: [a, 0, 0] })); for (const x of [-0.18, 0.18]) s.limb([x - 0.015, 0, 0], [x + 0.015, 0, 0], [[0, 0.24, 0.24], [1, 0.24, 0.24]], { cell: 'armour', tint: red, section: SECTION.round }); },
   dynamo(s) { s.limb([0, 0, -0.06], [0, 0, 0.05], [[0, 0.3, 0.3], [1, 0.3, 0.3]], { ...metal, section: SECTION.round }); s.limb([0, 0, 0.05], [0, 0, 0.065], [[0, 0.24, 0.24], [1, 0.23, 0.23]], { cell: 'plain', tint: '#17131d', section: SECTION.round }); s.slab([[-0.02, -0.03], [0.02, -0.03], [0.006, 0.1], [-0.006, 0.1]], 0.012, { ...lit('#ff2e2e', 1.5), at: [0, 0, 0.075], turn: [0, 0, -0.8] }); ring(s, 7, (a, i) => { if (i !== 3 && i !== 4) s.box([0.016, 0.03, 0.01], { ...lit('#4fd0ff'), at: [Math.sin(a) * 0.095, Math.cos(a) * 0.095, 0.07], turn: [0, 0, -a] }); }); },
   spring(s) { s.limb([0, -0.2, 0], [0, -0.02, 0], [[0, 0.03, 0.03], [1, 0.035, 0.035]], { cell: 'sinew', tint: DEEP }); leaf(s, 0.09, 0.15, { at: [0.01, -0.16, 0], turn: [0, 0, -1] }); leaf(s, 0.09, 0.15, { at: [-0.01, -0.13, 0], turn: [0, 0, 1] }); s.limb([0, -0.03, 0], [0, 0.2, 0], [[0, 0.07, 0.07], [0.35, 0.17, 0.17], [1, 0.02, 0.02]], { ...lit(PINK, 0.8), section: SECTION.round }); ring(s, 4, (a) => leaf(s, 0.09, 0.14, { at: [Math.sin(a) * 0.04, -0.03, Math.cos(a) * 0.04], turn: [0, a, 0], tip: 0.35 })); },
+  fireflies(s) { // a jar with a cloth lid, and five lights inside
+    s.loft([[-0.18, 0.15, 0.15], [-0.15, 0.19, 0.19], [0.06, 0.19, 0.19], [0.1, 0.14, 0.14]], { cell: 'plain', tint: '#3d5a4a', glow: 0.25, section: SECTION.round });
+    s.loft([[0.09, 0.17, 0.17], [0.14, 0.18, 0.18], [0.17, 0.1, 0.1]], { cell: 'cloth', tint: red, section: SECTION.round });
+    s.limb([0, 0.095, 0], [0, 0.115, 0], [[0, 0.2, 0.2], [1, 0.2, 0.2]], { ...trim, section: SECTION.round });
+    ring(s, 5, (a, i) => { const y = -0.12 + ((i * 2) % 5) * 0.04, x = Math.sin(a) * 0.092, z = Math.cos(a) * 0.092; s.limb([x, y, z], [x, y + 0.05, z], [[0, 0.055, 0.055], [1, 0.055, 0.055]], { ...lit('#d8ff5a', 1.8), section: SECTION.round }); });
+  },
   grease(s) { s.loft([[-0.16, 0.2, 0.2], [0.05, 0.2, 0.2]], { cell: 'hazard', tint: gold, section: SECTION.round }); s.loft([[0.05, 0.2, 0.2], [0.11, 0.06, 0.06]], { ...metal, section: SECTION.round }); s.limb([0, 0.1, 0], [0.1, 0.22, 0], [[0, 0.04, 0.04], [1, 0.015, 0.015]], metal); },
 };
 // The ones that don't float are worn: joint, place, turn, size.
 const WORN = {
   cactus: ['body', [-0.13, 0.55, -0.05], [0, 0, 0.35], 0.5], nectar: ['hips', [0.17, -0.02, -0.02], [0, Math.PI / 2, 0], 0.6], stomp: ['shinR', [-0.09, -0.22, 0], [0, 0, 0], 0.55],
   mower: ['footL', [0, -0.03, 0.24], [0, 0, 0], 0.42], dynamo: ['hips', [0, 0.02, 0.13], [0, 0, 0], 0.5], spring: ['hips', [-0.17, 0.02, 0.02], [0, 0, 0.2], 0.6], grease: ['hips', [0, 0.02, -0.16], [0, Math.PI, 0], 0.45],
+  fireflies: ['hips', [-0.15, 0, -0.12], [0, -2.3, 0.1], 0.6],
 };
 
 // ---------- On the guns ----------
