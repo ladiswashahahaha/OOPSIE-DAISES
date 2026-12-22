@@ -28,7 +28,7 @@ import { Outfit, Bolts, dressHands } from './parts.js';
 import { Garden } from './garden.js';
 import { Story, PageDrop } from './story.js';
 import { PageView, PageCard, StoryTab } from './storyview.js';
-import { play, wakeAudio, setVolume } from './audio.js';
+import { play, prepareSounds, wakeAudio, setVolume } from './audio.js';
 
 checkForUpdate();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !playing && !gardening) checkForUpdate(); });
@@ -982,6 +982,7 @@ addEventListener('hashchange', () => { let s = ''; try { s = decodeURIComponent(
 $('version').textContent = `Version ${document.querySelector('meta[name="version"]').content}`;
 for (const b of document.querySelectorAll('#modes button')) b.disabled = false;
 $('play').firstElementChild.textContent = 'Survive the waves';
+prepareSounds();
 
 // Handy in the browser console while testing.
 window.oopsie = {

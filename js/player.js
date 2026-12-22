@@ -36,6 +36,7 @@ export function createPlayer(spawn) {
     sliding: false, boostWait: 0,
     airTime: 0, groundTime: 1, jumpBuffer: 0, jumped: false,
     airJumps: 0, flapped: 0, jumpHeld: false, // jumps in the air: how many you have, how many you used
+    passesPads: true, // jump pads leave you alone when you run away from their landing place (enemies always take them)
     flight: null, // the jump pad flight you are on, if any
     stepUp: 0,
     events: [],
@@ -217,7 +218,7 @@ export function stepPlayer(p, input, dt, map) {
   }
 
   for (const pad of pads) {
-    if (Math.hypot(p.x - pad.x, p.z - pad.z) < pad.radius && p.y > pad.y - 0.1 && p.y < pad.y + 0.35 && p.vy <= 0.01) {
+    if (Math.hypot(p.x - pad.x, p.z - pad.z) < pad.radius && p.y > pad.y - 0.1 && p.y < pad.y + 0.35 && p.vy <= 0.01 && !(p.passesPads && leavingFrom(p, pad))) {
       const v = pad.velocity, across = Math.hypot(v.x, v.z), far = Math.hypot(pad.to.x - pad.x, pad.to.z - pad.z);
       p.flight = { to: pad.to, top: across * 1.3 + 8, left: across > 0.01 ? far / across : v.y / GRAVITY, pace: Math.hypot(p.vx, p.vz), nudgeX: 0, nudgeZ: 0 };
       p.vx = v.x; p.vy = v.y; p.vz = v.z;
@@ -225,6 +226,12 @@ export function stepPlayer(p, input, dt, map) {
       p.events.push('pad');
     }
   }
+}
+
+/** Heading clearly away from where the pad would take you? Then it lets you run over it instead of throwing you back. */
+function leavingFrom(p, pad) {
+  const dx = pad.to.x - pad.x, dz = pad.to.z - pad.z, speed = Math.hypot(p.vx, p.vz);
+  return speed > 3 && p.vx * dx + p.vz * dz < -0.35 * speed * Math.hypot(dx, dz);
 }
 
 /** A jump pad always takes you to its landing place, however you arrived and whatever keys you hold.

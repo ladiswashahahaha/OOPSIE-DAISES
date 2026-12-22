@@ -204,9 +204,11 @@ test('a jump pad lands you in the same place whatever keys you hold and however 
     const map = generateMap(`pads-${i}`);
     for (const pad of map.pads) for (const speed of [0, 9, 25]) for (const [forward, right] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) for (const yaw of [0, 2]) {
       const p = createPlayer(pad), hold = { ...idle, forward, right, yaw };
-      p.vx = Math.sin(yaw) * speed; p.vz = Math.cos(yaw) * speed;
+      const startX = p.vx = Math.sin(yaw) * speed, startZ = p.vz = Math.cos(yaw) * speed;
       stepPlayer(p, hold, DT, map);
-      assert.ok(p.flight);
+      const along = (startX * (pad.to.x - pad.x) + startZ * (pad.to.z - pad.z)) / Math.hypot(pad.to.x - pad.x, pad.to.z - pad.z);
+      if (speed && along < -0.5 * speed) { assert.equal(p.flight, null, 'threw you back the way you came'); continue; }
+      if (!p.flight) { assert.ok(along < -0.2 * speed); continue; }
       for (let n = 0; n < 600 && !p.grounded && p.flight?.to === pad.to; n++) stepPlayer(p, hold, DT, map);
       if (p.flight) { assert.notEqual(p.flight.to, pad.to); continue; } // steered onto the next pad, on purpose
       assert.ok(p.grounded && Math.hypot(p.x - pad.to.x, p.z - pad.to.z) < 1.8 && Math.abs(p.y - pad.to.y) < 0.1, `${map.seed}: aimed at ${JSON.stringify(pad.to)}, landed ${p.x},${p.y},${p.z}`);
