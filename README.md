@@ -29,6 +29,7 @@ JavaScript modules in files opened that way.
 | `js/gunners.js` | The four bullet-heavy enemies, and every kind of bullet: speed, size, homing, splitting |
 | `js/demolisher.js` | The first boss, the Demolisher: its health, attacks and timing |
 | `js/lavapit.js` | The Demolisher's arena |
+| `js/cutscene.js`, `js/entrances.js` | Playing and skipping scenes, and the camera shots for each boss's entrance |
 | `js/devourer.js` | The second boss, the Devourer: its health, attacks and timing |
 | `js/acidwell.js` | The Devourer's arena, and the platforms it can eat |
 | `js/upgrades.js` | The Garden: every upgrade, what each level does, and what is on offer after a wave |
