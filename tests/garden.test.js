@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL, BODY, EQUIPMENT, GROWTHS, MODS, Build, offer } from '../js/upgrades.js';
+import { ALL, BODY, EQUIPMENT, GROWTHS, MODS, Build, offerWeapons, offer } from '../js/upgrades.js';
 import { Gadgets, petalFade } from '../js/gadgets.js';
 import { GUNS } from '../js/guns.js';
 import { waveSpec, BOSS_EVERY, GARDEN_EVERY } from '../js/waves.js';
@@ -357,3 +357,5 @@ test('fire and the cloud work on every boss, whatever its moves are called', () 
   f.g.ignite(boss, { dps: 20, time: 1 }, { x: 0, y: 5, z: -12 }); f.run(1.2); assert.equal(f.log.hits.length, 2);
   f.g.shot(f.b.stats.guns[0], boss, 10, false, foes.centre(boss)); f.run(3); assert.ok(f.log.hits.length >= 4, `${f.log.hits.length}`);
 });
+
+test('a new weapon can be looked at in the menu: it has no rival growth', () => { for (const w of offerWeapons(new Build())) assert.ok(!new Build().rival(w.id)); });
