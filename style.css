@@ -278,6 +278,7 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 #gardenmain button:disabled { cursor: default; } #gardenmain :is(.mods, #itemlist) button:disabled:hover { --key: url("assets/ui-key-steel.png"); color: var(--text); }
 /* the window with your character */
 #gardenbody { box-shadow: 0 0 0 3000px rgb(17 12 22 / .78); cursor: grab; touch-action: none; } #gardenbody:active { cursor: grabbing; }
+#gardenbody .ready { position: absolute; left: 0; top: 0; z-index: 1; padding: 1px 14px 3px; font-size: 26px; pointer-events: none; } /* over a friend who is done */
 #spots { position: absolute; inset: -15px; pointer-events: none; transition: opacity .2s; }
 /* body parts: plant labels, pointing at what they name */
 .spot, .spot:hover { position: absolute; left: 0; top: 0; padding: 0; border: 0; border-image: none; pointer-events: auto; white-space: nowrap; }

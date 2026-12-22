@@ -16,11 +16,13 @@ const el = (tag, className, text) => { const e = document.createElement(tag); if
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 export class Garden {
-  /** draw: draws a scene on a small canvas. leave: called when the player wants to go back. */
-  constructor({ tiles, sheet, play, draw, leave, $ }) {
-    Object.assign(this, { play, draw, leave, $ });
+  /** draw: draws a scene on a small canvas. leave: called when the player wants to go back. picked: called after every pick. company: { you: your number, mates: the friends in here, see Garage.setMates } */
+  constructor({ tiles, sheet, play, draw, leave, picked, company, $ }) {
+    Object.assign(this, { play, draw, leave, pickedOne: picked, company, $ });
     this.garage = new Garage(tiles, sheet, play);
     this.needsMouse = true; // tests can go back without it
+    this.been = new Set(); // friends seen on this visit
+    this.marks = [0, 1, 2].map(() => { const m = el('span', 'tape ready', 'Ready!'); m.hidden = true; $('gardenbody').append(m); return m; });
     this.inside = false; // is the garage what's on screen?
     this.stage = () => {
       const scene = new THREE.Scene(), light = new THREE.DirectionalLight('#ffe2c4', 3.4), camera = new THREE.PerspectiveCamera(26, 1, 0.01, 20);
@@ -61,11 +63,12 @@ export class Garden {
   /** The shutter comes down over the fight and goes up on the garage. */
   async open(build, wave) {
     const { $ } = this;
+    this.been.clear();
     this.build = build; this.offers = { ...offer(build), swap: offerWeapons(build) }; this.picked = 0; this.chosen = null; this.done = {};
     $('garden').hidden = false; $('gardenmain').hidden = true;
     $('gardenwave').textContent = `Wave ${wave} survived. Pick a body part, a weapon mod and an item. New weapons are optional.`;
     $('gardennote').textContent = '';
-    this.garage.open(build.levels, build.loadout); this.showGuns(build.loadout, build.levels);
+    this.garage.open(build.levels, build.loadout, this.company().you); this.showGuns(build.loadout, build.levels);
     this.fill();
     const visit = this.visit = {};
     await this.shutter(false);
@@ -207,6 +210,7 @@ export class Garden {
     (this.fitted ??= {})[kind] = swap ? this.build.compareSwap(id) : this.build.compare(id);
     this.done[kind] = id; this.chosen = null;
     if (swap) this.build.swap(id); else { this.build.take(id); this.picked++; }
+    this.pickedOne();
     for (const [key, b] of Object.entries(this.buttons[kind])) { b.disabled = true; b.classList.toggle('taken', key === id); }
     this.buttons[kind][id].querySelectorAll('.pips i')[this.build.level(id) - 1]?.classList.add('on');
     if (swap) { // a mod that does nothing on the new weapon makes room for one that does
@@ -235,13 +239,22 @@ export class Garden {
     const { garage, $, scale } = this, box = $('gardenbody').getBoundingClientRect();
     garage.aspect = innerWidth / innerHeight;
     garage.window = { x: box.left / innerWidth, y: box.top / innerHeight, w: box.width / innerWidth, h: box.height / innerHeight };
+    garage.setMates(this.company().mates);
     garage.update(dt);
+    this.marks.forEach((mark, i) => {
+      const m = garage.mates[i], at = m?.ready && !m.jobs.length ? garage.above(m) : null, x = at && at.x * innerWidth - box.left, y = at && at.y * innerHeight - box.top;
+      const shown = !!at && x > 40 && x < box.width - 40 && y > 30 && y < box.height;
+      if (shown && mark.hidden) { this.play('select'); mark.animate([{ scale: 0 }, { scale: 1.2, offset: 0.6 }, { scale: 1 }], 260); }
+      mark.hidden = !shown;
+      if (shown) mark.style.transform = `translate(${x / scale}px, ${y / scale}px) translate(-50%, -100%) rotate(-3deg)`;
+    });
     const busy = !!garage.job, spots = Object.entries(this.buttons.body).map(([id, b]) => ({ b, ...garage.marker(id) }));
     // Names go to the side their part is on, spread out so they never sit on top of each other.
     const middle = box.left + box.width / 2, reach = Math.min(box.width * 0.29, box.height * 0.6), order = Object.keys(this.buttons.body);
     spots.forEach((s, i) => {
       const side = ['head', 'torso', 'arms', 'feet', 'compost'].includes(order[i]) ? 1 : -1, x = s.x * innerWidth, y = s.y * innerHeight;
-      const at = middle + side * reach, clamp = Math.max(box.left + 6, Math.min(box.right - 6, at));
+      // With friends beside you the names move all the way out, so you can see who is standing there.
+      const at = garage.mates.length ? middle + side * (box.width / 2 - 12 * scale - s.b.children[1].offsetWidth * scale) : middle + side * reach, clamp = Math.max(box.left + 6, Math.min(box.right - 6, at));
       s.b.classList.toggle('left', side < 0); s.b.classList.toggle('behind', !s.front);
       s.b.style.transform = `translate(${(clamp - box.left) / scale}px, ${(ROWS[order[i]] * box.height) / scale}px)`;
       // The thin line from the name to the part.

@@ -8,6 +8,8 @@ import { Outfit, SPOTS, FLOATS } from './parts.js';
 import { GadgetView } from './gadgetview.js';
 import { floatSpot } from './gadgets.js';
 import { MODS } from './upgrades.js';
+import { news } from './news.js';
+import { teamFigure } from './crew.js';
 import { START, weapon } from './guns.js';
 
 const TABLE = 0.24;                 // height of the turntable
@@ -22,6 +24,9 @@ const VIEW = {
 const WORN_TURN = { cactus: -0.4, nectar: 1.2, stomp: -1.2, mower: 0.5, dynamo: 0, spring: -1.1, grease: Math.PI, fireflies: -2.3 };
 const ELBOW = new THREE.Vector3(0, 1, -0.6); // which way the robot arms bend
 const CLOSE = 0.5;        // gadgets float closer to you in here, so they fit in the window
+const BESIDE = [[-0.64, 0, -1.02], [0.64, 0, -1.02], [0, 0.85, -1.75]]; // where friends stand: either side of you, and on a crate behind you
+const ROOM = 1.3;         // how much further back you look from when friends are here
+const QUIET = 0.45;       // how loud the work on a friend is
 const holds = (what) => what?.kind === 'weapon' || what?.kind === 'swap'; // something with a gun in hand
 const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 const spring = (k) => (k >= 1 ? 1 : 1 + 1.1 * Math.cos(k * 11) * (1 - k) ** 3); // overshoots, then settles
@@ -142,6 +147,10 @@ export class Garage {
     scene.add(this.figure.root);
     this.body = createPlayer({ x: 0, y: TABLE, z: 0 });
     this.floats = new GadgetView(scene);
+    this.gunSheet = gunSheet;
+    this.crate = tiled(tiles, 'panel', 0.9, BESIDE[2][1], 0.9, 0, BESIDE[2][1] / 2, BESIDE[2][2]); this.crate.visible = false; scene.add(this.crate);
+    this.selves = new Map([[0, { figure: this.figure, outfit: this.outfit }]]); // you, in every colour you have been
+    this.known = new Map(); this.mates = []; // friends, by number, and those who are here now
     // Sparks, and little lights drifting about
     this.sparks = Array.from({ length: 90 }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3() }));
     this.sparkMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.022, 0.022, 0.022), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 90);
@@ -155,7 +164,14 @@ export class Garage {
     this.time = 0; this.levels = {}; this.loadout = START; this.reset();
   }
   reset() { this.turn = -2.2; this.spin = 0; this.hands = 0; this.chosen = null; this.job = null; this.gun = 0; this.hop = 0; this.armed = 0; this.fast = 1; this.far = 1.25; this.look.set(0, 1.2, 0); }
-  open(levels, loadout) { this.levels = { ...levels }; this.loadout = [...loadout]; this.reset(); this.outfit.set(this.levels, this.loadout); }
+  /** What you look like: your number in the room, or 0 when you play alone. */
+  wear(n) {
+    this.figure.root.visible = false;
+    if (!this.selves.has(n)) { const figure = teamFigure(this.gunSheet, n); this.scene.add(figure.root); this.selves.set(n, { figure, outfit: new Outfit(figure, 0) }); }
+    Object.assign(this, this.selves.get(n));
+    this.figure.root.visible = true;
+  }
+  open(levels, loadout, you = 0) { this.wear(you); this.setMates([], true); this.levels = { ...levels }; this.loadout = [...loadout]; this.reset(); this.outfit.set(this.levels, this.loadout); }
   /** The loadout with a new weapon in its slot. */
   withWeapon(id) { return this.loadout.map((old, slot) => (slot === weapon[id].slot ? id : old)); }
 
@@ -179,13 +195,75 @@ export class Garage {
   }
 
   /** Where the part is, in the room. */
-  placeOf(what, into) {
-    if (holds(what)) return this.figure.joints.gun.localToWorld(into.set(0, 0, 0.45));
-    if (what.kind === 'body') { const [joint, at] = SPOTS[what.id]; return this.figure.joints[joint].localToWorld(into.set(...at)); }
-    if (what.id === 'perfume' || what.id === 'bee') { const count = Math.max(0, (this.shown?.[what.id] ?? 1) - 1), s = floatSpot(what.id === 'bee' ? 'bee' : 'bottle', Math.min(2, count), this.time, this.body, this.facing, CLOSE); return into.set(s.x, s.y, s.z); }
-    if (what.id === 'petals') return into.set(0, TABLE + 0.35, 0.8);
-    const [m] = this.outfit.latest(what.id, 1);
-    return m ? m.children[0].getWorldPosition(into) : into.set(0, 1.2, 0);
+  placeOf(what, into, who = this) {
+    if (holds(what)) return who.figure.joints.gun.localToWorld(into.set(0, 0, 0.45));
+    if (what.kind === 'body') { const [joint, at] = SPOTS[what.id]; return who.figure.joints[joint].localToWorld(into.set(...at)); }
+    if (what.id === 'perfume' || what.id === 'bee') { const count = Math.max(0, (who.shown?.[what.id] ?? 1) - 1), s = floatSpot(what.id === 'bee' ? 'bee' : 'bottle', Math.min(2, count), this.time, who.body, who.facing, CLOSE); return into.set(s.x, s.y, s.z); }
+    if (what.id === 'petals') return into.set(who.body.x, who.body.y + 0.35, who.body.z + 0.8);
+    const [m] = who.outfit.latest(what.id, 1);
+    return m ? m.children[0].getWorldPosition(into) : into.set(who.body.x, who.body.y + 1, who.body.z);
+  }
+
+  // ---------- Friends ----------
+  /** list: the friends who are in here too, as { id, build, ready }. A build is never changed, only replaced, so what is new about it goes on in front of you. */
+  setMates(list, afresh = false) {
+    if (afresh) for (const m of this.known.values()) m.here = false;
+    for (const { id, build, ready } of list) {
+      let m = this.known.get(id);
+      if (!m) {
+        const figure = teamFigure(this.gunSheet, id);
+        this.scene.add(figure.root);
+        this.known.set(id, m = { id, here: false, figure, outfit: new Outfit(figure, 0), floats: new GadgetView(this.scene), body: createPlayer({ x: 0, y: 0, z: 0 }), facing: Math.PI });
+      }
+      if (!m.here) { // just came in
+        const taken = this.mates.filter((o) => o !== m && o.here).map((o) => o.place);
+        Object.assign(m, { here: true, build, place: [0, 1, 2].find((n) => !taken.includes(n)), shown: { ...build.levels }, loadout: [...build.loadout], jobs: [], hop: 0, armed: 0, gun: 0 });
+        const [x, y, z] = BESIDE[m.place];
+        Object.assign(m.body, { x, y, z }); m.floor = y; m.facing = Math.PI - Math.sign(x) * 0.25;
+        m.outfit.set(m.shown, m.loadout);
+        this.mates = [...this.mates.filter((o) => o !== m), m];
+      } else if (m.build !== build) { m.jobs.push(...news(m.build, build)); m.build = build; }
+      m.ready = ready;
+    }
+    for (const m of this.mates) if (!list.some((o) => o.id === m.id)) m.here = false;
+    for (const m of this.known.values()) { m.figure.root.visible = m.here; if (!m.here) m.floats.clear(); }
+    this.mates = this.mates.filter((m) => m.here);
+    this.crate.visible = this.mates.some((m) => m.floor > 0);
+  }
+  /** Where the mark over a friend's head goes, 0 to 1 across the whole screen. */
+  above(m) { this.v.set(m.body.x, m.floor + 2.02, m.body.z).project(this.camera); return { x: (this.v.x + 1) / 2, y: (1 - this.v.y) / 2 }; }
+  stepMate(m, dt) {
+    const { time } = this, job = m.jobs[0], count = (id) => Math.min(3, m.shown[id] ?? 0);
+    m.hop = Math.max(0, m.hop - dt);
+    const up = m.hop > 0 ? Math.sin((1 - m.hop / 0.42) * Math.PI) : 0;
+    m.body.y = m.floor + up * 0.2; m.body.grounded = up < 0.15;
+    m.armed = Math.max(0, Math.min(1, m.armed + (holds(job) ? dt : -dt) * 4));
+    if (holds(job)) m.gun = job.slot;
+    m.figure.update(m.body, { yaw: m.facing + Math.sin(time * 0.4 + m.id * 2) * 0.12, pitch: up * 0.25, gun: m.gun, armed: smooth(m.armed) }, dt, time + m.id * 1.7);
+    m.floats.update(dt, { time: time + m.id, bottles: Array(count('perfume')).fill(1), stings: Array(count('bee')).fill(0), petals: +(count('petals') > 0) }, m.body, m.facing, CLOSE);
+    m.figure.root.updateWorldMatrix(true, true);
+    m.working = 0;
+    if (!job) return;
+    job.time += dt;
+    const at = this.placeOf(job, m.at ??= new THREE.Vector3(), m), hot = job.time > INSTALL.reach && job.time < INSTALL.fit;
+    m.working = smooth(job.time / INSTALL.reach) * (1 - smooth((job.time - INSTALL.fit - 0.1) / 0.4));
+    if (hot && !job.welding) { job.welding = true; this.play('weld', QUIET); }
+    if (hot && Math.random() < dt * 45) this.spark(at, 4, 1.6);
+    if (hot && !this.job) { this.weld.position.copy(at); this.weld.position.z += 0.35; this.weld.intensity = 2 + Math.random() * 5; }
+    if (!job.fitted && job.time > INSTALL.fit) {
+      job.fitted = true;
+      if (job.kind === 'swap') { m.loadout[job.slot] = job.id; m.outfit.set(m.shown, m.loadout); job.fresh = [m.figure.guns[job.slot].model]; } else {
+        m.shown[job.id] = job.level; m.outfit.set(m.shown);
+        job.fresh = m.outfit.latest(job.id, job.level);
+      }
+      m.hop = 0.42;
+      this.spark(at, 30, 3); this.floats.boom(at, 1.1, 'sonic'); this.play('fitted', QUIET);
+    }
+    if (!job.fitted) return;
+    const k = (job.time - INSTALL.fit) / (INSTALL.done - INSTALL.fit);
+    for (const part of job.fresh) part.scale.setScalar(spring(k));
+    if (job.kind !== 'swap') m.outfit.flash(job.id, Math.max(0, 1 - k * 1.6));
+    if (k >= 1) m.jobs.shift();
   }
   viewOf(what) {
     if (!what) return null;
@@ -253,6 +331,7 @@ export class Garage {
     if (this.chosen && !job) this.outfit.flash(this.chosen.id, pulse);
     this.floats.update(dt, { time, bottles: Array(count('perfume')).fill(1), stings: Array(count('bee')).fill(0), petals: +(count('petals') > 0) }, body, this.facing, CLOSE);
     figure.root.updateWorldMatrix(true, true);
+    for (const m of this.mates) this.stepMate(m, dt);
 
     // Fitting something.
     let working = 0, close = 0;
@@ -290,8 +369,9 @@ export class Garage {
     } else this.weld.intensity *= Math.exp(-9 * dt);
     for (const { root, joints, side, tip } of this.arms) {
       const idle = this.v.set(side * 1.25, 2.25 + Math.sin(time * 1.1 + side) * 0.09, 0.05 + Math.sin(time * 0.8 + side * 2) * 0.08);
-      const goal = working > 0 ? idle.lerp(this.v.clone().copy(this.target).add({ x: side * 0.1, y: 0.05, z: 0.06 }), working) : idle;
-      if (job && !job.fitted && job.welding) goal.x += (Math.random() - 0.5) * 0.03;
+      const mate = job ? null : this.mates.find((m) => m.working > 0 && Math.sign(m.body.x) === side), reaching = mate?.working ?? working, to = mate?.at ?? this.target;
+      const goal = reaching > 0 ? idle.lerp(this.v.clone().copy(to).add({ x: side * 0.1, y: 0.05, z: 0.06 }), reaching) : idle;
+      if ((job && !job.fitted && job.welding) || mate?.jobs[0]?.welding) goal.x += (Math.random() - 0.5) * 0.03;
       tip.copy(goal); root.updateWorldMatrix(true, false);
       reach(joints.upper, joints.fore, ARM, root.worldToLocal(goal.clone()), ELBOW);
     }
@@ -309,7 +389,7 @@ export class Garage {
 
     // The camera, aimed so that the character stands in the middle of the window.
     const { x, y, w, h } = this.window, wide = w * this.aspect, cam = this.camera;
-    const zoom = view ? view[1] * (close && what.kind !== 'equipment' ? 0.92 : 1) : 1;
+    const zoom = view ? view[1] * (close && what.kind !== 'equipment' ? 0.92 : 1) : this.mates.length ? ROOM : 1;
     this.far += (zoom - this.far) * ease(5);
     if (view) this.placeOf(what, this.target); else this.target.set(0, 1.17, 0);
     const keep = view ? Math.max(0, Math.min(1, (1 - zoom) * 2.2)) : 0;

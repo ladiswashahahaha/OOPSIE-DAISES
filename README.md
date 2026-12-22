@@ -34,6 +34,7 @@ JavaScript modules in files opened that way.
 | `js/upgrades.js` | The Garden: every upgrade, what each level does, and what is on offer after a wave |
 | `js/gadgets.js`, `js/gadgetview.js` | How the special equipment works in a fight, and how it is drawn |
 | `js/garden.js`, `js/garage.js` | The Garden's menu, weapon swaps included, and the 3D garage in it: turntable, robot arms, camera |
+| `js/news.js` | Works out what a friend just picked, so the garage can fit it on their character beside yours |
 | `js/parts.js` | What every upgrade looks like on your character, on the guns and in your hands |
 | `js/battle.js` | Runs a game of waves mode: arrivals, explosions, moving between arenas |
 | `js/net.js` | Playing with friends: the room code and the connection between browsers, up to four |

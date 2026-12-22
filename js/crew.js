@@ -42,7 +42,8 @@ export class Crew {
     label.style.setProperty('--own', COLOURS[m.id]); row.style.setProperty('--own', COLOURS[m.id]);
     this.$('names').append(label); this.$('crew').append(row);
     this.scene.add(figure.root);
-    s = { figure, outfit: new Outfit(figure), label, row, fallen: 0, guns: new Build().stats.guns };
+    s = { figure, outfit: new Outfit(figure), label, row, fallen: 0, build: new Build() };
+    s.guns = s.build.stats.guns;
     this.seen.set(m.id, s);
     this.dress(m);
     return s;
@@ -51,12 +52,21 @@ export class Crew {
   dress(m) {
     const s = this.seen.get(m.id);
     if (!s || !m.loadout) return;
-    const build = new Build();
+    const build = s.build = new Build();
     for (const u of ALL) { const level = Math.floor(Object.hasOwn(m.levels, u.id) ? Number(m.levels[u.id]) : 0); if (level > 0) build.levels[u.id] = Math.min(level, u.max ?? level, 99); }
     build.loadout = START.map((id, slot) => { const theirs = m.loadout[slot]; return Object.hasOwn(weapon, theirs) && weapon[theirs].slot === slot ? theirs : id; });
     build.swap(build.loadout[0]); // works out the numbers
     s.guns = build.stats.guns;
     s.outfit.set(build.levels, build.loadout);
+  }
+  /** The friends in the Garden, for garage.js. Whoever was there and went back to the arena is ready too. been: numbers of those seen on this visit. */
+  inGarden(members, been) {
+    const list = [];
+    for (const m of members.values()) {
+      if (m.state === 'garden') been.add(m.id); else if (!been.has(m.id)) continue;
+      list.push({ id: m.id, build: this.of(m).build, ready: m.ready || m.state !== 'garden' });
+    }
+    return list;
   }
   remove(m) {
     const s = this.seen.get(m.id);
