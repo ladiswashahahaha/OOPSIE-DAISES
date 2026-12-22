@@ -158,6 +158,11 @@ export const SKINS = {
   gold: { metal: ramp('#6a3c08', '#e8a820', '#fff6c0'), colour: ramp('#4a0a3a', '#c02a6a', '#ffb0d0') },
   dream: { metal: ramp('#08060a', '#26212c', '#665e70'), colour: ramp('#4a0410', '#ff1f3a', '#ffb0b8') },
 };
+/** The paint of a special gun: dark metal stays dark, everything else gets its three colours. */
+export function repaint(tint, r, g, b) {
+  const most = Math.max(r, g, b), light = Math.min(1, (0.3 * r + 0.59 * g + 0.11 * b) / 235), metal = most < 40 || (most - Math.min(r, g, b)) / most < 0.32;
+  return (metal && light < 0.42 ? R.dark : ramp(...tint))(Math.min(1, light * 1.25 + 0.08));
+}
 /** The new colour of a pixel, as [r, g, b] from 0 to 255. x and y: its place in the gun's own picture. */
 export function reskin(id, x, y, [r, g, b]) {
   const s = SKINS[id];

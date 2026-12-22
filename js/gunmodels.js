@@ -1,7 +1,7 @@
 // Turns each flat gun picture into a chunky 3D model, one little block per pixel.
 import * as THREE from 'three';
 import { weapon } from './guns.js';
-import { reskin } from './cosmetics.js';
+import { reskin, repaint } from './cosmetics.js';
 
 const ROW = 32;                         // height of one gun in the sheet, in pixels
 export const PIXEL = 0.0125;
@@ -26,7 +26,7 @@ const PARTS = {
 };
 
 /** Cuts one gun out of the sheet: the shapes of its pieces, ready to be made into any number of models. */
-function carve(sheet, { id, row, thick: maxHalf }) {
+function carve(sheet, { id, from, tint, row, thick: maxHalf }) {
   const w = sheet.width;
   const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= ROW ? null : (row * ROW + y) * w + x);
   const filled = (x, y) => { const i = at(x, y); return i !== null && sheet.data[i * 4 + 3] > 0; };
@@ -40,7 +40,7 @@ function carve(sheet, { id, row, thick: maxHalf }) {
     while (r < maxHalf + 1 && filled(x - r, y) && filled(x + r, y) && filled(x, y - r) && filled(x, y + r)) r++;
     half[y * w + x] = Math.min(maxHalf, 0.6 + r * 0.7);
   }
-  const find = PARTS[id] ?? charging, partAt = (x, y) => find(x, y) ?? 'body', pieces = {};
+  const find = PARTS[from ?? id] ?? charging, partAt = (x, y) => find(x, y) ?? 'body', pieces = {};
   // Neighbours in another part count as empty, so each part is closed on every side.
   const depth = (x, y, part) => (x < 0 || y < 0 || x >= w || y >= ROW || partAt(x, y) !== part ? 0 : half[y * w + x]);
   const colour = new THREE.Color();
@@ -56,6 +56,7 @@ function carve(sheet, { id, row, thick: maxHalf }) {
     colour.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
     const piece = pieces[part] ??= { solid: { p: [], n: [], c: [], at: [] }, glow: { p: [], n: [], c: [], at: [] } };
     const a = sheet.data[i + 3], into = (row < 3 ? b > r + 80 : a < 255) ? piece.glow : piece.solid;
+    if (tint && into === piece.solid) { const c = repaint(tint, r, g, b); colour.setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); }
     // Picture right becomes "forward" (-z); picture up stays up.
     const z0 = -x, z1 = -x - 1, y0 = ROW / 2 - y - 1, y1 = y0 + 1;
     face(into, [[d, y0, z0], [d, y0, z1], [d, y1, z1], [d, y1, z0]], [1, 0, 0]);
@@ -85,7 +86,7 @@ const carved = {};
 function skinned(sheet, id, name, skin) {
   const { solid, skins = {} } = carved[id].pieces[name];
   carved[id].pieces[name].skins = skins;
-  if (skin === 'factory') return solid;
+  if (skin === 'factory' || weapon[id].tint) return solid; // a special gun always looks special
   if (skins[skin]) return skins[skin];
   const g = skins[skin] = new THREE.BufferGeometry(), { at } = solid.userData, colours = new Float32Array(at.length * 3), c = new THREE.Color(), known = new Map();
   at.forEach((i, n) => {
@@ -116,7 +117,7 @@ export function buildGun(sheet, id) {
     model.add(group);
   }
   // The barrels of the Sprinkler lie flat in the picture; a second set across them makes it round.
-  if (id === 'sprinkler') { const more = parts.spin.clone(); turnPart(more, right, 'z', Math.PI / 2, 47, 10.5); parts.spin.add(more); }
+  if ((weapon[id].from ?? id) === 'sprinkler') { const more = parts.spin.clone(); turnPart(more, right, 'z', Math.PI / 2, 47, 10.5); parts.spin.add(more); }
   return { id, model, parts, glows, right, top, info: weapon[id] };
 }
 /** Turns a part around a place in the picture. axis: 'z' is along the barrel, 'x' is from side to side. */

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WEAPONS, GUNS, START, weapon } from '../js/guns.js';
+import { WEAPONS, SPECIALS, GUNS, START, weapon } from '../js/guns.js';
 import { ALL, MODS, Build, fits, offerMods, offerWeapons } from '../js/upgrades.js';
 import { Arsenal, NUKE } from '../js/arsenal.js';
 import { Fallout } from '../js/fallout.js';
@@ -70,13 +70,13 @@ test('swapping only changes that slot, keeps your mods, and never leaks into ano
   assert.equal(b.stats.guns[0].bounce, undefined, 'bouncing does nothing on wasps');
   assert.deepEqual(b.asleep('wasps'), ['Bouncing Beans']);
   b.swap('rifle'); assert.ok(b.stats.guns[0].bounce, 'and comes back with the next gun');
-  for (const w of WEAPONS) maxed(w.id);
+  for (const w of [...WEAPONS, ...SPECIALS]) maxed(w.id);
   assert.deepEqual(WEAPONS, before);
   assert.deepEqual(new Build().stats.guns, GUNS);
 });
 
 test('every mod on offer does something on the weapon it is for', () => {
-  for (const w of WEAPONS) {
+  for (const w of [...WEAPONS, ...SPECIALS]) {
     for (const id of w.skip ?? []) assert.ok(MODS.some((m) => m.id === id && m.gun === w.slot), `${w.name} skips ${id}`);
     for (const m of MODS.filter((o) => o.gun === w.slot)) {
       const b = armed(w.id), works = fits(m, b.loadout);
@@ -89,7 +89,7 @@ test('every mod on offer does something on the weapon it is for', () => {
 });
 
 test('the rules of the three slots hold for every weapon, with every mod on it', () => {
-  for (const w of WEAPONS) {
+  for (const w of [...WEAPONS, ...SPECIALS]) {
     const g = maxed(w.id).stats.guns[w.slot], push = g.push + (g.ride ?? 0);
     if (w.slot === 0) assert.ok(push / g.delay < 7, `${w.name} only slows a fall a little`);
     if (w.slot === 1) {
@@ -113,7 +113,7 @@ test('weapons in a slot are different, not better, and secondaries hit harder th
     const time = g.clip * g.delay + g.reload;
     return sum / time + (g.burn ? Math.min(1, g.burn.time / g.delay) * g.burn.dps : 0);
   };
-  for (const w of WEAPONS) {
+  for (const w of [...WEAPONS, ...SPECIALS]) {
     if (w.slot === 2) continue;
     const share = lasting(w) / lasting(GUNS[w.slot]);
     assert.ok(share > 0.6 && share < 1.2, `${w.name} does ${share.toFixed(2)} times the damage of the ${GUNS[w.slot].name}`);
