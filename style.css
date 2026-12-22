@@ -220,7 +220,15 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 #subtitle { position: absolute; left: 12%; right: 12%; bottom: 250px; text-align: center; font: 34px/1.1 var(--funny); color: #fff; text-shadow: 0 0 3px #000, 3px 3px 0 #000, 5px 0 0 rgb(255 31 58 / .55); }
 #subtitle.loud { font-size: 46px; color: #ff3b50; animation: shiver .09s steps(2) infinite; } @keyframes shiver { 50% { transform: translate(2px, -2px) rotate(-.4deg); } }
 #prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font-size: 26px; color: var(--yolk); text-shadow: 2px 2px 0 #000; white-space: nowrap; } #prompt kbd { text-shadow: none; }
-@media (prefers-reduced-motion: reduce) { #subtitle.loud { animation: none; } }
+/* Scenes: black bars top and bottom, the boss's name, and how to skip */
+#hud.scene > :not(#cutscene, #title) { visibility: hidden; } #hud.scene > #title { top: 15%; }
+#cutscene::before, #cutscene::after { content: ""; position: absolute; left: 0; right: 0; height: 11vh; background: #000; transition: transform .35s ease-out; }
+#cutscene::before { top: 0; transform: translateY(-101%); } #cutscene::after { bottom: 0; transform: translateY(101%); } #hud.scene > #cutscene::before, #hud.scene > #cutscene::after { transform: none; }
+#scenename { position: absolute; left: 5vw; bottom: 15vh; margin: 0; } #scenename[hidden] { display: none; }
+#scenename b { display: block; font: 700 clamp(48px, 7.5vw, 150px)/1 var(--boss); letter-spacing: .06em; color: #fff; text-shadow: 0 5px #e2323c, 0 10px #96141f, 5px 16px 0 #110c16; animation: slam .22s ease-in both; }
+#scenename i { display: block; margin-top: 22px; font: clamp(20px, 2.4vw, 46px)/1.1 var(--funny); color: var(--yolk); text-shadow: 2px 2px 0 #000; }
+#skip { position: absolute; z-index: 1; right: 3vw; bottom: 3.6vh; font-size: calc(22px * var(--ui)); color: #cfc8d8; opacity: var(--see); } @keyframes slam { from { opacity: 0; transform: scale(1.7); } }
+@media (prefers-reduced-motion: reduce) { #subtitle.loud, #scenename b { animation: none; } }
 
 /* Friends on the in-game display */
 #crew { list-style: none; padding: 0; width: 210px; margin-top: 10px; }
