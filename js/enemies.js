@@ -40,7 +40,7 @@ export class Horde {
   add(kind, at, scale, lava = false) {
     const k = KINDS[kind], more = lava ? LAVA : { health: 1, damage: 1, speed: 1 };
     const e = {
-      kind, lava, body: createPlayer(at), weight: k.weight, alive: true,
+      kind, lava, body: { ...createPlayer(at), passesPads: false }, weight: k.weight, alive: true,
       health: k.health * scale.health * more.health, damage: k.damage * scale.damage * more.damage, speed: k.speed * scale.speed * more.speed,
       facing: Math.random() * 6.28, appear: 0.5, flash: 0, phase: Math.random() * 6,
       act: 'chase', clock: 0, wait: 0.6 + Math.random(), weave: 1, weaveWait: 0,
