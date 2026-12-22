@@ -1,0 +1,169 @@
+// Playing with friends: who is in the room, how they are doing, and starting and ending a run together.
+// net.js carries the messages; lead.js and follow.js keep the fight the same for everyone.
+import { createPlayer } from './player.js';
+import { Room } from './net.js';
+import { Lead } from './lead.js';
+import { Follow } from './follow.js';
+
+const REPORT = 1 / 30; // seconds between telling the host where you are
+export const REVIVE = { reach: 3, time: 2.5, health: 40, bleed: 30, grace: 2, wakeWith: 0.5 }; // metres, seconds, health, seconds, seconds, share of your health when a wave ends
+export const COLOURS = ['#e2323c', '#3f9bff', '#86dd36', '#b86aff']; // everyone's own, by number
+const STATES = ['up', 'down', 'out', 'garden', 'late']; // late: hasn't jumped in yet
+const cleanName = (n) => String(n ?? '').replace(/[^\p{L}\p{N} _.!?-]/gu, '').trim().slice(0, 12) || 'Daisy';
+const number = (n) => (Number.isFinite(n) ? n : 0);
+
+/** A friend, as seen from here. */
+export class Member {
+  constructor(id, name) {
+    Object.assign(this, { id, way: id, name: cleanName(name), body: createPlayer({ x: 0, y: -900, z: 0 }), state: 'late', now: null, since: 0, yaw: 0, pitch: 0, gun: 0, health: 100, maxHealth: 100, revive: 0, bleed: 0, hook: null, levels: {}, loadout: null, footing: { x: 0, y: 0, z: 0 } });
+  }
+  get up() { return this.state === 'up' && !!this.now; }
+  take(s) {
+    if (!s || typeof s !== 'object') return;
+    const first = !this.now;
+    this.now = Object.fromEntries(['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'pitch', 'f', 'g', 'h', 'm', 'r', 'b'].map((k) => [k, number(s[k])]));
+    this.now.s = STATES.includes(s.s) ? s.s : 'late';
+    this.now.k = Array.isArray(s.k) ? s.k.slice(0, 3).map(number) : null;
+    this.since = 0;
+    const n = this.now, b = this.body;
+    this.state = n.s; this.gun = Math.max(0, Math.min(2, n.g | 0)); this.health = n.h; this.maxHealth = n.m || 100; this.revive = n.r; this.bleed = n.b; this.hook = n.k;
+    Object.assign(b, { vx: n.vx, vy: n.vy, vz: n.vz, grounded: !!(n.f & 1), sliding: !!(n.f & 2), height: n.f & 4 ? 1.05 : 1.8 });
+    if (first || Math.hypot(n.x - b.x, n.y - b.y, n.z - b.z) > 7) Object.assign(b, { x: n.x, y: n.y, z: n.z });
+    if (b.grounded && this.up) Object.assign(this.footing, { x: n.x, y: n.y, z: n.z });
+  }
+  /** Slides on to where they must be by now. */
+  glide(dt) {
+    if (!this.now) return;
+    this.since = Math.min(0.25, this.since + dt);
+    const n = this.now, b = this.body, k = 1 - Math.exp(-18 * dt), t = this.since;
+    b.x += (n.x + n.vx * t - b.x) * k; b.y += (n.y + (b.grounded ? 0 : n.vy * t) - b.y) * k; b.z += (n.z + n.vz * t - b.z) * k;
+    this.yaw += Math.atan2(Math.sin(n.yaw - this.yaw), Math.cos(n.yaw - this.yaw)) * k; this.pitch += (n.pitch - this.pitch) * k;
+  }
+}
+
+export class Coop {
+  /**
+   * game: { version, battle, fights, gadgets, body(), footing(), state(), start(message), over(wave, kills), left(text), changed(), dressed(member) }
+   * state(): how you are doing, as Member.take wants it. changed(): the list of players or the connection is different.
+   */
+  constructor(game) {
+    this.game = game; this.members = new Map(); this.room = null; this.role = null; this.running = false; this.note = '';
+    this.you = { id: 0, way: 0, name: 'Daisy', get body() { return game.body(); }, get footing() { return game.footing(); }, get now() { return game.state(); }, get state() { return game.state().s; }, get up() { return game.state().s === 'up'; } };
+  }
+  clock() { return performance.now() / 1000; }
+  get connected() { return !!this.role && (this.role === 'host' ? !!this.code : this.welcome); }
+  find(id) { return id === this.you.id ? this.you : this.members.get(id); }
+  get everyone() { return [this.you, ...this.members.values()].sort((a, b) => a.id - b.id); }
+
+  // ---------- The room ----------
+  open(role, name, code) {
+    this.close();
+    this.role = role; this.you.id = this.you.way = 0; this.you.name = cleanName(name); this.code = ''; this.welcome = false; this.note = role === 'host' ? 'Making a room…' : 'Knocking…';
+    const room = this.room = new Room({
+      open: (c) => { this.code = c; this.note = ''; this.game.changed(); },
+      join: (id) => { if (this.role === 'guest') room.send(0, { k: 'hi', v: this.game.version, name: this.you.name }); },
+      message: (id, m) => { if (this.room === room) this.hear(id, m); },
+      leave: (id) => { if (this.room !== room) return; if (this.role === 'guest') this.drop('The host left, so the room is closed.'); else this.lost(id); },
+      fail: (text) => { if (this.room === room) this.drop(text); },
+    });
+    if (role === 'host') room.host(); else room.join(code);
+    this.game.changed();
+  }
+  /** Leaves the room, if there is one. */
+  close() {
+    const { room } = this;
+    this.room = null; this.role = null; this.code = ''; this.note = ''; this.welcome = false; this.members.clear();
+    this.end();
+    if (!room) return;
+    try { room.all({ k: 'bye' }); } catch { /* going anyway */ }
+    setTimeout(() => room.close(), 150); // time for the goodbye
+  }
+  drop(text) { const ran = this.running; this.close(); this.note = text; this.game.left(text, ran); this.game.changed(); }
+  lost(id) {
+    const m = this.members.get(id);
+    if (!m) return;
+    this.members.delete(id);
+    this.game.gone(m);
+    this.roster();
+  }
+  roster() { this.room?.all({ k: 'roster', list: this.everyone.map((m) => ({ id: m.id, name: m.name })) }); this.game.changed(); }
+
+  hear(id, m) {
+    if (m.k === 'bye') { if (this.role === 'guest') this.drop('The host left, so the room is closed.'); else { const link = this.room.links.get(id); if (link) this.room.lose(link); } return; }
+    if (this.role === 'host') { this.hearGuest(id, m); return; }
+    if (m.k === 'no') { this.drop(String(m.why).slice(0, 120)); return; }
+    if (m.k === 'welcome') { this.you.id = this.you.way = m.id; this.welcome = true; this.note = ''; this.game.changed(); this.dress(); return; }
+    if (m.k === 'roster' && Array.isArray(m.list)) {
+      for (const { id: n, name } of m.list) if (n !== this.you.id && !this.members.has(n)) this.members.set(n, new Member(n, name));
+      for (const old of [...this.members.values()]) if (!m.list.some((o) => o.id === old.id)) { this.members.delete(old.id); this.game.gone(old); }
+      this.game.changed(); return;
+    }
+    if (m.k === 'look') { this.wear(m.id, m); return; }
+    if (m.k === 'begin') { this.end(); this.launch(new Follow(this.game.battle, this, this.game.fights)); this.link.arena = m.a; this.game.start(m); return; }
+    if (m.k === 'over') { if (this.running) { this.end(); this.game.over(number(m.wave), number(m.kills)); } return; }
+    if (this.running && (m.k === 'news' || m.k === 'snap')) this.link.receive(m);
+  }
+  hearGuest(id, m) {
+    const member = this.members.get(id);
+    if (m.k === 'hi') {
+      if (member) return;
+      if (m.v !== this.game.version) { this.room.send(id, { k: 'no', why: 'You two have different versions of the game. Both refresh the page and try again.' }); return; }
+      this.members.set(id, new Member(id, m.name));
+      this.room.send(id, { k: 'welcome', id });
+      this.roster(); this.dress();
+      for (const o of this.members.values()) if (o.loadout) this.room.send(id, { k: 'look', id: o.id, levels: o.levels, loadout: o.loadout });
+      if (this.running) this.room.send(id, this.beginning());
+      return;
+    }
+    if (!member) return;
+    if (m.k === 'me') member.take(m.s);
+    else if (m.k === 'look') { this.wear(id, m); this.room.all({ k: 'look', id, levels: m.levels, loadout: m.loadout }, false, id); }
+    else if (this.running) this.link.receive(id, m);
+  }
+  /** Tells everyone which upgrades and guns you have on. */
+  dress() {
+    if (!this.connected) return;
+    const { levels, loadout } = this.game.look();
+    if (this.role === 'host') this.room.all({ k: 'look', id: 0, levels, loadout }); else this.room.send(0, { k: 'look', levels, loadout });
+  }
+  wear(id, { levels, loadout }) {
+    const m = this.members.get(id);
+    if (!m || !Array.isArray(loadout) || !levels || typeof levels !== 'object') return;
+    m.levels = levels; m.loadout = loadout.map(String);
+    this.game.dressed(m);
+  }
+
+  // ---------- A run together ----------
+  launch(link) { this.link = link; this.game.battle.link = link; this.running = true; for (const m of this.members.values()) { m.state = 'late'; m.now = null; } }
+  /** The host starts. what: the message everyone gets. */
+  begin() { this.end(); this.launch(new Lead(this.game.battle, this, this.game.gadgets)); }
+  announce() { this.room.all(this.beginning()); this.dress(); }
+  beginning() {
+    const { battle } = this.game;
+    return { k: 'begin', a: this.link.arena, boss: battle.map.boss ?? null, seed: battle.map.seed, wave: battle.wave, start: battle.startWave, gone: (battle.map.slabs ?? []).flatMap((s, i) => (s.gone ? [[i, s.forever]] : [])) };
+  }
+  end() { this.running = false; this.link = null; this.game.battle.link = null; this.fallen = 0; }
+
+  /** Once per picture, also while a menu is open. */
+  frame(dt) {
+    if (!this.role) return;
+    for (const m of this.members.values()) m.glide(dt);
+    if (!this.running) return;
+    this.link.frame(dt);
+    if (!this.running) return;
+    const now = this.clock();
+    if (this.role === 'guest') {
+      if (now - (this.told ?? 0) >= REPORT) { this.told = now; this.room.send(0, { k: 'me', s: this.you.now }, true); }
+      return;
+    }
+    // Everyone is down: that's it. Someone in the Garden will be back, so then there is still hope.
+    const hope = this.everyone.some((m) => m.state === 'up' || m.state === 'garden');
+    this.fallen = hope ? 0 : this.fallen + dt;
+    if (this.fallen > 1.8) {
+      const { wave, kills } = this.game.battle;
+      this.room.all({ k: 'over', wave, kills });
+      this.end();
+      this.game.over(wave, kills);
+    }
+  }
+}

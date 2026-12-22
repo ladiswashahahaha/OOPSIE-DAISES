@@ -63,6 +63,7 @@ export class Oopsie {
     this.yaw += clamp(gap, -rate * dt, rate * dt);
   }
 
+  think(dt, player, footing) { this.step(dt, player, footing); } // it only ever duels one player, so there is nothing to divide
   step(dt, player, footing) {
     this.time += dt;
     this.clock += dt * (['intro', 'snap', 'dying', 'mercy'].includes(this.state) ? 1 : this.tempo);

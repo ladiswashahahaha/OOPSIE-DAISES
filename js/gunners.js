@@ -170,7 +170,7 @@ export const gunners = {
   fire(by, look, from, dir, harder = 1) {
     if (this.shots.length >= MOST_SHOTS) return;
     const { speed, r, life, seek, health, split, fuse } = SHOTS[look];
-    this.shots.push({ x: from.x, y: from.y, z: from.z, vx: dir.x * speed, vy: dir.y * speed, vz: dir.z * speed, look, r, life, seek, health, split, fuse, damage: by.damage * harder, burn: by.lava ?? by.burn });
+    this.shots.push({ x: from.x, y: from.y, z: from.z, vx: dir.x * speed, vy: dir.y * speed, vz: dir.z * speed, look, r, life, seek, health, split, fuse, damage: by.damage * harder, burn: by.lava ?? by.burn, prey: by.prey });
   },
   /** Turns a homing shot towards the player. */
   home(s, dt, player) {
@@ -185,15 +185,17 @@ export const gunners = {
   },
   /** Has an orb just flown past the player? Then it bursts. Head on, it can still be parried. */
   passed(s, player) {
-    if (!s.fuse) return false;
+    if (!s.fuse || this.follows) return false;
     const far = Math.hypot(s.x - player.x, s.y - player.y - 0.9, s.z - player.z);
     s.nearest = Math.min(s.nearest ?? Infinity, far);
     return far < s.fuse && far > s.nearest + 2;
   },
   /** A shot bursts into smaller ones: an orb in a ring that tilts to your height, a shard in a small fan. */
   burst(s, player) {
+    if (this.follows) return; // whoever does the thinking sends the pieces
+    this.api.spent?.(s);
     const { into, count } = s.split, zero = { x: 0, y: 0, z: 0 };
-    const from = { damage: s.look === 'orb' ? s.damage / 2.5 : s.damage, burn: s.burn };
+    const from = { damage: s.look === 'orb' ? s.damage / 2.5 : s.damage, burn: s.burn, prey: s.prey };
     if (s.look === 'orb') {
       const aim = chest(player), to = Math.atan2(aim.x - s.x, aim.z - s.z), rise = Math.max(-1, Math.min(1, (aim.y - s.y) / Math.max(2, flat(s, aim))));
       for (let i = 0; i < count; i++) {

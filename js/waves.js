@@ -15,28 +15,33 @@ const ROSTER = [
   { kind: 'seeky', from: 7, weight: 2.5, cost: 1.9 },
 ];
 
+/** How much more every extra player brings with them: more enemies, a bit tougher, and much tougher bosses. */
+export const FRIENDS = { budget: 0.65, alive: 0.35, health: 0.15, boss: 0.75 };
+
 /** Everything about wave n. Health and damage never stop growing; the rest levels off. */
-export function waveSpec(n) {
+export function waveSpec(n, players = 1) {
+  const extra = players - 1;
   return {
     n,
     boss: n % BOSS_EVERY === 0,
     bossKind: n % BOSS_EVERY ? null : BOSS_ORDER[(n / BOSS_EVERY - 1) % BOSS_ORDER.length],
     bossLevel: Math.ceil(n / BOSS_EVERY),
-    budget: 4 + n * 1.8,
-    health: 1 + (n - 1) * 0.05,
+    budget: (4 + n * 1.8) * (1 + FRIENDS.budget * extra),
+    bossHealth: 1 + FRIENDS.boss * extra,
+    health: (1 + (n - 1) * 0.05) * (1 + FRIENDS.health * extra),
     damage: 1 + (n - 1) * 0.035,
     speed: Math.min(1.35, 1 + (n - 1) * 0.012),
-    maxAlive: Math.min(20, 6 + Math.floor(n * 0.6)),
-    gap: Math.max(0.25, 0.9 - n * 0.03), // seconds between arrivals
+    maxAlive: Math.round(Math.min(20, 6 + Math.floor(n * 0.6)) * (1 + FRIENDS.alive * extra)),
+    gap: Math.max(0.25, 0.9 - n * 0.03) / (1 + FRIENDS.budget * extra), // seconds between arrivals
   };
 }
 
 /** The enemies of a wave, in the order they arrive. A newcomer always leads its first wave. */
-export function waveEnemies(n, random = Math.random) {
+export function waveEnemies(n, random = Math.random, players = 1) {
   const open = ROSTER.filter((r) => r.from <= n);
   const total = open.reduce((sum, r) => sum + r.weight, 0);
   const list = open.filter((r) => r.from === n).map((r) => r.kind);
-  let left = waveSpec(n).budget - open.filter((r) => r.from === n).reduce((sum, r) => sum + r.cost, 0);
+  let left = waveSpec(n, players).budget - open.filter((r) => r.from === n).reduce((sum, r) => sum + r.cost, 0);
   while (left > 0) {
     let roll = random() * total;
     const pick = open.find((r) => (roll -= r.weight) < 0) ?? open[0];

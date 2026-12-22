@@ -99,7 +99,7 @@ export class Devourer {
     this.tempoBase = Math.min(1.4, 1 + (meeting - 1) * 0.12);
     this.enraged = false; this.alive = true; this.flash = 0; this.up = 1;
     this.time = 0; this.touchWait = 0; this.moves = 0; this.lastMove = '';
-    this.blobs = []; this.bolts = []; this.puddles = [];
+    this.blobs = []; this.bolts = []; this.puddles = []; this.chomps = []; // chomps: where its jaws just closed
     this.wind = 0;
     this.head = new Worm(this, { x: 30, y: this.acid - DEEP, z: 17 }, { x: -1, y: 0, z: 0 });
     this.twin = null;
@@ -115,26 +115,44 @@ export class Devourer {
   at(n, moment) { if (this.did > n || this.clock < moment) return false; this.did = n + 1; return true; }
 
   /** footing: the last ground the player stood on, so attacks aim at platforms and not thin air. */
-  step(dt, player, footing) {
+  step(dt, player, footing) { this.think(dt, player, footing); this.carry(dt, player); this.harm(dt, player, footing); }
+  /** What it decides and does. With friends, only one computer runs this; every computer runs the other two. */
+  think(dt, player, footing) {
     this.time += dt;
     this.clock += dt;
     this.flash = Math.max(0, this.flash - dt);
-    this.touchWait -= dt;
-    player.wind = null;
     this.wind = 0;
-    stepSlabs(this.map, dt, player);
     const wet = this.worms.map((w) => w.y < this.acid);
     this[this.state](dt, player, footing);
     if (this.twin && this.alive) this.stepTwin(dt, player, footing);
     this.worms.forEach((w, i) => {
       w.mouth += clamp(w.gape - w.mouth, -dt * 7, dt * 3.5);
       if (wet[i] !== undefined && wet[i] !== w.y < this.acid) { this.api.geyser({ x: w.x, y: this.acid, z: w.z }); this.api.sound('breach', w); }
-      for (const s of w.segments) if (!s.gone && Math.abs(s.y - this.acid) < 2.5 && Math.random() < dt * 9) this.api.splash({ x: s.x, y: this.acid, z: s.z });
     });
-    if (this.alive && this.state !== 'intro') this.touch(player);
+  }
+  /** Moves what it has already thrown, and brings eaten islands back. */
+  carry(dt, player) {
+    stepSlabs(this.map, dt, player);
+    for (const w of this.worms) for (const s of w.segments) if (!s.gone && Math.abs(s.y - this.acid) < 2.5 && Math.random() < dt * 9) this.api.splash({ x: s.x, y: this.acid, z: s.z });
     this.stepBlobs(dt);
-    this.stepPuddles(dt, player);
-    this.stepBolts(dt, player);
+    this.stepPuddles(dt);
+    this.stepBolts(dt);
+    for (const c of this.chomps) c.life -= dt;
+    this.chomps = this.chomps.filter((c) => c.life > 0);
+  }
+  /** What hits this player. */
+  harm(dt, player, footing) {
+    this.touchWait -= dt;
+    player.wind = null;
+    for (const c of this.chomps) {
+      if (c.felt) continue;
+      c.felt = true;
+      if (flat(player, c) < 5.4 && player.y > c.y - 3 && player.y < c.y + 5) this.crush(player, c);
+    }
+    if (this.state === 'inhale') this.suck(player, footing); else this.fed = false;
+    if (this.alive && this.state !== 'intro') this.touch(player);
+    this.sting(dt, player);
+    this.boltsHit(player);
   }
 
   // ---------- Coming and going ----------
@@ -221,7 +239,7 @@ export class Devourer {
         const s = slabAt(this.map, j.at);
         if (s) this.eat(s);
         this.api.sound('chomp'); this.api.shake(1);
-        if (flat(player, j.at) < 5.4 && player.y > j.at.y - 3 && player.y < j.at.y + 5) this.crush(player, j.at);
+        this.chomps.push({ x: j.at.x, y: j.at.y, z: j.at.z, life: 0.1 });
       }
       return done;
     }
@@ -241,7 +259,7 @@ export class Devourer {
   }
   eat(s, forever = false) {
     if (!forever && this.map.slabs.filter((o) => o.gone && !o.forever).length >= MOST_EATEN) return;
-    this.api.crumble(s);
+    this.api.crumble(s, forever);
     eatSlab(s, forever);
     this.puddles = this.puddles.filter((p) => p.slab !== s);
   }
@@ -275,29 +293,32 @@ export class Devourer {
     if (w.swim((w.went < this.rising ? Math.max(40, this.rising / 0.9) : 28 * this.tempo) * dt)) this.enter(this.after);
   }
   /** Drags you towards its mouth. An air blast down its throat makes it choke. */
-  inhale(dt, player, footing) {
-    const w = this.head, { warn, pull, wind, bite } = INHALE;
+  inhale(dt, player) {
+    const w = this.head, { warn, pull } = INHALE;
     w.gape = 1;
     w.face({ x: player.x, y: player.y + 0.9, z: player.z }, dt * 3);
     if (this.at(0, 0)) this.api.sound('alarm');
     if (this.at(1, warn)) this.api.sound('inhale');
-    if (this.clock > warn && this.clock < warn + pull) {
-      const d = far(w, player), to = unit(w.x - player.x, w.y - player.y - 0.9, w.z - player.z);
-      this.wind = clamp((this.clock - warn) * 2, 0, 1) * clamp(1.35 - d / 70, 0.35, 1);
-      const push = wind * (this.enraged ? 1.15 : 1) * this.wind;
-      player.wind = { x: to.x * push, y: player.grounded ? 0 : to.y * push * 0.6, z: to.z * push };
-      this.api.shake(0.22);
-      if (d < bite && this.touchWait <= 0) { // chewed, then spat back out over the arena
-        this.touchWait = 1.4;
-        this.api.sound('chomp');
-        this.api.hurt(42 * this.power, w, {});
-        const back = unit(footing.x * 0.8 - player.x, 0, footing.z * 0.8 - player.z);
-        Object.assign(player, { vx: back.x * 19, vy: 15, vz: back.z * 19, grounded: false, jumped: true, support: null });
-        this.clock = warn + pull;
-      }
-    }
+    if (this.clock > warn && this.clock < warn + pull) { this.wind = this.pullOn(player); this.api.shake(0.22); }
     if (this.clock > warn + pull + 0.35) { w.gape = 0; this.leave(w); this.enter('dive'); }
   }
+  /** How strongly it drags at someone, 0 to 1. */
+  pullOn(player) { return clamp((this.clock - INHALE.warn) * 2, 0, 1) * clamp(1.35 - far(this.head, player) / 70, 0.35, 1); }
+  suck(player, footing) {
+    const w = this.head, { warn, pull, wind, bite } = INHALE;
+    if (this.fed || this.clock <= warn || this.clock >= warn + pull) return;
+    const to = unit(w.x - player.x, w.y - player.y - 0.9, w.z - player.z), push = wind * (this.enraged ? 1.15 : 1) * this.pullOn(player);
+    player.wind = { x: to.x * push, y: player.grounded ? 0 : to.y * push * 0.6, z: to.z * push };
+    if (far(w, player) >= bite || this.touchWait > 0) return;
+    this.touchWait = 1.4; this.fed = true; // chewed, then spat back out over the arena
+    this.api.sound('chomp');
+    this.api.hurt(42 * this.power, w, {});
+    const back = unit(footing.x * 0.8 - player.x, 0, footing.z * 0.8 - player.z);
+    Object.assign(player, { vx: back.x * 19, vy: 15, vz: back.z * 19, grounded: false, jumped: true, support: null });
+    this.swallow();
+  }
+  /** Its mouth is full: it stops inhaling. */
+  swallow() { this.clock = INHALE.warn + INHALE.pull; }
   /** Called for every shot of the air blaster. */
   airBlast(from, aim) {
     const w = this.head;
@@ -433,24 +454,31 @@ export class Devourer {
     this.blobs = this.blobs.filter((b) => b.t < 1);
     if (this.puddles.length > 24) this.puddles.shift();
   }
-  stepPuddles(dt, player) {
+  stepPuddles(dt) {
+    for (const p of this.puddles) p.life -= dt;
+    this.puddles = this.puddles.filter((p) => p.life > 0);
+  }
+  sting(dt, player) {
     this.stingWait = (this.stingWait ?? 0) - dt;
     for (const p of this.puddles) {
-      p.life -= dt;
       if (this.stingWait > 0 || !player.grounded || flat(p, player) > p.r || Math.abs(player.y - p.y) > 0.6) continue;
       this.stingWait = 0.5;
       this.api.hurt(8 * this.power, p, {});
     }
-    this.puddles = this.puddles.filter((p) => p.life > 0);
   }
-  stepBolts(dt, player) {
+  stepBolts(dt) {
     for (const b of this.bolts) {
       b.life -= dt;
       const v = Math.hypot(b.vx, b.vy, b.vz), wall = raycast(this.map.solids, b, { x: b.vx / v, y: b.vy / v, z: b.vz / v }, v * dt);
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-      if (wall) { b.life = 0; continue; }
+      if (wall) b.life = 0;
+    }
+    this.bolts = this.bolts.filter((b) => b.life > 0);
+  }
+  boltsHit(player) {
+    for (const b of this.bolts) {
       if (flat(b, player) < 0.4 + BOLT_RADIUS && b.y > player.y - BOLT_RADIUS && b.y < player.y + player.height + BOLT_RADIUS) {
-        b.life = 0;
+        b.life = 0; this.api.spent?.(b);
         this.api.hurt(12 * this.power, { x: b.x - b.vx, z: b.z - b.vz }, {});
       }
     }
@@ -470,6 +498,39 @@ export class Devourer {
     }
   }
   bump() { return null; } // it deals with that itself, above
+
+  // ---------- For players on other computers ----------
+  /** Everything needed to draw it and be hit by it. Bolts, blobs and chomps are sent when they appear. */
+  pack() {
+    const { state, clock, up, wind, enraged, health, maxHealth, time } = this, at = (p) => [p.x, p.y, p.z];
+    return {
+      state, clock, up, wind, enraged, health, maxHealth,
+      worms: this.worms.map((w) => ({
+        at: at(w), dir: at(w.dir), mouth: w.mouth, gape: w.gape, hot: w.flash > time,
+        job: w.job ? { kind: w.job.kind, bitten: w.job.bitten, from: w.job.from && at(w.job.from), to: w.job.to && at(w.job.to) } : null,
+        body: w.segments.map((s) => [s.x, s.y, s.z, s.dir.x, s.dir.y, s.dir.z]), look: w.segments.map((s) => (s.gone ? 'g' : s.plating > 0 ? 'p' : 'b') + (s.flash > time ? '!' : '')).join(' '),
+      })),
+    };
+  }
+  unpack(s) {
+    const at = ([x, y, z]) => ({ x, y, z }), { worms, ...rest } = s;
+    if (s.state === 'dying' && this.alive) { this.alive = false; this.bolts = []; this.blobs = []; this.puddles = []; }
+    Object.assign(this, rest);
+    const all = this.worms.flatMap((w) => w.segments); // the same pieces in the same order, however they are divided
+    if (worms.length > 1) this.twin ??= { boss: this, segments: [] };
+    this.worms.forEach((w, n) => {
+      const p = worms[n], looks = p.look.split(' ');
+      Object.assign(w, at(p.at), { dir: at(p.dir), mouth: p.mouth, gape: p.gape, flash: p.hot ? this.time + 1 : 0, job: p.job && { ...p.job, from: p.job.from && at(p.job.from), to: p.job.to && at(p.job.to) } });
+      w.segments = all.splice(0, p.body.length);
+      w.segments.forEach((o, i) => {
+        const [x, y, z, dx, dy, dz] = p.body[i], look = looks[i];
+        Object.assign(o, { x, y, z, dir: { x: dx, y: dy, z: dz }, gone: look[0] === 'g', plating: look[0] === 'p' ? 1 : 0, flash: look.endsWith('!') ? this.time + 1 : 0 });
+      });
+    });
+  }
+  /** Names for its parts, so two computers can mean the same one. */
+  nameOf(part) { const n = this.worms.indexOf(part); return n >= 0 ? `w${n}` : `s${this.worms.flatMap((w) => w.segments).indexOf(part)}`; }
+  part(name) { return name[0] === 'w' ? this.worms[name.slice(1)] : this.worms.flatMap((w) => w.segments)[name.slice(1)]; }
 
   // ---------- Being shot ----------
   hit(o, d, reach) {

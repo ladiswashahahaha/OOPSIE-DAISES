@@ -2,6 +2,8 @@
 // think in gunners.js. No graphics in here; see enemymodels.js for their looks.
 // Everything they do to the player goes through `api`:
 //   hurt(amount, from, { burn, shove })   explosion(at, radius, enemy)   sound(name, at)
+// With friends, one computer does the thinking (lead) and every computer checks what hits its own player
+// (harm, stepShots), so you only get hurt by what you saw.
 import { raycast, raySphere, launchVelocity } from './world.js';
 import { createPlayer, stepPlayer, pushPlayer } from './player.js';
 import { gunners, SHOTS } from './gunners.js';
@@ -30,17 +32,20 @@ const turnTo = (from, to, most) => {
   return from + Math.max(-most, Math.min(most, gap));
 };
 
+let made = 0; // every enemy has its own number, so computers can agree on which one they mean
+
 export class Horde {
   constructor(map, nav, api) {
     this.map = map; this.nav = nav; this.api = api;
     this.list = []; this.shots = [];
     this.aimWait = 0;
+    this.follows = false; // true when another computer does the thinking
   }
   /** scale: { health, damage, speed } from waveSpec */
   add(kind, at, scale, lava = false) {
     const k = KINDS[kind], more = lava ? LAVA : { health: 1, damage: 1, speed: 1 };
     const e = {
-      kind, lava, body: { ...createPlayer(at), passesPads: false }, weight: k.weight, alive: true,
+      id: ++made, kind, lava, body: { ...createPlayer(at), passesPads: false }, weight: k.weight, alive: true,
       health: k.health * scale.health * more.health, damage: k.damage * scale.damage * more.damage, speed: k.speed * scale.speed * more.speed,
       facing: Math.random() * 6.28, appear: 0.5, flash: 0, phase: Math.random() * 6,
       act: 'chase', clock: 0, wait: 0.6 + Math.random(), weave: 1, weaveWait: 0,
@@ -61,16 +66,33 @@ export class Horde {
   centre(e) { return { x: e.body.x, y: e.body.y + KINDS[e.kind].tall * 0.6, z: e.body.z }; }
 
   step(dt, player, floor) {
+    this.lead(dt, [{ body: player, way: 0 }], floor);
+    this.harm(player);
+    this.stepShots(dt, player);
+    this.bury();
+  }
+  bury() { if (this.list.some((e) => !e.alive)) this.list = this.list.filter((e) => e.alive); }
+  /** Who an enemy is after: whoever is closest, but it doesn't change its mind all the time. */
+  preyOf(e, dt, team) {
+    if (team.length === 1) return (e.prey = team[0]);
+    e.preyWait = (e.preyWait ?? 0) - dt;
+    if (e.preyWait > 0 && team.includes(e.prey)) return e.prey;
+    e.preyWait = 1 + Math.random();
+    const far = (m) => Math.hypot(m.body.x - e.body.x, (m.body.y - e.body.y) * 2, m.body.z - e.body.z) * (m === e.prey ? 0.7 : 1);
+    return (e.prey = team.reduce((a, b) => (far(b) < far(a) ? b : a)));
+  }
+  /** Everything the enemies decide and do. team: the players they can go after, as { body, way }, where way is their number in nav.js. */
+  lead(dt, team, floor) {
     this.aimWait -= dt;
     if (this.aimWait <= 0) {
       this.aimWait = 0.2;
-      this.nav.aimAt(this.nav.locate(player.x, player.y, player.z, 5));
+      for (const { body: p, way } of team) this.nav.aimAt(this.nav.locate(p.x, p.y, p.z, 5), way);
     }
     for (const e of this.list) {
       if (!e.alive) continue;
       e.flash = Math.max(0, e.flash - dt);
       if (e.appear > 0) { e.appear -= dt; continue; }
-      const b = e.body;
+      const b = e.body, player = this.preyOf(e, dt, team).body;
       if (KINDS[e.kind].flies) {
         this.fly(e, dt, player, floor);
         if (b.y < floor) this.api.lost(e);
@@ -89,8 +111,20 @@ export class Horde {
       if (b.y < floor || (b.grounded && b.support?.hazard)) this.api.lost(e);
     }
     this.spread(dt);
-    this.stepShots(dt, player);
-    if (this.list.some((e) => !e.alive)) this.list = this.list.filter((e) => e.alive);
+  }
+  /** What touches this player: Zoomy's bite and Shieldy's bash. */
+  harm(player) {
+    for (const e of this.list) {
+      if (!e.alive || e.appear > 0) continue;
+      if (e.act === 'pounce') this.bite(e, player);
+      else if (e.act !== 'bash') e.got = false;
+      else if (e.clock >= 0.5 && !e.got) {
+        e.got = true;
+        const dx = player.x - e.body.x, dz = player.z - e.body.z, dist = Math.hypot(dx, dz);
+        const ahead = (dx * Math.sin(e.facing) + dz * Math.cos(e.facing)) / (dist || 1);
+        if (dist < 3.6 && Math.abs(player.y - e.body.y) < 2.2 && ahead > 0.5) this.api.hurt(e.damage, e.body, { burn: e.lava, shove: 15 });
+      }
+    }
   }
 
   // ---------- Getting around ----------
@@ -109,10 +143,11 @@ export class Horde {
   follow(e) {
     const { nav } = this, b = e.body;
     const here = nav.locate(b.x, b.y, b.z);
-    let link = here && nav.next[here.id];
+    const next = nav.ways?.[e.prey?.way ?? 0]?.next ?? nav.next;
+    let link = here && next[here.id];
     if (!link) return null;
     if (link.kind === 'walk') { // cut the corner if that is clear, and line up first if even the next step isn't
-      const after = nav.next[link.to.id];
+      const after = next[link.to.id];
       let to = link.to;
       if (after?.kind === 'walk' && nav.canWalk(b, after.to)) to = after.to;
       else if (!nav.canWalk(b, to) && flat(b, link.from) > 0.25) to = link.from;
@@ -143,10 +178,7 @@ export class Horde {
     const b = e.body, dist = flat(b, player), rise = player.y - b.y;
     this.look(e, dt, player);
     e.input = still;
-    if (!b.grounded || e.leap) {
-      if (e.act === 'pounce') this.bite(e, player);
-      return;
-    }
+    if (!b.grounded || e.leap) return;
     if (e.act === 'pounce') {
       e.act = 'chase';
       if (e.careful) { b.vx *= 0.1; b.vz *= 0.1; } // dig in instead of sliding off the edge
@@ -189,7 +221,7 @@ export class Horde {
       e.careful = !safe;
       const pace = safe ? Math.min(19, len / 0.4) : Math.min(12, dist / 0.55); // near an edge it lands on you, not past you
       pushPlayer(b, (dx / len) * pace - b.vx, 5.5 + Math.max(0, Math.min(4, rise * 2)), (dz / len) * pace - b.vz);
-      e.act = 'pounce'; e.wait = 0.9 + Math.random() * 0.5; e.bitten = false;
+      e.act = 'pounce'; e.wait = 0.9 + Math.random() * 0.5;
       this.api.sound('zoom', b);
       return;
     }
@@ -208,8 +240,8 @@ export class Horde {
     this.go(e, { x: dx, z: dz, slow: way.slow }, dt);
   }
   bite(e, player) {
-    if (e.bitten || !this.touching(e.body, player, 1.15)) return;
-    e.bitten = true;
+    if (e.got || !this.touching(e.body, player, 1.15)) return;
+    e.got = true;
     this.api.hurt(e.damage, e.body, { burn: e.lava });
     this.api.sound('bite', e.body);
     e.body.vx *= -0.5; e.body.vz *= -0.5;
@@ -271,10 +303,7 @@ export class Horde {
     if (e.act === 'bash') { // rears back, then shoves the shield forward
       if (e.clock < 0.5) this.facePlayer(e, player, dt * 0.6);
       else if (!e.bitten) {
-        e.bitten = true;
-        const dx = player.x - e.body.x, dz = player.z - e.body.z;
-        const ahead = (dx * Math.sin(e.facing) + dz * Math.cos(e.facing)) / (dist || 1);
-        if (dist < 3.6 && Math.abs(rise) < 2.2 && ahead > 0.5) this.api.hurt(e.damage, e.body, { burn: e.lava, shove: 15 });
+        e.bitten = true; // harm() sees to whoever is in front of it
         this.api.sound('bash', e.body);
       } else if (e.clock > 1) { e.act = 'chase'; e.wait = 0.9; }
       return;
@@ -322,19 +351,20 @@ export class Horde {
   }
   stepShots(dt, player) {
     for (const s of this.shots) {
-      if (s.health <= 0) { s.life = 0; continue; } // shot down: gone, without bursting
+      if (s.health <= 0) { s.life = 0; this.api.spent?.(s); continue; } // shot down: gone, without bursting
       s.life -= dt;
-      if (s.seek) this.home(s, dt, player);
+      const prey = s.prey?.body ?? player; // who it was meant for; it can still hit anyone in the way
+      if (s.seek) this.home(s, dt, prey);
       if (this.hitsWall(s, dt)) {
         s.life = 0; this.api.splash(s);
-        if (s.fuse) this.burst(s, player);
+        if (s.fuse) this.burst(s, prey);
         continue;
       }
       s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-      if (s.split && (s.life <= 0 || this.passed(s, player))) { s.life = 0; this.burst(s, player); continue; }
+      if (s.split && (s.life <= 0 || this.passed(s, prey))) { s.life = 0; this.burst(s, prey); continue; }
       const r = s.r ?? SHOTS.dart.r;
       if (flat(s, player) < 0.4 + r && s.y > player.y - r && s.y < player.y + player.height + r) {
-        s.life = 0;
+        s.life = 0; this.api.spent?.(s);
         this.api.hurt(s.damage, { x: s.x - s.vx, z: s.z - s.vz }, { burn: s.burn });
       }
     }
