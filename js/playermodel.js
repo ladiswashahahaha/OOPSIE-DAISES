@@ -6,11 +6,13 @@ import { PIXEL, Rack } from './gunmodels.js';
 import { START } from './guns.js';
 
 export const PLAYER = { white: '#ece6d8', under: '#3a3648', glove: '#4b4760', gold: '#f0b020', red: '#c41826', eye: '#ffc21a' };
-const { white, under, gold, red, eye } = PLAYER;
+/** The Oopsie, and the old bodies lying about in its world: the same machine, long after. */
+export const ROTTEN = { white: '#4a4458', under: '#2a2734', glove: '#2a2734', gold: '#7c1420', red: '#ece6d8', eye: '#ff1f3a' };
+export const DEAD = { white: '#8e8a94', under: '#33303c', glove: '#33303c', gold: '#5c5862', red: '#6e2a30', eye: '#1c1a22' };
 const ARM = [0.29, 0.29];
 
-let mould = null;
-function shape() {
+const moulds = new Map();
+function shape({ white, under, glove, gold, red, eye }) {
   const s = new Sculpt(44);
   const suit = { cell: 'ribbed', tint: under }, plate = { cell: 'bone', tint: white, section: SECTION.keel }, trim = { cell: 'plain', tint: gold };
   s.joint('hips', null, [0, 0.93, 0]);
@@ -50,7 +52,7 @@ function shape() {
   for (let i = 0; i < 11; i++) { // petals, swept back; the bottom ones are shorter so they clear the scarf
     const a = (i / 11) * Math.PI * 2, long = 0.13 + 0.055 * (0.5 + 0.5 * Math.cos(a));
     s.slab([[-0.018, 0], [0.018, 0], [0.043, long * 0.55], [0.028, long * 0.9], [0, long], [-0.028, long * 0.9], [-0.043, long * 0.55]], 0.02, {
-      cell: 'bone', tint: i % 2 ? white : '#d6cebf', at: [Math.sin(a) * 0.08, 0.02 + Math.cos(a) * 0.085, 0.045 - (i % 2) * 0.014], turn: [0, 0, -a], tip: -0.5, peak: 0.01, bevel: 0.1, shade: [0.85, 1],
+      cell: 'bone', tint: i % 2 ? white : new THREE.Color(white).multiplyScalar(0.8), at: [Math.sin(a) * 0.08, 0.02 + Math.cos(a) * 0.085, 0.045 - (i % 2) * 0.014], turn: [0, 0, -a], tip: -0.5, peak: 0.01, bevel: 0.1, shade: [0.85, 1],
     });
   }
   s.limb([0, 0.02, 0.07], [0, 0.02, 0.125], [[0, 0.17, 0.17], [0.6, 0.165, 0.165], [1, 0.1, 0.1]], { ...trim, section: SECTION.round });
@@ -66,7 +68,7 @@ function shape() {
     s.joint('fore' + n, 'arm' + n, [0, -ARM[0], 0]);
     s.loft([[0.03, 0.075, 0.075], [-0.25, 0.055, 0.055]], { cell: 'sinew', tint: under });
     s.loft([[-0.02, 0.07, 0.07], [-0.1, 0.105, 0.11], [-0.22, 0.09, 0.095], [-0.235, 0.12, 0.125]], plate);
-    s.loft([[-0.225, 0.06, 0.07], [-0.29, 0.075, 0.09], [-0.34, 0.05, 0.065]], { cell: 'cloth', tint: PLAYER.glove });
+    s.loft([[-0.225, 0.06, 0.07], [-0.29, 0.075, 0.09], [-0.34, 0.05, 0.065]], { cell: 'cloth', tint: glove });
   });
   s.joint('gun', 'body', [-0.12, 0.3, 0.3], [0, Math.PI, 0]);
   return s.finish();
@@ -76,12 +78,16 @@ const GUN_SIZE = 0.85;
 const at = new THREE.Vector3(), pole = new THREE.Vector3(), loose = new THREE.Quaternion(), angle = new THREE.Euler();
 
 export class PlayerFigure {
-  constructor(gunSheet) {
-    Object.assign(this, (mould ??= shape())(skin({ rim: '#6a6488' })));
+  /** gunSheet: null for empty hands, for good. colours: PLAYER, or one of its sad relatives. */
+  constructor(gunSheet, colours = PLAYER, paint = skin({ rim: '#6a6488' })) {
+    if (!moulds.has(colours)) moulds.set(colours, shape(colours));
+    Object.assign(this, moulds.get(colours)(paint));
     this.root.rotation.order = 'YXZ';
-    this.rack = new Rack(gunSheet, this.joints.gun);
-    this.guns = this.rack.guns;
-    this.rack.equip(START);
+    if (gunSheet) {
+      this.rack = new Rack(gunSheet, this.joints.gun);
+      this.guns = this.rack.guns;
+      this.rack.equip(START);
+    }
     this.joints.gun.scale.setScalar(GUN_SIZE);
     this.stride = 0; this.air = 0; this.low = 0; this.go = 0; this.ahead = 0; this.aside = 0; this.flap = 0;
   }
@@ -119,6 +125,8 @@ export class PlayerFigure {
     bend(j.scarf, this.flap * 0.75 + wave * 0.05, 0, wave * 0.08);
     bend(j.scarfEnd, this.flap * 0.25 + Math.sin(time * (3 + this.flap * 7) - 1.2) * (0.08 + this.flap * 0.18), 0, 0);
 
+    this.material.userData.pulse && (this.material.userData.pulse.value = down ? Math.max(0, 1 - down * 1.4) : 1 + breath * 0.1);
+    if (!this.guns) return;
     // Both hands on the gun, wherever it points.
     const g = this.guns[gun];
     this.guns.forEach((other, i) => { other.model.visible = i === gun && armed > 0.5; });
@@ -134,6 +142,5 @@ export class PlayerFigure {
       j['arm' + n].quaternion.slerp(loose.setFromEuler(angle.set(0.08 + breath * 0.02, 0, (0.42 + breath * 0.015) * side)), 1 - armed);
       j['fore' + n].quaternion.slerp(loose.setFromEuler(angle.set(-0.5, 0, -0.12 * side)), 1 - armed);
     }
-    this.material.userData.pulse.value = down ? Math.max(0, 1 - down * 1.4) : 1 + breath * 0.1;
   }
 }

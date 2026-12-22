@@ -16,6 +16,9 @@ export const SHOTS = {
   orb: { speed: 10, r: 0.75, life: 2.1, health: 20, split: { into: 'shard', count: 10 }, fuse: 7 },
   shard: { speed: 12, r: 0.38, life: 0.45, split: { into: 'bit', count: 3 } },
   bit: { speed: 13, r: 0.26, life: 2.4 },
+  petal: { speed: 13, r: 0.27, life: 3 },   // these three are The Oopsie's
+  pellet: { speed: 23, r: 0.24, life: 2 },
+  thorn: { speed: 36, r: 0.36, life: 2 },
 };
 const MOST_SHOTS = 500;
 const COMMIT = 3.5;       // a seeker this close stops turning, so a late sidestep always works

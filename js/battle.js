@@ -9,6 +9,10 @@ import { buildLavaPit } from './lavapit.js';
 import { Devourer } from './devourer.js';
 import { DevourerView } from './devourermodel.js';
 import { buildAcidWell } from './acidwell.js';
+import { Oopsie } from './oopsie.js';
+import { OopsieView } from './oopsiemodel.js';
+import { Nightmare, NIGHTMARE, corrupt } from './nightmare.js';
+import { NightmareView } from './nightmareview.js';
 import { generateMap } from './mapgen.js';
 import { randomSeedName } from './rng.js';
 import { pushPlayer, boostPlayer } from './player.js';
@@ -27,11 +31,14 @@ const GORE = {
 const EMBERS = ['#ff5a1f', '#ffd23f', '#3a1a1c'];
 const ACID = ['#7dff2a', '#d8ff5a', '#1c3a12'];
 const RUBBLE = ['#77748a', '#5b586e', '#3b3849', '#8d86a8'];
+const ROT = ['#c41826', '#15121b', '#ece6d8'];
 const PLATES = ['#8d8aa0', '#5b586e', '#ffb13d'];
 // Everything that differs between the bosses. Which one comes when is in waves.js.
 export const BOSSES = {
   demolisher: { name: 'THE DEMOLISHER', line: 'An unfortunate amount of machinery.', sign: 'Something is down there', beaten: 'DEMOLISHED', Fight: Demolisher, View: DemolisherView, arena: buildLavaPit },
   devourer: { name: 'THE DEVOURER', line: 'It has already eaten the stairs.', sign: 'Something is hungry', beaten: 'INDIGESTION', Fight: Devourer, View: DevourerView, arena: buildAcidWell },
+  // The secret one never takes a wave's turn: nightmare.js brings it in, and makes its arena out of the map you are on.
+  oopsie: { name: 'THE OOPSIE', line: 'It grew here first.', beaten: 'FORGIVEN', Fight: Oopsie, View: OopsieView, arena: () => corrupt(generateMap('Oopsie')) },
 };
 
 export class Battle {
@@ -40,8 +47,13 @@ export class Battle {
     this.effects = effects; this.game = game;
     this.view = new HordeView(scene); this.bossViews = Object.fromEntries(Object.entries(BOSSES).map(([kind, b]) => [kind, new b.View(scene, tiles)]));
     this.on = false; this.horde = null; this.boss = null; this.returned = new Returned();
+    this.dream = new Nightmare(this, game); this.dreamView = new NightmareView(scene);
     this.api = {
-      hurt: (...a) => game.hurt(...a),
+      hurt: (...a) => { game.hurt(...a); this.dream.struck(); },
+      fire: (look, from, dir, damage) => this.horde.fire({ damage }, look, from, dir),
+      clash: (boss) => game.struck(boss, PARRY.damage.shots, false, boss.centre()),
+      say: (...a) => this.dream.voice.say(...a),
+      clearShots: () => this.clearShots(),
       shake: (n) => game.shake(n),
       announce: (text) => game.announce(text),
       sound: (name, at) => game.play(name, at),
@@ -79,15 +91,18 @@ export class Battle {
     this.calm(1.5);
   }
   stop() {
-    this.on = false; this.horde = null; this.boss = null; this.queue = [];
+    this.on = false; this.phase = null; this.horde = null; this.boss = null; this.queue = [];
     this.view.clear(); for (const v of Object.values(this.bossViews)) v.update(null, 0, 0);
     this.returned.list = []; this.effects.showReturned([]);
-    this.game.fade(false);
+    this.dream.clear(); this.dreamView.clear();
+    this.game.fade(false); this.game.blackout(false); this.game.white(false);
   }
+  clearShots() { this.horde.shots = []; this.returned.list = []; this.effects.clearWarnings(); }
+  freshArena(kind) { return BOSSES[kind].arena(); }
   /** Called for every new arena. */
   arrive(map) {
     this.map = map;
-    this.sparks = map.sea === 'acid' ? ACID : EMBERS;
+    this.sparks = map.dream ? ROT : map.sea === 'acid' ? ACID : EMBERS;
     this.nav = map.nav ??= new Nav(map);
     this.horde = new Horde(map, this.nav, this.api);
     this.boss = null; this.queue = []; this.returned.list = [];
@@ -113,10 +128,23 @@ export class Battle {
   waveDone() {
     this.cleared++; this.wave++;
     this.game.play('clear');
+    if (Math.random() < NIGHTMARE.chance) { this.phase = 'dream'; this.dream.begin(); } else this.carryOn();
+  }
+  /** On to the next wave, or the Garden first. */
+  carryOn() {
     this.calm(CALM);
     this.game.cleared?.(this.wave - 1);
   }
+  /** Straight into the nightmare, from the Index. */
+  startNightmare(map) { this.start(1, map); this.phase = 'dream'; this.dream.begin(true); }
   bossBeaten() {
+    if (this.dream.phase) { // the boss stays: it lies there until you wake up
+      this.kills++;
+      this.game.title(BOSSES.oopsie.beaten, 'You can wake up now');
+      this.dream.beaten();
+      this.game.defeated('oopsie');
+      return;
+    }
     this.boss = null;
     this.kills++;
     this.game.defeated(this.spec.bossKind);
@@ -131,6 +159,7 @@ export class Battle {
     const player = this.game.player();
     if (player.grounded && !player.support?.hazard) Object.assign(this.footing, { x: player.x, y: player.y, z: player.z });
     this.timer -= dt;
+    if (this.phase === 'dream') { this.dream.step(dt); if (this.phase !== 'dream' || this.dream.holds) return; }
     if (this.phase === 'calm' && this.timer <= 0) this.begin();
     if (this.phase === 'dark' && this.timer <= 0) {
       this.game.enter(this.spec.boss ? BOSSES[this.spec.bossKind].arena() : generateMap(randomSeedName()));
@@ -199,13 +228,15 @@ export class Battle {
 
   // ---------- What the guns need (the practice daisies offer the same) ----------
   get list() { return this.horde?.list ?? []; }
+  /** What a parried shot looks for: every enemy, and a boss small enough to miss. */
+  get marks() { return this.boss?.small && this.boss.alive ? [...this.list, this.boss] : this.list; }
   hit(o, d, far, withShots) {
     const a = this.horde.hit(o, d, far, withShots), b = this.boss?.hit(o, d, a?.t ?? far);
     return b ?? a;
   }
   /** The air blaster went off: some bosses care. */
   airBlast(from, aim) { this.boss?.airBlast?.(from, aim); }
-  centre(t) { if (t.boss || t.look) return t; return t === this.boss ? t.place({ x: 0, y: 14, z: 7 }) : this.horde.centre(t); }
+  centre(t) { if (t.boss || t.look) return t; if (t.centre) return t.centre(); return t === this.boss ? t.place({ x: 0, y: 14, z: 7 }) : this.horde.centre(t); }
   damage(t, amount) {
     if (t.boss) return t.boss.damage(amount, t); // one part of a boss
     if (t === this.boss) return t.damage(amount);
@@ -228,9 +259,12 @@ export class Battle {
   }
 
   // ---------- Punched and parried ----------
+  echoes = 0; // how many smaller shots follow each one you send back
   /** Knocks back every enemy shot in reach of the fist, whoever fired it. Returns the ones it caught. */
   parry(eye, aim) {
-    const caught = this.returned.catch([[this.horde, 'shots'], [this.boss, 'bolts'], [this.boss, 'blobs']], this, this.map.solids, eye, aim);
+    const caught = this.returned.catch([[this.horde, 'shots'], [this.boss, 'bolts'], [this.boss, 'blobs']], this, this.map.solids, eye, aim, this.echoes);
+    const blade = this.boss?.parried?.(eye, aim);
+    if (blade) caught.push(blade);
     for (const s of caught) if (s.to) this.effects.unwarn(s.to); // nothing will land there any more
     return caught;
   }
@@ -252,8 +286,9 @@ export class Battle {
   update(dt, time) {
     this.effects.showReturned(this.returned.list, dt);
     this.view.update(this.horde, dt, time);
+    this.dreamView.update(this.dream, dt, time);
     for (const [kind, v] of Object.entries(this.bossViews)) v.update(this.map.boss === kind ? this.boss : null, dt, time);
-    if (this.boss && this.boss.up < 1 && this.boss.state !== 'hidden') { // boiling lava while it moves
+    if (this.boss && this.map.boss !== 'oopsie' && this.boss.up < 1 && this.boss.state !== 'hidden') { // boiling lava while it moves
       for (let i = 0; i < 3; i++) {
         const a = Math.random() * 6.28, r = 6 + Math.random() * 8;
         this.effects.burst({ x: this.boss.x + Math.cos(a) * r, y: this.map.lavaLevel, z: this.boss.z + Math.sin(a) * r }, EMBERS, 1, 13, 4);

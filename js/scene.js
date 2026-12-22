@@ -6,6 +6,7 @@ export const LAVA_LEVEL = -60;
 const HAZE = '#54151d';
 const MOODS = {
   lava: { haze: HAZE, middle: '#5f1d3c', sunTop: '#ffbc62', sunLow: '#e13831', glow: '#a03f27', below: '#ff6a3c', sun: '#ffc591', ember: '#ffad59' },
+  void: { haze: '#1b1a22', middle: '#0d0c13', sunTop: '#050408', sunLow: '#020203', glow: '#8d8a9c', below: '#3a3946', sun: '#a9abc0', ember: '#e8e6f0', sea: '#24232d', lamps: '#24232c' }, // the nightmare
   acid: { haze: '#23481a', middle: '#123a2c', sunTop: '#f0ffb0', sunLow: '#6fae2a', glow: '#3f6a22', below: '#8dff4a', sun: '#e6ffc8', ember: '#a8ff59' },
 };
 
@@ -76,14 +77,15 @@ export function createBackdrop(scene, tiles) {
   scene.add(sun);
 
   const flow = (tile) => { const m = tiles[tile].map.clone(); m.wrapS = m.wrapT = THREE.MirroredRepeatWrapping; m.repeat.set(120, 120); return m; };
-  const seas = { lava: flow('lava'), acid: flow('acid') };
+  const seas = { lava: flow('lava'), acid: flow('acid') }, windows = new THREE.MeshBasicMaterial({ color: '#ffa040' });
+  seas.void = seas.lava;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: seas.lava }));
   sea.position.y = LAVA_LEVEL;
   scene.add(sea);
 
   const far = buildSurfaces(farIslands());
   for (const [tile, geometry] of Object.entries(far)) {
-    const material = tile === 'glow' ? new THREE.MeshBasicMaterial({ color: '#ffa040' }) : tiles[tile].clone();
+    const material = tile === 'glow' ? windows : tiles[tile].clone();
     material.vertexColors = tile !== 'glow';
     scene.add(new THREE.Mesh(geometry, material));
   }
@@ -110,11 +112,11 @@ export function createBackdrop(scene, tiles) {
   scene.add(sparks);
   return {
     sky, sun,
-    /** kind: 'lava' or 'acid'. Changes the light and the sky along with it. */
+    /** kind: 'lava', 'acid' or 'void'. Changes the light and the sky along with it. */
     setSea(y, kind = 'lava') {
       const mood = MOODS[kind];
       sea.position.y = y;
-      sea.material.map = seas[kind];
+      sea.material.map = seas[kind]; sea.material.color.set(mood.sea ?? '#ffffff'); windows.color.set(mood.lamps ?? '#ffa040');
       for (const name of Object.keys(light)) light[name].value.set(mood[name]);
       scene.fog.color.set(mood.haze); ambient.groundColor.set(mood.below); sun.color.set(mood.sun); drift.colour.value.set(mood.ember);
     },
@@ -130,10 +132,11 @@ export function buildArena(map, tiles) {
   const group = new THREE.Group();
   const own = []; // things made just for this map, thrown away with it
   const keep = (thing) => { own.push(thing); return thing; };
-  const glowAmber = keep(new THREE.MeshBasicMaterial({ color: '#ffa040' }));
+  const dead = map.sea === 'void'; // the nightmare: every lamp is out and the lava has gone cold
+  const glowAmber = keep(new THREE.MeshBasicMaterial({ color: dead ? '#24232c' : '#ffa040' }));
   for (const [tile, geometry] of Object.entries(buildSurfaces(map.slabs ? { ...map, solids: map.solids.filter((s) => !s.slab), pads: [] } : map))) {
     let material = glowAmber;
-    if (tile !== 'glow') { material = keep(tiles[tile].clone()); material.vertexColors = true; }
+    if (tile !== 'glow') { material = keep(tiles[tile].clone()); material.vertexColors = true; if (dead && tile === 'lava') material.color.set('#3a3946'); }
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = tile !== 'lava' && tile !== 'glow'; mesh.receiveShadow = true;
     group.add(mesh);
@@ -180,7 +183,7 @@ export function buildArena(map, tiles) {
   });
   // Lava pouring off the islands into the sea below.
   const falling = keep(tiles.lava.map.clone());
-  const fallMaterial = keep(new THREE.MeshBasicMaterial({ map: falling, side: THREE.DoubleSide }));
+  const fallMaterial = keep(new THREE.MeshBasicMaterial({ map: falling, side: THREE.DoubleSide, color: dead ? '#3a3946' : '#ffffff' }));
   for (const f of map.falls ?? []) {
     const tall = f.y - LAVA_LEVEL;
     const sheet = new THREE.PlaneGeometry(f.width, tall).translate(0, -tall / 2, 0);
@@ -190,6 +193,13 @@ export function buildArena(map, tiles) {
     mesh.position.set(f.x + f.dx * 0.25, f.y + 0.05, f.z + f.dz * 0.25);
     mesh.rotation.y = Math.atan2(f.dx, f.dz);
     group.add(mesh);
+  }
+
+  if (map.dream) { // the same place again, upside down in the sky
+    const above = group.clone();
+    above.traverse((o) => { o.castShadow = o.receiveShadow = false; });
+    above.scale.y = -1; above.position.y = 78; above.rotation.y = 0.35;
+    group.add(above);
   }
 
   return {

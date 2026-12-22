@@ -17,7 +17,7 @@ export const PARRY = {
   stop: 0.26,                 // the pause
   heal: 100,                  // health you get back, once per punch; 100 is all of it
   speed: 95,                  // metres per second on the way back
-  damage: { shots: 130, bolts: 130, blobs: 260 }, splash: 4,
+  damage: { shots: 130, bolts: 130, blobs: 260 }, splash: 4, echo: 0.5,
   assist: 0.96,               // cosine of how far from the crosshair an enemy can be and still be aimed at
 };
 
@@ -104,24 +104,32 @@ export function punchHits(foes, solids, eye, aim, longer = 1) {
 export class Returned {
   constructor() { this.list = []; }
   /** Takes every shot in reach out of the lists it flies in. lists: [[owner, 'shots'], ...] */
-  catch(lists, foes, solids, eye, aim) {
+  catch(lists, foes, solids, eye, aim, echoes = 0) {
     const caught = [];
     for (const [owner, key] of lists) {
       const mine = (owner?.[key] ?? []).filter((s) => reachable(solids, eye, aim, s, PARRY.reach));
       if (!mine.length) continue;
       owner[key] = owner[key].filter((s) => !mine.includes(s));
       caught.push(...mine);
-      for (const s of mine) this.send(s, PARRY.damage[key], foes, solids, eye, aim);
+      for (const s of mine) {
+        this.send(s, PARRY.damage[key], foes, solids, eye, aim);
+        for (let i = 0; i < echoes; i++) { // the Torn Scarf: smaller ones that fan out, then find the same enemy
+          const a = (i % 2 ? -1 : 1) * 0.12 * (1 + (i >> 1)), c = Math.cos(a), n = Math.sin(a), to = this.list.at(-1 - i).target;
+          this.send({ ...s }, PARRY.damage[key] * PARRY.echo, foes, solids, eye, { x: aim.x * c + aim.z * n, y: aim.y, z: aim.z * c - aim.x * n });
+          this.list.at(-1).target ??= to;
+        }
+      }
     }
     return caught;
   }
   /** Off to whatever is under the crosshair, or the enemy closest to it. */
   send(shot, damage, foes, solids, eye, aim) {
     const wall = raycast(solids, eye, aim, 200), straight = foes.hit(eye, aim, wall?.t ?? 200);
-    let target = foes.list.includes(straight?.target) ? straight.target : null;
+    const marks = foes.marks ?? foes.list;
+    let target = marks.includes(straight?.target) ? straight.target : null;
     if (!straight) {
       let best = PARRY.assist;
-      for (const e of foes.list) {
+      for (const e of marks) {
         const to = minus(foes.centre(e), eye), far = size(to), dir = over(to, far), k = dot(dir, aim);
         if (e.alive && k > best && !raycast(solids, eye, dir, far)) { best = k; target = e; }
       }

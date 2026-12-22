@@ -64,9 +64,9 @@ function paint() {
  * The paint for one figure. Set userData.flash (0 to 1) to make it light up when hit.
  * clear: parts closer to your eyes than this many metres dissolve, so nobody can blind you.
  */
-export function skin({ lava = false, rim = '#6a5a90', clear = 1 } = {}) {
+export function skin({ lava = false, rim = '#6a5a90', clear = 1, crack = '#ff7e24' } = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const own = { paint: { value: paint() }, flash: { value: 0 }, lava: { value: +lava }, rim: { value: new THREE.Color(lava ? '#7a1804' : rim) }, pulse: { value: 1 }, clear: { value: clear } };
+  const own = { paint: { value: paint() }, flash: { value: 0 }, lava: { value: +lava }, rim: { value: new THREE.Color(lava && rim === '#6a5a90' ? '#7a1804' : rim) }, crack: { value: new THREE.Color(crack) }, pulse: { value: 1 }, clear: { value: clear } };
   m.userData = { flash: own.flash, pulse: own.pulse };
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
@@ -74,7 +74,7 @@ export function skin({ lava = false, rim = '#6a5a90', clear = 1 } = {}) {
       .replace('#include <common>', '#include <common>\nattribute vec2 px; attribute vec4 cell; attribute float glow; varying vec2 vPx; varying vec4 vCell; varying float vGlow;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPx = px; vCell = cell; vGlow = glow;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D paint; uniform float flash, lava, pulse, clear; uniform vec3 rim; varying vec2 vPx; varying vec4 vCell; varying float vGlow; float cracked;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D paint; uniform float flash, lava, pulse, clear; uniform vec3 rim, crack; varying vec2 vPx; varying vec4 vCell; varying float vGlow; float cracked;')
       .replace('#include <color_fragment>', `
         if (vViewPosition.z < clear) { // a checkerboard of holes, denser the closer it is
           vec2 q = mod(gl_FragCoord.xy, 2.);
@@ -94,8 +94,8 @@ export function skin({ lava = false, rim = '#6a5a90', clear = 1 } = {}) {
       .replace('#include <emissivemap_fragment>', `
         float facing = 1. - abs(dot(normal, normalize(vViewPosition)));
         totalEmissiveRadiance += rim * facing * facing * facing * .5;
-        totalEmissiveRadiance += mix(vColor.rgb, vec3(1., .22, .02), lava) * vGlow * pulse * (.8 + .3 * worn);
-        totalEmissiveRadiance += vec3(1., .2, .015) * cracked * 1.1 + vec3(flash);`);
+        totalEmissiveRadiance += mix(vColor.rgb, crack, lava) * vGlow * pulse * (.8 + .3 * worn);
+        totalEmissiveRadiance += crack * cracked * 1.1 + vec3(flash);`);
   };
   m.customProgramCacheKey = () => 'sculpt';
   return m;
