@@ -159,9 +159,8 @@ export class Bestiary {
       card.addEventListener('click', () => { this.chosen = entry; this.fill(); });
       const cell = document.createElement('div');
       cell.append(card);
-      if (entry.boss) { // you can always fight it, also before its page is open
-        const go = Object.assign(document.createElement('button'), { className: 'fight', textContent: 'Fight the boss' });
-        go.title = entry.secret ? 'Straight back into the dark. Nothing is lost if you lose.' : `Starts at wave ${entry.seen}. Doesn't count for your best.`;
+      if (entry.boss) { // locked until you've beaten it once in a run: see fill()
+        const go = Object.assign(document.createElement('button'), { className: 'fight' });
         go.addEventListener('click', () => this.fight(entry.secret ? entry.kind : entry.seen));
         cell.append(go);
       }
@@ -177,6 +176,12 @@ export class Bestiary {
       const card = this.cards[i], open = progress.unlocked(entry.kind), [, name, note] = card.children;
       card.classList.toggle('locked', !open);
       card.parentElement.hidden = !!entry.secret && !open;
+      const go = card.parentElement.querySelector('.fight');
+      if (go) {
+        go.disabled = !open;
+        go.textContent = open ? 'Fight the boss' : 'Locked';
+        go.title = !open ? `Reach wave ${entry.seen} and beat it first.` : entry.secret ? 'Straight back into the dark. Nothing is lost if you lose.' : `Starts at wave ${entry.seen}. Doesn't count for your best.`;
+      }
       card.setAttribute('aria-pressed', entry === this.chosen);
       name.textContent = this.label(entry);
       note.textContent = open ? `${progress.counts[entry.kind]} defeated` : `${progress.counts[entry.kind]} / ${progress.goals[entry.kind]}`;
@@ -192,7 +197,7 @@ export class Bestiary {
       facts.push(['Defeated', progress.counts[entry.kind]]);
     }
     $('entryfacts').replaceChildren(...facts.flatMap(([k, v]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: v })]));
-    const text = open ? [entry.about, entry.does, entry.beat] : [entry.boss ? 'Defeat it once to unlock this page.' : `Defeat ${left} more to unlock this page.`];
+    const text = open ? [entry.about, entry.does, entry.beat] : [entry.boss ? `Reach wave ${entry.seen} and beat it. That unlocks this page, and lets you fight it again whenever you like.` : `Defeat ${left} more to unlock this page.`];
     $('entrytext').replaceChildren(...text.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
   }
   /** Every frame while the Index is open. */

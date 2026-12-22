@@ -20,6 +20,7 @@ import { randomSeedName } from './rng.js';
 import { pushPlayer, boostPlayer } from './player.js';
 import { Nav } from './nav.js';
 import { Returned, PARRY } from './punch.js';
+import { traceable } from './retro.js';
 
 const CALM = 4;          // seconds between waves
 const FADE = 0.45;       // seconds to go dark before moving to another arena
@@ -51,6 +52,7 @@ export class Battle {
   constructor(scene, tiles, effects, game) {
     this.effects = effects; this.game = game;
     this.view = new HordeView(scene); this.bossViews = Object.fromEntries(Object.entries(BOSSES).map(([kind, b]) => [kind, new b.View(scene, tiles)]));
+    for (const kind of ['demolisher', 'devourer']) traceable(this.bossViews[kind]); // not The Oopsie: he is meant to vanish
     this.on = false; this.horde = null; this.boss = null; this.returned = new Returned();
     this.dream = new Nightmare(this, game); this.dreamView = new NightmareView(scene);
     this.link = null;    // to the other computers, when playing with friends
