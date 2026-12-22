@@ -86,6 +86,15 @@ const GEAR = {
     s.limb([0.1, -0.02, 0], [0.17, 0.02, 0], [[0, 0.03, 0.03], [1, 0.03, 0.03]], trim);
     s.limb([0.16, 0.02, 0], [0.25, 0.05, 0], [[0, 0.05, 0.05], [0.5, 0.095, 0.095], [1, 0.03, 0.03]], { cell: 'cloth', tint: red, section: SECTION.round }); // the squeeze bulb
   },
+  whatsapp(s) { // a flat green bottle in the shape of a speech bubble, with a white bubble for a label
+    s.loft([[-0.17, 0.2, 0.1], [-0.13, 0.29, 0.13], [0.03, 0.29, 0.13], [0.075, 0.2, 0.1]], { cell: 'plain', tint: '#1fa855', glow: 0.35 });
+    s.slab([[-0.02, 0], [0.09, 0.02], [0.1, -0.1]], 0.05, { cell: 'plain', tint: '#1fa855', glow: 0.35, at: [0.04, -0.14, 0] }); // the bubble's tail
+    s.slab([[-0.09, -0.05], [0.09, -0.05], [0.09, 0.05], [-0.09, 0.05]], 0.016, { cell: 'plain', tint: '#ffffff', glow: 0.35, at: [0, -0.045, 0.07] });
+    for (const x of [-0.05, 0, 0.05]) s.box([0.026, 0.026, 0.014], { cell: 'plain', tint: '#17131d', at: [x, -0.045, 0.084] }); // someone is typing
+    s.limb([0, 0.07, 0], [0, 0.115, 0], [[0, 0.09, 0.09], [1, 0.08, 0.08]], { ...trim, section: SECTION.round });
+    s.loft([[0.115, 0.13, 0.1], [0.19, 0.11, 0.08]], { cell: 'plain', tint: '#ece6d8' }); // the cap you press
+    s.limb([0, 0.155, 0.03], [0, 0.155, 0.065], [[0, 0.03, 0.03], [1, 0.02, 0.02]], metal);
+  },
   bee(s) {
     s.limb([0, 0, -0.16], [0, 0.01, 0.1], [[0, 0.05, 0.05], [0.3, 0.14, 0.14], [0.75, 0.15, 0.15], [1, 0.1, 0.1]], { cell: 'plain', tint: '#ffc21a', section: SECTION.round });
     for (const z of [-0.09, -0.02]) s.limb([0, 0.002, z], [0, 0.004, z + 0.03], [[0, 0.156, 0.156], [1, 0.16, 0.16]], { cell: 'plain', tint: '#17131d', section: SECTION.round });
@@ -166,7 +175,7 @@ export function buildGear(id) {
   root.userData.material = material;
   return root;
 }
-export const FLOATS = new Set(['perfume', 'bee', 'petals']);
+export const FLOATS = new Set(['perfume', 'whatsapp', 'bee', 'petals']);
 
 /** Everything that can grow on one PlayerFigure. set(levels) shows what has been picked. */
 export class Outfit {
