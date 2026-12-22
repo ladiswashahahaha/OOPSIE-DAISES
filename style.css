@@ -317,3 +317,12 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 .crate small { display: block; font-size: 14px; line-height: 1.1; color: var(--quiet); } .crate b { display: block; font-size: 17px; line-height: 1; } .crate:is([aria-pressed="true"], .taken, :hover:not(:disabled)) small { color: inherit; }
 #gardenswap .explain { margin-top: auto; } #gardenswap .explain:not(.empty) { padding: 4px 14px 12px; } #gardenswap .explain h3 { font-size: 20px; } #gardenswap .explain p { font-size: 16px; line-height: 1.05; }
 #gardenswap .explain dl { font-size: 14px; line-height: 1.15; margin: 3px 0; gap: 0 6px; } #gardenswap .explain dd b { color: inherit; } #gardenswap .explain .asleep { color: #a5121c; }
+
+/* The gardener from Tel Aviv: he stands in the corner (drawn by garden.js), and this is where you press him */
+#gardener, #gardener:hover { position: absolute; z-index: 1; right: -4px; bottom: -8px; width: 104px; height: 122px; padding: 0; border: 0; border-image: none; } #gardener:active:not(:disabled) { translate: none; }
+#gardensays { position: absolute; z-index: 2; right: 96px; bottom: 58px; width: max-content; max-width: 236px; padding: 7px 13px 9px; font: 21px/1 var(--funny); color: var(--pencil); background: var(--text); box-shadow: 0 3px var(--ink), 0 -3px var(--ink), 3px 0 var(--ink), -3px 0 var(--ink); pointer-events: none; }
+#gardensays::after { content: ""; position: absolute; right: -15px; bottom: 12px; border: 9px solid transparent; border-right: 0; border-left: 15px solid var(--text); }
+#gardenbody:has(> .explain:not(.empty)) #gardensays { right: 4px; bottom: 122px; } #gardenbody:has(> .explain:not(.empty)) #gardensays::after { right: 44px; bottom: -14px; border: 9px solid transparent; border-bottom: 0; border-top: 15px solid var(--text); }
+/* What he says in the opening scene */
+#sceneline { position: absolute; left: 10vw; right: 10vw; bottom: 0; height: 11vh; display: grid; place-items: center; z-index: 1; text-align: center; font: calc(34px * var(--ui))/1.1 var(--funny); color: #fff; text-shadow: 0 0 3px #000, 3px 3px 0 #000; }
+#join { position: absolute; z-index: 1; right: 3vw; bottom: 3.6vh; font-size: calc(24px * var(--ui)); font-weight: 700; color: var(--yolk); }
