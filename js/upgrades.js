@@ -124,7 +124,7 @@ export const MODS = [
   mod(1, 'quickhands', 'Shell Rack', 3, 'Spare ammo on the side, for quicker reloads.', (g, l) => { g.reload *= 0.82 ** l; }, (g) => [['Reload time', seconds(g.reload)]]),
   mod(1, 'pepper', 'Ghost Pepper', 3, 'Shots that set enemies on fire. Bosses too.', (g, l, plain) => { g.burn = { dps: (plain.burn?.dps ?? 10) + 8 * l, time: 3 }; }, (g) => [['Fire damage', g.burn ? `${g.burn.dps} per second` : 'none']]),
   mod(1, 'choke', 'Long Stem', 2, 'A tighter spread, so far away enemies feel it too.', (g, l) => { g.spread *= 0.72 ** l; g.damage *= 1 + 0.06 * l; }, (g, plain) => [['Spread', percent(g.spread / plain.spread).slice(1)], ['Damage per pellet', g.damage.toFixed(1)]]),
-  mod(1, 'tube', 'Deep Pockets', 2, 'Room for more ammo.', (g, l) => { g.clip += 2 * l; }, (g) => [['Shots before a reload', g.clip]]),
+  mod(1, 'tube', 'Deep Pockets', 2, 'Room for more ammo.', (g, l, plain) => { g.clip += Math.max(2, Math.round(plain.clip / 5)) * l; }, (g) => [['Shots before a reload', g.clip]]),
 
   mod(2, 'tank', 'Extra Lung', 2, 'One more charge.', (g, l) => { g.clip += l; }, (g) => [['Charges', g.clip]]),
   mod(2, 'coil', 'Deep Breath', 3, 'Charges come back faster.', (g, l) => { g.air.refillGround *= 0.87 ** l; g.air.refillAir *= 0.87 ** l; }, (g) => [['Refill in the air', seconds(g.air.refillAir)], ['Refill on the ground', seconds(g.air.refillGround)]]),

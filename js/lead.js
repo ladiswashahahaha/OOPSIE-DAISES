@@ -21,9 +21,9 @@ export class Lead {
   /** Someone is still standing. Someone in the Garden will be back, so then there is still hope. */
   get hope() { return this.everyone.some((m) => m.state === 'up' || m.state === 'garden'); }
   get out() { return !this.coop.you.up; }
-  /** The next wave waits for whoever is still in the Garden, though not for ever. */
+  /** The next wave waits for whoever is still in the Garden or watching the opening scene, though not for ever. */
   get waiting() {
-    if (!this.everyone.some((m) => m.state === 'garden')) { this.patience = 0; return false; }
+    if (!this.everyone.some((m) => m.state === 'garden' || m.now?.c)) { this.patience = 0; return false; }
     if (!this.patience && this.everyone.some((m) => m.up)) this.patience = this.coop.clock() + 60;
     return !this.patience || this.coop.clock() < this.patience;
   }

@@ -27,7 +27,7 @@ export class Crew {
     // Flowers, jars and mushrooms are the exception: those work on everybody.
     this.arsenal = new Arsenal({
       foes: () => game.battle, solids: game.solids, player: game.player, floor: game.floor, guest: game.guest,
-      strike: nothing, shove: nothing, landed: nothing,
+      strike: nothing, shove: nothing, nudge: nothing, landed: nothing,
       sound: (name, at) => game.battle.game.play(name, at),
       burst: (...a) => game.effects.burst(...a), boom: (...a) => game.ring(...a),
       gadgets: { grace: 0, clear: (a, b) => real.clear(a, b), blast: nothing, ignite: nothing, chill: (e, n) => { if (!game.guest()) real.chill(e, n); }, mark: (e, n) => { if (!game.guest()) real.mark(e, n); } },
@@ -86,7 +86,7 @@ export class Crew {
     if (g.use === 'blast') effects.airBlast(muzzle, vec(dir), g.air.range);
     else if (g.use) { if (!['hook', 'dash'].includes(g.use)) this.arsenal.use(g, from, dir); }
     else if (g.shot) this.arsenal.launch({ ...g, ride: 0 }, from, dir, 1);
-    else if (g.cone) effects.flame(muzzle, vec(dir), g.cone.range);
+    else if (g.cone) { if (ends[0]) effects.flame(muzzle, vec(point(ends[0])), undefined, g.delay); }
     else if (g.chain) effects.lightning([muzzle, ...ends.slice(0, 8).map((p) => vec(point(p)))]);
     else for (const p of ends.slice(0, 16)) effects.tracer(muzzle, vec(point(p)), g.beam);
   }
