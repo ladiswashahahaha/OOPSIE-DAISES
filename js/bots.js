@@ -6,9 +6,10 @@ import { Nav } from './nav.js';
 import { Horde } from './enemies.js';
 import { Arsenal } from './arsenal.js';
 import { Gadgets } from './gadgets.js';
-import { Build, offer, offerWeapons } from './upgrades.js';
+import { Build, CATEGORIES, fits, offer, offerWeapons } from './upgrades.js';
 import { ITEMS } from './cosmetics.js';
 import { Member } from './coop.js';
+import { mostFor } from './pvp.js';
 import { Side, RULES, centreOf, rayFighters } from './versus.js';
 
 export const NAMES = ['Basil', 'Fern', 'Herb', 'Moss', 'Petunia', 'Thistle', 'Reed', 'Rosemary', 'Sprout', 'Nettle', 'Clover', 'Bud', 'Ivy', 'Parsley'];
@@ -52,7 +53,11 @@ export class Bot extends Member {
   grow() {
     const build = new Build(), old = this.build; // never changed, only replaced, like everyone's
     Object.assign(build, { levels: { ...old.levels }, loadout: [...old.loadout], passed: old.passed });
-    for (const list of Object.values(offer(build))) { const u = pickOf(list.filter((o) => !SKIPS.has(o.id) && !o.on && o.gun !== 2)); if (u) build.take(u.id); }
+    const useful = (o) => !SKIPS.has(o.id) && !o.on && o.gun !== 2 && !build.full(o.id) && fits(o, build.loadout);
+    for (const [kind, list] of Object.entries(offer(build))) { // nothing useful on show? Then anything useful at all, and in the end the extras that never run out
+      const all = CATEGORIES[kind].filter(useful), u = [list.filter((o) => !o.spare && useful(o)), all.filter((o) => !o.spare), all].map(pickOf).find(Boolean);
+      if (u) build.take(u.id);
+    }
     if (Math.random() < 0.6) build.swap(pickOf(offerWeapons(build).filter((w) => w.slot !== 2 && !HARD.has(w.id))).id);
     this.build = build;
     this.equip();
@@ -88,7 +93,7 @@ export class Bot extends Member {
     else if (what === 'mark') { [this.marked] = args; this.markTime = 5; }
     else if (what === 'hurt') {
       if (this.gadgets.guard()) return;
-      this.lose(args[0] * (1 + (this.markTime > 0 ? this.marked : 0)) * this.stats.armour);
+      this.lose(Math.min(mostFor(this), args[0] * (1 + (this.markTime > 0 ? this.marked : 0))) * this.stats.armour);
       this.gadgets.hurt(this.body);
       const from = this.versus.players.get(by); // turns on whoever shoots it in the back
       if (from?.up && !this.sees) { this.target = from; this.thinkWait = 0.6; }
@@ -107,7 +112,7 @@ export class Bot extends Member {
     const { body: b, versus } = this;
     this.sinceHurt += dt;
     for (const k of ['cold', 'markTime', 'reload', 'punchWait', 'pushWait', 'slideTime']) this[k] = Math.max(0, this[k] - dt);
-    if (versus.wilting) this.health -= RULES.wiltRate * dt;
+    if (versus.wilting) this.health -= versus.wiltOf(this.maxHealth) * dt;
     else if (this.sinceHurt > this.stats.regenWait) this.health = Math.min(this.maxHealth, this.health + this.stats.regenRate * dt);
     this.think(dt);
     this.speed = this.stats.tuning.runSpeed * (this.cold > 0 ? 0.5 : 1);

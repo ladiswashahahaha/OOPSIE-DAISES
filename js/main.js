@@ -38,7 +38,7 @@ import { Fist, swingPose, PUNCH, PARRY } from './punch.js';
 import { Knuckles } from './fists.js';
 import { Dials } from './dials.js';
 import { GunPanel, Poster, Sway } from './display.js';
-import { Build } from './upgrades.js';
+import { Build, catchUp } from './upgrades.js';
 import { Gadgets } from './gadgets.js';
 import { GadgetView } from './gadgetview.js';
 import { Outfit, Bolts, dressHands } from './parts.js';
@@ -52,6 +52,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !p
 
 const STEP = 1 / 120;
 const FALL_DAMAGE = 35; // waves mode: a fall hurts and puts you back, instead of ending the run
+const fallCost = () => (mode === 'versus' ? RULES.fall : FALL_DAMAGE);
 const LAVA_DAMAGE = 15, LAVA_BOUNCE = 17; // the boss arena's shallow lava burns and throws you back up
 const TARGET_COUNT = 16;
 const $ = (id) => document.getElementById(id);
@@ -308,7 +309,8 @@ const versus = coop.game.versus = new Versus({
     $('hitmark').animate([{ opacity: 1, transform: 'scale(1.7)' }, { opacity: 0, transform: 'scale(.8)' }], 320);
   },
   show(by, name, args) { battle.by = by; try { battle.acts[name](...args); } finally { battle.by = 0; } },
-  scored: () => earned(closet.add('rounds')),
+  full: () => build.stats.maxHealth,
+  scored(wins, streak) { earned(closet.add('rounds')); if (wins % RULES.set === 0) earned(closet.add('wins')); if (streak % RULES.set === 0) earned(closet.add('flawless')); },
   title: showTitle, announce: (text) => announce(text), sound: (name) => play(name),
 });
 const lobby = new Lobby(coop, {
@@ -568,6 +570,7 @@ function startVersus(invite = null) {
     versus.link = coop.link;
     if (invite.seed !== map.seed) enterMap(generateMap(String(invite.seed)));
     versus.join(invite);
+    if (versus.visits) { catchUp(build, versus.visits); applyBuild(); loadGuns(); toast('You start with ', `${versus.visits * 3} upgrades`, ', as many as the others got.'); }
     crew.keep(versus.others);
   } else {
     if (coop.role === 'host') coop.beginMatch();
@@ -581,8 +584,9 @@ function startVersus(invite = null) {
 }
 function matchOver(score) {
   const { team } = versus.you, won = score[team] > score[1 - team], { kills } = versus;
-  if (won) { earned(closet.add('wins')); if (!score[1 - team]) earned(closet.add('flawless')); }
-  leaveRun(won ? `You won, ${score[team]} to ${score[1 - team]}` : `You lost, ${score[team]} to ${score[1 - team]}`, `${kills} ${kills === 1 ? 'player' : 'players'} uprooted by you. ${won ? `The ${TEAMS[team].name} are in full bloom.` : 'Dust off your petals and try again.'}`);
+  const points = `${score[team]} to ${score[1 - team]}`, even = score[0] === score[1];
+  leaveRun(even ? `A draw, ${points}` : `You ${won ? 'won' : 'lost'}, ${points}`, `${kills} ${kills === 1 ? 'player' : 'players'} uprooted by you. ${won ? `The ${TEAMS[team].name} are in full bloom.` : even ? 'Both teams call it their win.' : 'Dust off your petals and try again.'}`);
+  versusPlate.fill();
 }
 const begin = {
   versus: () => startVersus(),
@@ -1005,7 +1009,7 @@ function hurtTarget(target, damage, crit, at, quiet = false) {
   effects.burst(at, ['#c1121f', '#8a0a14', '#e9e0d2'], 6, 4);
   if (died && foes === targets) { popped++; earned(closet.add('daisies')); effects.burst(centre, GORE, 46, 10, 1.8); }
   if (died || !quiet) $('hitmark').animate([{ opacity: 1, transform: `scale(${died ? 1.7 : 1})` }, { opacity: 0, transform: 'scale(.8)' }], died ? 280 : 150);
-  showNumber(Math.round(foes.strength?.(damage) ?? damage), crit, at);
+  showNumber(Math.round(foes.strength?.(damage, target) ?? damage), crit, at);
 }
 
 function showNumber(amount, crit, at) {
@@ -1181,7 +1185,7 @@ function simulate(dt) {
     if (burnWait <= 0) { burnWait = 0.5; health -= 4; sinceHurt = 0; play('burn'); effects.burst(player, ['#ff5a1f', '#ffd23f'], 8, 4); }
   }
   const { regenWait, regenRate, maxHealth } = build.stats;
-  if (versus.wilting) health -= RULES.wiltRate * dt;
+  if (versus.wilting) health -= versus.wiltOf(maxHealth) * dt;
   else if (health > maxHealth) health = Math.max(maxHealth, health - 4 * dt); // a Second Stomach empties again
   else if (sinceHurt > regenWait) health = Math.min(maxHealth, health + regenRate * dt);
   if (player.y < fallLimit && health > 0) {
@@ -1191,8 +1195,8 @@ function simulate(dt) {
       player.vy = map.bounce ?? LAVA_BOUNCE; player.y = fallLimit; player.grounded = false; player.jumped = true; player.flight = null;
       play('burn');
       effects.burst(player, (SPLASH[map.sea] ?? SPLASH.lava).slice(0, 2), 24, 9, 1.4);
-    } else if (mode !== 'practice' && health > FALL_DAMAGE) {
-      hurtPlayer(FALL_DAMAGE, player, { raw: true });
+    } else if (mode !== 'practice' && health > fallCost()) {
+      hurtPlayer(fallCost(), player, { raw: true });
       announce('OOPSIE!'); play('oopsie');
       oopsies++; earned(closet.add('falls'));
       placePlayer();

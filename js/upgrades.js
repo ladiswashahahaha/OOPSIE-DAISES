@@ -316,6 +316,10 @@ export function offerMods(build, gun, random = Math.random, keep = []) {
 export function offerGrowths(build, random = Math.random) {
   return some([...new Set(GROWTHS.map((u) => u.on))], 3, random).map((on) => some(GROWTHS.filter((u) => u.on === on && !build.full(u.id)), 1, random)[0]);
 }
+/** For someone who joins a match halfway: as much as the others have picked by now, out of what they could have been offered. */
+export function catchUp(build, visits, random = Math.random) {
+  for (let n = 0; n < visits; n++) for (const list of Object.values(offer(build, random))) build.take(some(list, 1, random)[0].id);
+}
 /** What the Garden offers: any body part, three second growths, four special items, and two mods for each gun. */
 export function offer(build, random = Math.random) {
   const open = (list) => list.filter((u) => !u.spare && !build.full(u.id));

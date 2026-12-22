@@ -1,18 +1,21 @@
 // Versus mode: two teams, last team standing takes the round. Everyone visits The Garden after every few rounds.
+// A match has no end of its own: upgrades keep stacking until somebody ends it from the menu.
 // main.js owns the player and passes in `game`. With friends the host's computer keeps the score and thinks for the
 // bots; every computer decides what its own player's shots hit, and what that does to its own player.
 // The bots are in bots.js, the messages in versuslink.js. No graphics in here.
 import { raycast, raySphere } from './world.js';
 import { Bot, NAMES } from './bots.js';
 import { Member } from './coop.js';
-import { PVP, strength } from './pvp.js';
+import { PVP, strength, mostFor } from './pvp.js';
 
 export const TEAMS = [{ name: 'Roses', colour: '#ff4458', petal: '#ff5a68' }, { name: 'Violets', colour: '#5f7dff', petal: '#7f98ff' }];
 export const SIZES = [1, 2, 3, 4]; // players in a team
 export const RULES = {
-  wins: 50, garden: 2,       // rounds to win a match; rounds between two visits to The Garden
-  countdown: 3, after: 3.2, final: 6, // seconds before a round, after it, and after the last one
-  wilt: 40, wiltRate: 1,    // after this many seconds everybody loses this much health a second, so a round always ends
+  garden: 2,                // rounds between two visits to The Garden
+  set: 7,                   // so many rounds won count as a win for the Wardrobe, and so many in a row as a perfect one
+  behind: 4,                // bots on a team this many points behind grow twice per visit
+  countdown: 3, after: 3.2, // seconds before a round, and after it
+  wilt: 40, wiltRate: 1,    // after this many seconds everybody loses this much of every 100 health a second, so a round always ends
   seek: 30,                 // from then on you see where the others are
   gather: 25, visit: 90,    // the longest a match waits for friends who still have to click, or are still in The Garden
   fall: 99,                 // what falling off the map costs
@@ -57,9 +60,10 @@ export class Side {
   get list() { return this.versus.rivalsOf(this.id); }
   hit(o, d, far) { return rayFighters(this.list, o, d, far); }
   centre(t) { return centreOf(t); }
-  strength(damage) { return strength(damage); }
+  /** What is left of it between players. t: whoever it hits. */
+  strength(damage, t) { return Math.min(mostFor(t), strength(damage)); }
   /** Nobody is out until their own computer says so, so this never knows. The news comes as 'fell'. */
-  damage(t, amount) { this.versus.send(this.id, t.id, 'hurt', [strength(amount)]); return false; }
+  damage(t, amount) { this.versus.send(this.id, t.id, 'hurt', [this.strength(amount, t)]); return false; }
   shove(t, dir, force) { this.versus.send(this.id, t.id, 'shove', [{ x: dir.x, y: dir.y, z: dir.z }, force * PVP.shove]); }
   push(t, x, y, z) { this.versus.send(this.id, t.id, 'push', [x, y, z]); }
   warp(t, { x, y, z }) { this.versus.send(this.id, t.id, 'warp', [x, y, z]); }
@@ -80,18 +84,18 @@ class Caught extends Side {
 
 export class Versus {
   /**
-   * game: { you(): { id, name, body, state }, people(): everyone here, member(id), look(), enter(seed), spawn(at), sitOut(), garden(played), over(score),
-   *   suffer(what, args, by), scored(victim), fell(victim, by), show(by, name, args), title, announce, sound, dressed(member), teamed() }
+   * game: { you(): { id, name, body, state }, people(): everyone here, member(id), look(), enter(seed), spawn(at), sitOut(), garden(played), finish(score),
+   *   suffer(what, args, by), scored(wins, streak), full(): your max health, fell(victim, by), show(by, name, args), title, announce, sound, dressed(member), teamed() }
    */
   constructor(game) {
     this.game = game; this.link = null; this.on = false;
-    this.you = { get id() { return game.you().id; }, team: 0, weight: 1, get body() { return game.you().body; }, get state() { return game.you().state; }, get up() { return this.state === 'up'; }, get alive() { return this.up; }, get name() { return game.you().name; } };
+    this.you = { get id() { return game.you().id; }, team: 0, weight: 1, get body() { return game.you().body; }, get state() { return game.you().state; }, get up() { return this.state === 'up'; }, get alive() { return this.up; }, get name() { return game.you().name; }, get maxHealth() { return game.full() ?? 100; } };
     this.side = new Side(this, 0); this.hostile = new Caught(this, true); this.friendly = new Caught(this, false);
     this.clear();
   }
   clear() {
     this.players = new Map(); this.bots = []; this.dead = new Set(); this.score = [0, 0]; this.round = 0; this.phase = null; this.clock = 0; this.time = 0;
-    this.home = null; this.wilting = false; this.kills = 0; this.hitBy = null; this.feed = []; this.away = []; this.back = new Set(); this.roster = []; this.seed = null; this.last = null;
+    this.home = null; this.wilting = false; this.kills = 0; this.wins = 0; this.streak = 0; this.hitBy = null; this.feed = []; this.away = []; this.back = new Set(); this.roster = []; this.seed = null; this.last = null;
   }
   stop() { this.on = false; this.link = null; this.clear(); }
 
@@ -119,6 +123,10 @@ export class Versus {
     Object.assign(this, { on: true, size, skill, seed, phase: 'gather', lap: Math.floor(Math.random() * 4) });
     if (!this.link) this.nextRound();
   }
+  /** How often everyone has been to The Garden. */
+  get visits() { return Math.floor(this.round / RULES.garden); }
+  /** How much health the wilting takes from someone every second. The same share for everyone, or big health would drag a round on. */
+  wiltOf(maxHealth) { return RULES.wiltRate * Math.max(1, maxHealth / 100); }
   people() { return this.game.people().filter((m) => m.state !== 'late'); }
   /** Something everyone sees happen. */
   share(name, ...args) { this.link?.tell('vs', [name, ...args]); this.happen(name, args); }
@@ -132,7 +140,7 @@ export class Versus {
       for (let i = mine.length; i < size - teams[team].length; i++) {
         const taken = this.bots.map((b) => b.name), free = NAMES.filter((n) => !taken.includes(n));
         const bot = new Bot(FIRST_BOT + this.bots.length, free[Math.floor(Math.random() * free.length)], team, this);
-        for (let n = 0; n < Math.floor(this.round / RULES.garden); n++) bot.grow();
+        for (let n = 0; n < this.visits; n++) bot.grow();
         this.bots.push(bot); mine.push(bot);
       }
       playing.push(...mine.slice(0, size - teams[team].length));
@@ -162,14 +170,15 @@ export class Versus {
         const winner = left[0] ? 0 : left[1] ? 1 : null, score = this.score.map((s, team) => s + (team === winner ? 1 : 0));
         this.share('won', winner, score);
       } else if (!this.wilting && this.clock > RULES.wilt) this.share('wilt');
-    } else if (this.phase === 'after' && this.clock > (this.done ? RULES.final : RULES.after)) {
-      if (this.done) this.game.finish(this.score); else if (this.round % RULES.garden === 0) this.share('garden'); else this.nextRound();
+    } else if (this.phase === 'after' && this.clock > RULES.after) {
+      if (this.round % RULES.garden === 0) this.share('garden'); else this.nextRound();
     } else if (this.phase === 'garden' && this.clock > 1) {
       const waiting = this.away.some((id) => !this.back.has(id) && (id === this.you.id || this.game.member(id)));
       if (!waiting || (this.link && this.clock > RULES.visit)) this.nextRound();
     }
   }
-  get done() { return Math.max(...this.score) >= RULES.wins; }
+  /** Somebody has had enough. Only for the computer that leads. */
+  finish() { if (this.on && this.leads) this.game.finish(this.score); }
   /** Someone left in the middle of it. */
   lost(id) { if (this.on && this.leads && this.players.has(id) && !this.dead.has(id) && this.phase === 'fight') this.share('fell', id, null); }
 
@@ -194,7 +203,7 @@ export class Versus {
     if (this.phase !== 'fight' || !this.you.up) return;
     this.hitBy = { by, time: this.time };
     if (what === 'chill') this.you.cold = args[0];
-    else if (what === 'mark') { this.you.marked = args[0]; this.you.markTime = 5; } else this.game.suffer(what, what === 'hurt' ? [args[0] * (1 + (this.you.markTime > 0 ? this.you.marked : 0))] : args, this.players.get(by));
+    else if (what === 'mark') { this.you.marked = args[0]; this.you.markTime = 5; } else this.game.suffer(what, what === 'hurt' ? [Math.min(mostFor(this.you), args[0] * (1 + (this.you.markTime > 0 ? this.you.marked : 0)))] : args, this.players.get(by));
   }
   /** Something to see or hear that a bot does. */
   show(by, name, args) { this.game.show(by, name, args); this.link?.tell(name, args, by); }
@@ -250,19 +259,23 @@ const HAPPENS = {
     if (f instanceof Bot || (!this.leads && id >= FIRST_BOT)) f.state = 'out';
     this.feed = [...this.feed, { by: killer?.name ?? null, team: killer?.team, who: f.name, whose: f.team, until: this.time + 6 }].slice(-4);
     if (by === this.you.id && f !== this.you) this.kills++;
+    if (killer instanceof Bot && killer !== f) killer.gadgets.killed(null);
     this.game.fell(f, killer);
   },
   wilt() { this.wilting = true; this.game.announce('WILTING!'); this.game.sound('wave'); },
   won(team, score) {
     this.phase = 'after'; this.clock = 0; this.score = score; this.wilting = false;
-    const points = `${score[0]} : ${score[1]}`, final = this.done;
-    this.game.title(team === null ? 'NOBODY LEFT' : `${TEAMS[team].name.toUpperCase()} WIN${final ? '!' : ''}`, team === null ? 'Nobody gets the point' : final ? `The match, ${points}` : this.round % RULES.garden === 0 ? `${points}. Off to The Garden` : points);
-    this.game.sound(final ? 'allDone' : 'clear');
-    if (team !== null && team === this.you.team && this.playing) this.game.scored?.();
+    const points = `${score[0]} : ${score[1]}`;
+    this.game.title(team === null ? 'NOBODY LEFT' : `${TEAMS[team].name.toUpperCase()} WIN`, team === null ? 'Nobody gets the point' : this.round % RULES.garden === 0 ? `${points}. Off to The Garden` : points);
+    this.game.sound('clear');
+    if (!this.playing) return;
+    if (team !== this.you.team) { this.streak = 0; return; }
+    this.wins++; this.streak++;
+    this.game.scored?.(this.wins, this.streak);
   },
   garden() {
     this.phase = 'garden'; this.clock = 0; this.back = new Set(); this.away = [...this.players.keys()].filter((id) => id < FIRST_BOT);
-    if (this.leads) for (const b of this.bots) b.grow();
+    if (this.leads) for (const b of this.bots) for (let n = this.score[1 - b.team] - this.score[b.team] >= RULES.behind ? 2 : 1; n; n--) b.grow();
     if (this.playing) this.game.garden(this.round); else this.youAreBack();
   },
 };

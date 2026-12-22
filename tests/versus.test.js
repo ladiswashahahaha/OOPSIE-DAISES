@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Versus, RULES, startsOf, placeOf, FIRST_BOT } from '../js/versus.js';
-import { PVP, strength } from '../js/pvp.js';
+import { PVP, strength, mostFor } from '../js/pvp.js';
 import { Bot, SKILLS } from '../js/bots.js';
 import { VersusLink, tidy } from '../js/versuslink.js';
 import { Coop, Member } from '../js/coop.js';
 import { WEAPONS } from '../js/guns.js';
-import { ALL } from '../js/upgrades.js';
+import { ALL, Build, catchUp } from '../js/upgrades.js';
 import { generateMap } from '../js/mapgen.js';
 import { createPlayer } from '../js/player.js';
 
@@ -43,9 +43,11 @@ const finish = (m, f) => { for (let t = 0; t < 5 && f.up; t += DT) { m.versus.si
 const play = (m, seconds, until = () => false) => { let t = 0; for (; t < seconds && m.versus.on && !until(); t += DT) m.versus.step(DT); return t; };
 
 test('nothing takes someone from full health to nothing in one hit, but everything still hurts', () => {
-  assert.ok(PVP.most < 100);
-  for (const w of WEAPONS) if (w.damage) assert.ok(strength(w.damage * (w.pellets ?? 1)) <= PVP.most && strength(w.damage) > 1, w.id);
-  assert.equal(strength(2000), PVP.most); assert.equal(strength(-5), 0);
+  const fresh = { maxHealth: 100 };
+  assert.ok(PVP.most < 100); assert.equal(mostFor(fresh), 70); assert.equal(mostFor({ maxHealth: 250 }), 175, 'big hits keep counting against somebody who has grown');
+  for (const w of WEAPONS) if (w.damage) assert.ok(strength(w.damage) > 1, w.id);
+  const { versus } = match();
+  assert.equal(versus.side.strength(2000, fresh), PVP.most); assert.equal(versus.side.strength(50, fresh), 50 * PVP.damage); assert.equal(strength(-5), 0);
 });
 
 test('the teams start across the map from each other, on solid ground', () => {
@@ -72,21 +74,38 @@ test('a round goes countdown, fight, point, and the next one swaps sides', () =>
   assert.ok(Math.hypot(versus.home.x - first.x, versus.home.z - first.z) > 50);
 });
 
-test('The Garden comes after every three rounds, on a new map, and seven points end it', () => {
-  const m = match(), { versus, log } = m;
-  let rounds = 0;
-  while (versus.on && rounds < 20) {
+test('The Garden comes after every two rounds, on a new map, and it goes on until somebody ends it', () => {
+  const m = match(), { versus, log } = m, scored = [];
+  versus.game = new Proxy(versus.game, { get: (o, k) => (k === 'scored' ? (...a) => scored.push(a) : o[k]) });
+  for (let rounds = 1; rounds <= 60; rounds++) {
     play(m, 60, () => versus.phase === 'fight');
-    if (!versus.on) break;
-    rounds++;
+    assert.equal(versus.round, rounds);
     finish(m, versus.side.list[0]);
     play(m, 60, () => versus.phase !== 'fight');
-    if (versus.bots.length) assert.ok(versus.bots.length === 1);
     if (rounds === RULES.garden + 1) assert.notEqual(versus.seed, 'sunny-goose-1');
   }
-  assert.equal(rounds, RULES.wins);
-  assert.deepEqual(log.filter((l) => l[0] === 'garden').map((l) => l[1]), [3, 6]);
-  assert.deepEqual(log.find((l) => l[0] === 'over')[1], [RULES.wins, 0]);
+  assert.ok(versus.on); assert.deepEqual(versus.score, [60, 0]);
+  assert.deepEqual(log.filter((l) => l[0] === 'garden').map((l) => l[1]).slice(0, 4), [2, 4, 6, 8]);
+  assert.deepEqual(scored.at(-1), [60, 60], 'rounds won, and in a row');
+  versus.finish();
+  assert.deepEqual(log.at(-1), ['over', [60, 0]]); assert.ok(!versus.on);
+});
+
+test('bots never stop growing, and grow faster when their team is far behind', () => {
+  const { versus } = match(), bot = versus.bots[0], picks = () => Object.values(bot.build.levels).reduce((a, b) => a + b, 0);
+  for (let i = 0; i < 80; i++) { const before = picks(); bot.grow(); assert.equal(picks(), before + 3, `visit ${i}`); }
+  let before = picks(); versus.score = [RULES.behind - 1, 0]; versus.share('garden'); assert.equal(picks(), before + 3);
+  before = picks(); versus.score = [RULES.behind, 0]; versus.share('garden'); assert.equal(picks(), before + 6);
+});
+
+test('there is always something to pick, and joining late starts you level with the others', () => {
+  const build = new Build();
+  catchUp(build, 100);
+  assert.equal(Object.keys(build.levels).length > 20, true);
+  assert.ok(build.stats.maxHealth > 200);
+  for (const id of ['compost', 'grease']) assert.ok(build.level(id) > 0, id);
+  const late = new Build(); catchUp(late, 3);
+  assert.ok(Object.values(late.levels).reduce((a, b) => a + b, 0) >= 7);
 });
 
 test('bots grow in The Garden, and only things that do something for them', () => {
@@ -111,22 +130,23 @@ test('bots fight whole matches against each other, with every gun, and rounds al
   let longest = 0, fight = 0;
   const step = versus.nextRound.bind(versus); let n = 0;
   versus.nextRound = () => { for (const b of versus.bots) { b.build.swap(guns[n++ % guns.length].id); b.equip(); } step(); };
-  for (let t = 0; t < 900 && versus.on; t += DT) { versus.step(DT); fight = versus.phase === 'fight' ? versus.clock : 0; longest = Math.max(longest, fight); }
-  assert.ok(!versus.on, 'it ended');
-  assert.ok(longest < RULES.wilt + 40, `${longest}`);
+  for (let t = 0; t < 600 && versus.on; t += DT) { versus.step(DT); fight = versus.phase === 'fight' ? versus.clock : 0; longest = Math.max(longest, fight); }
+  assert.ok(versus.on, 'and the match goes on'); assert.ok(versus.round > 12, `${versus.round}`);
+  assert.ok(longest < RULES.wilt + 100 / RULES.wiltRate, `${longest}`);
   const kills = log.filter((l) => l[0] === 'fell'), mine = kills.filter((l) => l[2] !== undefined);
   assert.ok(mine.length > kills.length * 0.6, `${mine.length} of ${kills.length} were somebody's doing`);
 });
 
 test('the round ends by itself when nobody finds anybody', () => {
   const m = match(), { versus } = m;
-  versus.bots[0].step = function (dt) { if (versus.wilting) { this.health -= RULES.wiltRate * dt; if (this.health <= 0) this.die(); } };
-  play(m, RULES.wilt + 30, () => versus.phase === 'after');
+  versus.bots[0].step = function (dt) { if (versus.wilting) { this.health -= versus.wiltOf(this.maxHealth) * dt; if (this.health <= 0) this.die(); } };
+  versus.bots[0].maxHealth = 300; versus.bots[0].health = 300;
+  play(m, RULES.wilt + 100 / RULES.wiltRate + 5, () => versus.phase === 'after');
   assert.deepEqual(versus.score, [1, 0]);
 });
 
 test('what others send is checked before it does anything', () => {
-  assert.deepEqual(tidy('hurt', [9999]), [PVP.most]); assert.deepEqual(tidy('hurt', [-5]), [0]); assert.deepEqual(tidy('hurt', ['x']), [0]);
+  assert.ok(Number.isFinite(tidy('hurt', [1e99])[0])); assert.deepEqual(tidy('hurt', [-5]), [0]); assert.deepEqual(tidy('hurt', ['x']), [0]);
   assert.equal(tidy('constructor', [1]), null); assert.equal(tidy('hurt', null), null);
   assert.deepEqual(tidy('shove', [{ x: 9, y: 'no' }, 1e9]), [{ x: 1.5, y: 0, z: 0 }, 60]);
 });
@@ -172,7 +192,7 @@ test('friends: one against one, over the wire, to the end of a match', () => {
   for (let i = 0; i < 2; i++) guest.versus.side.damage(guest.versus.side.list[0], 300);
   p.run(0.2);
   assert.deepEqual(host.versus.score, [0, 1]); assert.deepEqual(guest.versus.score, [0, 1]); assert.equal(guest.versus.kills, 1);
-  for (let i = 0; i < 40 && host.versus.on; i++) {
+  for (let i = 0; i < 60 && (host.versus.score[1] < 9 || host.versus.phase === 'garden'); i++) {
     p.run(20, () => !host.versus.on || host.versus.phase === 'garden' || (guest.versus.phase === 'fight' && guest.versus.side.list.length));
     if (!host.versus.on) break;
     if (host.versus.phase === 'garden') {
@@ -183,8 +203,12 @@ test('friends: one against one, over the wire, to the end of a match', () => {
     for (let k = 0; k < 3; k++) if (guest.versus.side.list[0]) guest.versus.side.damage(guest.versus.side.list[0], 300);
     p.run(0.3);
   }
-  assert.deepEqual(guest.log.at(-1), ['over', [0, RULES.wins]]); assert.deepEqual(host.log.at(-1), ['over', [0, RULES.wins]]);
-  assert.equal(guest.me.gardens, 2); assert.ok(!guest.coop.running && !host.coop.running);
+  const { score, round } = host.versus;
+  assert.ok(score[1] > 7, 'no number of wins ends it'); assert.equal(guest.me.gardens, Math.floor((round - 1) / RULES.garden));
+  guest.versus.finish(); assert.ok(host.versus.on, 'only the host can end it');
+  host.versus.finish();
+  assert.deepEqual(guest.log.at(-1), ['over', score]); assert.deepEqual(host.log.at(-1), ['over', score]);
+  assert.ok(!guest.coop.running && !host.coop.running);
 });
 
 test('friends: bots fill up the teams and everyone sees them, and one who leaves is replaced', () => {
@@ -223,5 +247,6 @@ test('only rounds won by your own team count for you', () => {
   versus.share('won', 1 - team, [0, 1]); versus.share('won', null, [0, 1]);
   assert.equal(mine, 0);
   versus.share('won', team, [1, 1]);
-  assert.equal(mine, 1);
+  assert.equal(mine, 1); assert.equal(versus.streak, 1);
+  versus.share('won', 1 - team, [1, 2]); assert.deepEqual([versus.wins, versus.streak], [1, 0]);
 });
