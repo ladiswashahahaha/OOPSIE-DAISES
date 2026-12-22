@@ -100,3 +100,13 @@ test('names, codes and places from others are cleaned up', () => {
   assert.equal(m.body.x, 0); assert.equal(m.state, 'late'); assert.equal(m.gun, 2);
   assert.deepEqual(plain({ x: 1.23456, y: 2, z: 3, extra: () => {} }), { x: 1.23, y: 2, z: 3 });
 });
+
+test('what a friend picks in The Garden goes onto their character, one thing at a time', async () => {
+  const { Build } = await import('../js/upgrades.js');
+  const { news } = await import('../js/news.js');
+  const a = new Build(), b = new Build();
+  assert.deepEqual(news(a, b), []);
+  b.take('head'); b.swap('thorn'); b.take('perfume');
+  assert.deepEqual(news(a, b).map((n) => [n.kind, n.id]), [['swap', 'thorn'], ['body', 'head'], ['equipment', 'perfume']]);
+  assert.deepEqual(news(b, a).map((n) => n.id), ['rifle'], 'something used up just goes away');
+});

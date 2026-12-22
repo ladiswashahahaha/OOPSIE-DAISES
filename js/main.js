@@ -173,7 +173,7 @@ const arsenal = new Arsenal({
 });
 const arsenalView = new ArsenalView(scene);
 const wardrobe = [new Outfit(figure), new Outfit(portrait.figure), new Bolts(viewModel.guns)], dressArms = dressHands(viewModel.arms);
-const garden = new Garden({ tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => lockMouse(), $ });
+const garden = new Garden({ tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => lockMouse(), picked: () => coop.dress(), company: () => ({ you: coop.running ? coop.you.id : 0, mates: coop.running ? crew.inGarden(coop.members, garden.been) : [] }), $ });
 /** Puts everything in `build` to work. Call it whenever the build changes. */
 function applyBuild() {
   guns = build.stats.guns;
@@ -230,7 +230,7 @@ Object.assign(battle.acts, {
 /** What the others need to know about you, many times a second. */
 function report() {
   const r = (n) => Math.round(n * 100) / 100, p = player, h = arsenal.hook;
-  return { x: r(p.x), y: r(p.y), z: r(p.z), vx: r(p.vx), vy: r(p.vy), vz: r(p.vz), yaw: r(yaw), pitch: r(pitch), f: (p.grounded ? 1 : 0) + (p.sliding ? 2 : 0) + (p.height < 1.5 ? 4 : 0), g: gun, h: Math.ceil(health), m: build.stats.maxHealth, r: r(revive), b: r(bleed), s: status, k: h && status === 'up' ? [r(h.at.x), r(h.at.y), r(h.at.z)] : null };
+  return { x: r(p.x), y: r(p.y), z: r(p.z), vx: r(p.vx), vy: r(p.vy), vz: r(p.vz), yaw: r(yaw), pitch: r(pitch), f: (p.grounded ? 1 : 0) + (p.sliding ? 2 : 0) + (p.height < 1.5 ? 4 : 0), g: gun, h: Math.ceil(health), m: build.stats.maxHealth, r: r(revive), b: r(bleed), o: gardening && garden.ready ? 1 : 0, s: status, k: h && status === 'up' ? [r(h.at.x), r(h.at.y), r(h.at.z)] : null };
 }
 /** Tells friends you fired. ends: where the bullets went. */
 function shareShot(ends = []) { coop.link?.tell('fired', [gun, from, aim, ends]); }
