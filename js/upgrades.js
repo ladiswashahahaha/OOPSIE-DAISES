@@ -267,7 +267,7 @@ export class Build {
   }
 
   /** The second growth that would have to go to make room for this one, if any. */
-  rival(id) { const { on } = byId[id]; return on && GROWTHS.find((u) => u.on === on && u.id !== id && this.level(u.id)); }
+  rival(id) { const on = byId[id]?.on; return on && GROWTHS.find((u) => u.on === on && u.id !== id && this.level(u.id)); }
 
   /** The loadout with this weapon in its slot. */
   with(id) { return this.loadout.map((old, slot) => (slot === weapon[id].slot ? id : old)); }
