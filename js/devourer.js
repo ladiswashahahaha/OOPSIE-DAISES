@@ -356,8 +356,10 @@ export class Devourer {
     const w = this.head;
     this.api.shake(0.15);
     if (this.clock > 2 + this.volleys * (0.85 / this.tempo) && w.went < w.path.length * 0.9) this.broadside(this.volleys++, player, footing);
-    if (w.swim(43 * this.tempo * dt)) this.next(player, footing);
+    if (w.swim(this.approach(w, 43 * this.tempo, 2) * dt)) this.next(player, footing);
   }
+  /** How fast to climb. It may have chased someone far out of the arena, so however long the way back is, it takes no more than `most` seconds. */
+  approach(w, speed, most) { return w.went < w.path.marks[1] ? Math.max(speed, w.path.marks[1] / most) : speed; }
   /** A ring of bolts with gaps to slip through, at the height you are standing, plus one from the body aimed at you. */
   broadside(n, player, footing) {
     this.api.sound('spit', this.head);
@@ -398,7 +400,7 @@ export class Devourer {
     this.api.shake(0.5);
     if (this.did === 0) { this.did = 1; this.api.sound('screech'); this.climb(this.head); this.popWait = 0.7; }
     for (const w of this.worms) w.gape = 0.5 + 0.5 * Math.sin(this.clock * 20);
-    this.head.swim(30 * dt);
+    this.head.swim(this.approach(this.head, this.head.y < this.acid ? 60 : 30, 0.8) * dt); // the end has to be seen
     this.popWait -= dt;
     if (this.popWait <= 0 && left.length) { // it bursts from the tail forwards
       this.popWait = 4.2 / all.length;

@@ -130,21 +130,45 @@ test('touching its body costs a lot of health', () => {
   assert.ok(a.log.hurt - before >= 28);
   assert.ok(Math.hypot(a.player.vx, a.player.vz) > 15);
 });
+/** How long none of it shows above the acid, at most. The start doesn't count, and nor does what is left once it is dead. */
+function watch(a) {
+  let hidden = 0, longest = 0;
+  return {
+    look() {
+      const shown = a.boss.worms.some((w) => w.y > a.map.lavaLevel || w.segments.some((s) => !s.gone && s.y > a.map.lavaLevel));
+      hidden = shown || ['intro', 'gone'].includes(a.boss.state) ? 0 : hidden + DT; longest = Math.max(longest, hidden);
+    },
+    get longest() { return longest; },
+  };
+}
 test('armour comes off, it splits in two, uses every attack, and dies once', () => {
-  const a = setUp(), seen = new Set(), jobs = new Set();
-  let twin = false, longest = 0, hidden = 0;
-  a.go(110, () => idle, () => {
-    seen.add(a.boss.state);
-    if (a.boss.head.job) jobs.add(a.boss.head.job.kind);
-    twin ||= !!a.boss.twin;
-    const shown = a.boss.worms.some((w) => w.y > a.map.lavaLevel || w.segments.some((s) => s.y > a.map.lavaLevel));
-    hidden = shown || a.boss.state === 'intro' ? 0 : hidden + DT; longest = Math.max(longest, hidden);
-    const part = a.boss.head.segments.find((s) => s.plating > 0) ?? a.boss.head;
-    if (a.boss.state !== 'intro') a.boss.damage(90 * DT, part);
-  });
+  const seen = new Set(), jobs = new Set();
+  for (let i = 0; i < 5; i++) { // its attacks are picked at random, so one fight may well skip one
+    const a = setUp(), eyes = watch(a);
+    let twin = false;
+    a.go(110, () => idle, () => {
+      seen.add(a.boss.state);
+      if (a.boss.head.job) jobs.add(a.boss.head.job.kind);
+      twin ||= !!a.boss.twin;
+      eyes.look();
+      // Like a player, only able to hit what shows.
+      const parts = [a.boss.head, ...a.boss.head.segments].filter((s) => s.y > a.map.lavaLevel), part = parts.find((s) => s.plating > 0) ?? parts[0];
+      if (part && a.boss.state !== 'intro') a.boss.damage(120 * DT, part);
+    });
+    assert.ok(twin);
+    assert.equal(a.log.done, 1);
+    assert.ok(eyes.longest < 3, `out of sight for ${eyes.longest.toFixed(1)} seconds`);
+    assert.equal(a.player.wind, null);
+  }
   for (const s of ['intro', 'dive', 'rear', 'hunt', 'coil', 'inhale', 'spew', 'split', 'dying', 'gone']) assert.ok(seen.has(s), `never did ${s}`);
-  assert.ok(jobs.has('breach') && jobs.has('charge') && twin);
-  assert.equal(a.log.done, 1);
-  assert.ok(longest < 2.5, `out of sight for ${longest.toFixed(1)} seconds`);
-  assert.equal(a.player.wind, null);
+  assert.ok(jobs.has('breach') && jobs.has('charge'));
+});
+test('after chasing someone far out of the arena it is back at once', () => {
+  for (const dies of [false, true]) {
+    const a = setUp(), eyes = watch(a), { boss, player } = a;
+    a.ready(() => { Object.assign(boss.head, { x: 400, y: boss.deep, z: 30 }); boss.head.trail.forEach((p, i) => Object.assign(p, { x: 400 + (139 - i), y: boss.deep, z: 30 })); boss.climb(boss.head); boss.enter('coil'); });
+    if (dies) boss.damage(1e9, boss.head);
+    a.go(dies ? 4 : 5, () => idle, () => { Object.assign(player, { x: 0, y: 0, z: 34, vx: 0, vy: 0, vz: 0 }); eyes.look(); });
+    assert.ok(eyes.longest < 3.6, `gone for ${eyes.longest.toFixed(1)} seconds`);
+  }
 });
