@@ -63,10 +63,12 @@ export function findStage(map, nav, near, { sky = 4, swings = false } = {}) {
       if (map.pads.some((pad) => flat(pad, p) < pad.radius + 0.5 && Math.abs(pad.y - n.y) < 2)) return false;
     }
     if (raycast(map.solids, { x: n.x, y: n.y + 0.3, z: n.z }, { x: 0, y: 1, z: 0 }, sky)) return false;
-    if (swings) for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; if (raycast(map.solids, { x: n.x, y: n.y + PINATA.high - PINATA.rope - 0.5, z: n.z }, { x: Math.sin(a), y: 0, z: Math.cos(a) }, 6.5)) return false; }
+    if (swings) for (let t = 0; t < 14; t += 0.4) { const c = swing([n.x, n.y, n.z], t, 1), r = PINATA.size + 0.2; if (map.solids.some((o) => c.x > o.x0 - r && c.x < o.x1 + r && c.y > o.y0 - r && c.y < o.y1 + r && c.z > o.z0 - r && c.z < o.z1 + r)) return false; }
     return true;
   };
-  for (const { n } of list) { const turn = Math.atan2(near.x - n.x, near.z - n.z); if (good(n, turn)) return [...list3(n), r2(turn)]; }
+  for (const aside of swings ? [0] : [0, 0.8, -0.8, 1.6, -1.6, 3.14]) for (const { n } of list) { const turn = Math.atan2(near.x - n.x, near.z - n.z) + aside; if (good(n, turn)) return [...list3(n), r2(turn)]; } // facing you if it can
+  const home = map.spawns?.[0];
+  if (home && near !== home) return findStage(map, nav, home, { sky, swings }); // you are up on some ledge: put it where everybody starts
   const n = list[0]?.n ?? near; // no such place: anywhere will do
   return [...list3(n), r2(Math.atan2(near.x - n.x, near.z - n.z))];
 }
