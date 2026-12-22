@@ -1,7 +1,7 @@
 # OOPSIE DAISIES
 
 A fast retro-styled arena shooter that runs in a web browser: random arenas, movement with no
-speed limit and 18 weapons that throw you around, three at a time. Survive as many waves as you can,
+speed limit and 19 weapons that throw you around, three at a time. Survive as many waves as you can,
 with a boss every tenth wave and an upgrade garage every second wave, or practise on angry daisies.
 
 ## Play
@@ -20,8 +20,9 @@ JavaScript modules in files opened that way.
 | `js/sections.js` | The 16 handcrafted islands (centrepieces, sides, corners) and 4 kinds of bridge, with the one rule for adding more |
 | `js/mapgen.js` | The plan every map follows: landmark in the middle, matching halves, and how high each island hangs |
 | `js/player.js` | Movement. Speeds, jump height and slide are in `TUNING` at the top |
-| `js/guns.js` | All 18 weapons, six for each slot: damage, fire rate, clip size, knockback and recharge times |
+| `js/guns.js` | All 19 weapons, six or seven for each slot: damage, fire rate, clip size, knockback and recharge times |
 | `js/arsenal.js`, `js/arsenalview.js` | How the weapons that don't fire plain bullets work (wasps, saws, lightning, fire and the gadgets), and how they are drawn |
+| `js/nuke.js` | The mushroom cloud of the Atom Blossom, the nuclear bomb |
 | `js/punch.js` | The punch and the parry: damage, reach, timing, the pause and how fast shots go back |
 | `js/reload.js` | How each gun and your hands move while reloading. Follows the reload times in `js/guns.js` |
 | `js/waves.js` | Waves mode: which enemies come when, and how fast it gets harder |

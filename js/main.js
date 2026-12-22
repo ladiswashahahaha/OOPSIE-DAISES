@@ -8,6 +8,7 @@ import { createPlayer, stepPlayer, pushPlayer, boostPlayer, eyeHeight } from './
 import { createBackdrop, buildArena, drawMinimap, LAVA_LEVEL } from './scene.js';
 import { GUNS } from './guns.js';
 import { Arsenal } from './arsenal.js';
+import { NukeView } from './nuke.js';
 import { ArsenalView } from './arsenalview.js';
 import { PIXEL } from './gunmodels.js';
 import { BOSS_EVERY, GARDEN_EVERY, waveTrack } from './waves.js';
@@ -176,9 +177,10 @@ const arsenal = new Arsenal({
   sound: (name, at) => battle.game.play(name, at),
   burst: (at, colours, count, speed, bits) => effects.burst(at, colours, count, speed, bits),
   boom(at, radius, look) { gadgetView.boom(at, radius, look); shake = Math.max(shake, 0.3); },
+  nuke: goNuclear,
   landed(g, at, hit) { if (g.pop && ++podCount % g.pop.every === 0) popPod(new THREE.Vector3(at.x, at.y, at.z), g.pop, hit); },
 });
-const arsenalView = new ArsenalView(scene);
+const arsenalView = new ArsenalView(scene), nukeView = new NukeView(scene), loaded = []; // loaded: the weapons that were last filled up
 const wardrobe = [new Outfit(figure), new Outfit(portrait.figure), new Bolts(viewModel.guns)], dressArms = dressHands(viewModel.arms);
 const garden = new Garden({ tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => lockMouse(), picked: () => coop.dress(), company: () => ({ style: closet.style, own: ownColour(), you: coop.running ? coop.you.id : 0, mates: coop.running ? crew.inGarden(coop.members, garden.been) : [] }), $ });
 const opening = new Opening(art.tiles, art.guns, play, (on) => battle.game.fade(on));
@@ -187,7 +189,7 @@ function applyBuild() {
   guns = build.stats.guns;
   gadgets.equip(build.stats);
   viewModel.equip(build.loadout);
-  arsenalView.prepare(guns);
+  arsenalView.prepare(guns); if (guns[2].nuke) nukeView.prepare();
   for (const w of wardrobe) w.set(build.levels, build.loadout);
   showKeys();
   dressArms(build.level('arms'));
@@ -196,7 +198,13 @@ function applyBuild() {
 }
 function shapeBody() { if (player) Object.assign(player, { tuning: build.stats.tuning, airJumps: build.stats.airJumps }); }
 /** Fresh magazines all round. */
-function loadGuns() { guns.forEach((g, i) => { ammo[i] = g.clip; }); reloadTime = 0; arsenal.reset(); spun = 0; }
+function loadGuns() {
+  clearArsenal();
+  guns.forEach((g, i) => { ammo[i] = !g.nuke ? g.clip : loaded[i] === g.id ? Math.min(g.clip, ammo[i]) : 0; loaded[i] = g.id; }); // a nuclear bomb has to earn it
+  reloadTime = 0; spun = 0;
+}
+/** Everything that was flying about is gone. A bomb that never went off goes back in the gun. */
+function clearArsenal() { if (arsenal.armed) ammo[2] = Math.min(guns[2].clip, ammo[2] + 1); arsenal.reset(); nukeView.clear(); }
 /** What you get for beating The Oopsie, for the rest of the run. The Garden never has it. */
 function takeScarf() {
   if (!build.take('scarf')) return;
@@ -226,7 +234,7 @@ const coop = new Coop({
   dressed: (m) => crew.dress(m),
   gone(m) { crew.remove(m); if (coop.running) toast('', m.name, ' left.'); },
 });
-const crew = new Crew(scene, { sheet: art.guns, effects, battle, gadgets, player: () => player, solids: () => map.solids, floor: () => fallLimit - 6, guest: () => !!battle.link?.guest, ring: (...a) => gadgetView.boom(...a) }, $);
+const crew = new Crew(scene, { sheet: art.guns, effects, battle, gadgets, player: () => player, solids: () => map.solids, floor: () => fallLimit - 6, guest: () => !!battle.link?.guest, ring: (...a) => gadgetView.boom(...a), nuke: goNuclear }, $);
 const lobby = new Lobby(coop, {
   $, storage: (() => { try { return localStorage; } catch { return null; } })(),
   start: () => launch(begin.waves),
@@ -395,7 +403,7 @@ let firing = false, firePressed = false;
 function enterMap(next) {
   arena?.dispose();
   effects.clearWarnings();
-  arsenal.reset();
+  clearArsenal();
   map = next;
   fallLimit = map.boss ? map.lavaLevel + 0.3 : LAVA_LEVEL + 1.5;
   backdrop.setSea(map.lavaLevel ?? LAVA_LEVEL, map.sea);
@@ -689,7 +697,10 @@ let focused = null, focus = 0, focusTime = 0; // what the Sunlamp is burning, ho
 function updateGun(dt) {
   const g = guns[gun];
   guns.forEach((other, i) => { // charges refill even while the gun is put away
-    if (other.air) ammo[i] = Math.min(other.clip, ammo[i] + dt / (player.grounded ? other.air.refillGround : other.air.refillAir));
+    if (!other.air) return;
+    const had = ammo[i];
+    ammo[i] = Math.min(other.clip, had + dt / (player.grounded ? other.air.refillGround : other.air.refillAir));
+    if (other.nuke && Math.floor(ammo[i]) > Math.floor(had)) { play('nukeReady'); toast('Your ', other.name, ' is ready.'); }
   });
   for (let i = 0; i < GUNS.length; i++) fireWait[i] -= dt;
   swapTime = Math.max(0, swapTime - dt);
@@ -736,6 +747,21 @@ function fire(g) {
   muzzleFlash.scale.setScalar(g.auto ? 1 : 1.9);
   muzzleFlash.rotation.z = Math.random() * 6;
   flashTime = 0.045;
+}
+/** A nuclear bomb, yours or a friend's: left seconds to go, or 0 when it goes off. */
+function goNuclear(at, left) {
+  if (left) nukeView.prepare(); else nukeView.go(at);
+  if (gardening) return;
+  if (left) {
+    play('nukeTick'); announce(left === 3 ? 'NUKE!' : `${left}`);
+    $('alarm').animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }); // once a second. Never flash faster than 3 a second
+    return;
+  }
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  play('nukeBoom');
+  $('white').animate([{ opacity: 0 }, { opacity: calm ? 0.35 : 0.95, offset: 0.04 }, { opacity: calm ? 0.3 : 0.8, offset: 0.16 }, { opacity: 0 }], { duration: 2600, easing: 'ease-out' }); // one single flash
+  shake = Math.max(shake, calm ? 0.3 : 2.4);
+  gadgets.grace = Math.max(gadgets.grace, 3.5); // it never hurts you, and neither does anyone who blows up in it
 }
 /** Somewhere near where you aim. */
 function scatter(spread) {
@@ -1236,7 +1262,7 @@ function advance(dt) {
     if (tabs.current === 'index') bestiary.update(dt, time);
     if (tabs.current === 'wardrobe') wardrobeTab.update(dt, time);
   }
-  if (live || mode === 'practice') effects.update(dt); // a paused run stands still
+  if (live || mode === 'practice') { effects.update(dt); nukeView.update(dt); } // a paused run stands still
   if (arena.update(time)) backdrop.sun.shadow.needsUpdate = true;
   backdrop.update(time, camera.position);
 }

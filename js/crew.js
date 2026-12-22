@@ -17,7 +17,7 @@ const point = (v) => { if (![v?.x, v?.y, v?.z].every(Number.isFinite)) throw new
 export const teamFigure = (sheet, n, style) => { const f = new PlayerFigure(sheet); f.dress(style, COLOURS[n]); return f; };
 
 export class Crew {
-  /** game: { sheet, effects, battle, gadgets, player(), solids(), floor(), guest(), ring(at, radius, look) } */
+  /** game: { sheet, effects, battle, gadgets, player(), solids(), floor(), guest(), ring(at, radius, look), nuke(at, left) } */
   constructor(scene, game, $) {
     Object.assign(this, { scene, game, $ });
     this.seen = new Map(); // by number: { figure, outfit, label, row, fallen }
@@ -28,7 +28,7 @@ export class Crew {
       foes: () => game.battle, solids: game.solids, player: game.player, floor: game.floor, guest: game.guest,
       strike: nothing, shove: nothing, nudge: nothing, landed: nothing,
       sound: (name, at) => game.battle.game.play(name, at),
-      burst: (...a) => game.effects.burst(...a), boom: (...a) => game.ring(...a),
+      burst: (...a) => game.effects.burst(...a), boom: (...a) => game.ring(...a), nuke: (...a) => game.nuke(...a),
       gadgets: { grace: 0, clear: (a, b) => real.clear(a, b), blast: nothing, ignite: nothing, chill: (e, n) => { if (!game.guest()) real.chill(e, n); }, mark: (e, n) => { if (!game.guest()) real.mark(e, n); } },
     });
     this.arsenal.shrooms = 6;
