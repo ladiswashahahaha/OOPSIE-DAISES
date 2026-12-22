@@ -1,16 +1,19 @@
 // How the special equipment works during a fight, and the marks some weapon mods leave on enemies.
 // No graphics in here: gadgetview.js draws what `state` says. main.js passes in `game`.
 import { raycast } from './world.js';
+import { KINDS } from './enemies.js';
 
 const HOLD = 0.45;       // seconds between two bottles, so they don't all go off on one enemy
 const GRACE = 0.4;       // after the petals take a hit, the rest of that burst is stopped too
 const SAFE = 6.5;        // Explody closer than this is launched instead of popped, or it would pop you too
 const DYNAMO_FROM = 11, DYNAMO_FULL = 27.8; // metres per second; the second is 100 km/h
+const DELIVER = 0.2;     // a group chat passes damage on this often, all added up
 const TICK = 0.5;        // fire hurts this often
 
 // They keep to the edges of your view, so they never hide what you aim at: [angle from ahead, how far out, how high]
 const FLOATS = {
   bottle: [[-0.75, 1.7, 1], [0.75, 1.7, 1], [3.1, 1.5, 1.2]],
+  chat: [[-0.78, 1.8, 1.6]],
   bee: [[0.62, 1.8, 2.15], [-0.62, 1.8, 2.15], [2.6, 1.5, 2.1]],
 };
 /** near: less than 1 pulls them in. */
@@ -30,6 +33,7 @@ export class Gadgets {
   constructor(game) { this.game = game; this.reset(); }
   reset() {
     this.time = 0; this.bottles = []; this.hold = 0; this.stings = []; this.petals = 0; this.grace = 0;
+    this.mail = 0; this.chat = new Map(); this.chatTime = 0; this.deliver = 0; this.passing = false; this.ping = 0; // chat: enemy -> damage it still has to hear about
     this.needles = 0; this.fires = new Map(); this.states = new Set(); this.mown = new Map(); this.nectar = 0;
   }
   /** stats: from upgrades.js. Call it after every upgrade. Everything new starts charged. */
@@ -38,6 +42,7 @@ export class Gadgets {
     this.bottles = Array.from({ length: this.own.perfume?.bottles ?? 0 }, () => 1);
     this.stings = Array.from({ length: this.own.bee?.bees ?? 0 }, (_, i) => 0.3 + i * 0.3);
     this.petals = this.own.petals ? 1 : 0;
+    this.mail = this.own.whatsapp ? 1 : 0; this.chat.clear();
     this.needles = 0;
   }
 
@@ -58,6 +63,7 @@ export class Gadgets {
       return now;
     });
     if (own.perfume && this.hold <= 0) this.spray(p, foes);
+    if (own.whatsapp) this.stepChat(dt, p, foes);
     this.stings = this.stings.map((wait, i) => (wait > 0 ? wait - dt : this.sting(i, p, foes) ? own.bee.every : 0.12));
     if (own.mower && p.sliding && Math.hypot(p.vx, p.vz) > 7) this.mow(p, foes);
   }
@@ -78,6 +84,46 @@ export class Gadgets {
     this.blast(chest, radius, damage * this.power, 13);
     if (big) this.game.strike(big.target, damage * this.power, big.at);
   }
+  /** The WhatsApp Perfume: puts enemies in a group chat, and passes on what happens to one of them. */
+  stepChat(dt, p, foes) {
+    const { whatsapp: own } = this.own, { chat, game } = this;
+    this.ping = Math.max(0, this.ping - dt * 3);
+    if (this.mail < 1 && (this.mail = Math.min(1, this.mail + dt / own.refill)) === 1) game.sound('refill', this.spot('chat', 0));
+    for (const e of chat.keys()) if (!e.alive || !foes.list.includes(e)) chat.delete(e);
+    if (chat.size) {
+      this.chatTime -= dt; this.deliver -= dt;
+      if (this.deliver <= 0) { this.deliver = DELIVER; this.passOn(p, foes); }
+      if (this.chatTime <= 0) chat.clear();
+      return;
+    }
+    if (this.mail < 1) return;
+    const nose = this.spot('chat', 0), far = (e) => { const c = foes.centre(e); return Math.hypot(c.x - p.x, c.y - p.y - 1, c.z - p.z); };
+    const near = foes.list.filter((e) => e.alive && !(e.appear > 0) && far(e) < own.reach).sort((a, b) => far(a) - far(b));
+    if (near.length < 2 || !near.some((e) => this.clear(nose, foes.centre(e)))) return; // nobody to talk to
+    for (const e of near.slice(0, own.members)) chat.set(e, 0);
+    this.mail = 0; this.chatTime = own.time; this.deliver = DELIVER; this.ping = 1;
+    game.boom(nose, 0.9, 'chat');
+    game.sound('message');
+  }
+  /** One of your hits landed. If that enemy is in the chat, the others will hear about it. */
+  heard(target, damage) {
+    if (this.passing || !this.chat.has(target)) return;
+    const share = damage * this.own.whatsapp.share * this.power;
+    for (const [e, owed] of this.chat) if (e !== target) this.chat.set(e, owed + share);
+  }
+  passOn(p, foes) {
+    this.passing = true; // what is passed on isn't passed on again
+    for (const [e, owed] of this.chat) {
+      if (owed <= 0 || !e.alive) continue;
+      const c = foes.centre(e);
+      if (e.kind === 'explody' && Math.hypot(c.x - p.x, c.y - p.y - 0.9, c.z - p.z) < SAFE) continue; // it would pop you too
+      this.chat.set(e, 0); this.ping = 1;
+      this.game.strike(e, owed, c, true);
+    }
+    this.passing = false;
+  }
+  /** Where the speech bubbles go: just over their heads. */
+  bubbles() { return [...this.chat.keys()].filter((e) => e.alive).map((e) => ({ x: e.body.x, y: e.body.y + KINDS[e.kind].tall + 1.1, z: e.body.z })); }
   bossAt(from, dir, far, foes) {
     const wall = raycast(this.game.solids(), from, dir, far), hit = foes.hit(from, dir, wall?.t ?? far);
     if (!hit || foes.list.includes(hit.target)) return null;
