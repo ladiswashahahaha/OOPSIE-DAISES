@@ -28,7 +28,8 @@ import { Outfit, Bolts, dressHands } from './parts.js';
 import { Garden } from './garden.js';
 import { Story, PageDrop } from './story.js';
 import { PageView, PageCard, StoryTab } from './storyview.js';
-import { play, prepareSounds, wakeAudio, setVolume } from './audio.js';
+import { play, prepareSounds, wakeAudio, setVolume, setMusic, setMusicVolume } from './audio.js';
+import { cueFor, prepareMusic } from './music.js';
 
 checkForUpdate();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !playing && !gardening) checkForUpdate(); });
@@ -40,7 +41,7 @@ const TARGET_COUNT = 16;
 const $ = (id) => document.getElementById(id);
 
 // ---------- Settings, remembered between visits ----------
-const settings = { sensitivity: 1, fov: 100, volume: 0.5, pixels: 2.5 };
+const settings = { sensitivity: 1, fov: 100, volume: 0.5, music: 0.4, pixels: 2.5 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('oopsie-settings-2'))); } catch { /* storage may be blocked */ }
 settings.pixels = Math.max(Number($('pixels').min), settings.pixels); // the pixel look can't be switched off
 /** Fills the bar up to the daisy and writes the value next to the name. */
@@ -241,6 +242,7 @@ function applySettings() {
   applyView();
   handCamera.updateProjectionMatrix();
   setVolume(settings.volume);
+  setMusicVolume(settings.music);
 }
 const resize = applySettings;
 addEventListener('resize', resize);
@@ -842,6 +844,7 @@ function watchFall(dt) {
   backdrop.sky.position.copy(camera.position);
 }
 
+let tune = {}; // what the band is playing
 const dials = new Dials($);
 const shown = {};
 function show(id, value, apply) { if (shown[id] !== value) { shown[id] = value; apply(value); } }
@@ -904,7 +907,13 @@ function showBattle() {
   });
 }
 
+/** Tells the band what is going on. */
+function conduct() {
+  tune = cueFor({ garden: gardening, menu: !playing && !started, paused: !playing, waves: mode === 'waves', wave: battle.wave, phase: battle.phase, arena: map.boss, boss: battle.boss, alive: battle.list.length, out: mode === 'waves' && outTime > 0 }, tune);
+  setMusic(tune);
+}
 function advance(dt) {
+  conduct();
   if (playing && freeze > 0) { // everything holds still, but you can already look around
     freeze -= dt; parryFlash -= dt;
     if (freeze > 0) { placeCamera(0); return; }
@@ -983,6 +992,8 @@ $('version').textContent = `Version ${document.querySelector('meta[name="version
 for (const b of document.querySelectorAll('#modes button')) b.disabled = false;
 $('play').firstElementChild.textContent = 'Survive the waves';
 prepareSounds();
+prepareMusic();
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, wakeAudio, { once: true }); // no sound is allowed before the first click
 
 // Handy in the browser console while testing.
 window.oopsie = {
@@ -995,6 +1006,7 @@ window.oopsie = {
   trigger(on) { firing = firePressed = on; },
   swapGun, reload, press, release, defeated, progress, tabs, story, pages,
   get build() { return build; }, gadgets, garden, gadgetView, openGarden, closeGarden, applyBuild,
+  get tune() { return tune; },
   setAmmo(v) { ammo[gun] = v; },
   stopLoop() { renderer.setAnimationLoop(null); },
   advance, render,
