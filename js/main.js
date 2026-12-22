@@ -41,10 +41,20 @@ const $ = (id) => document.getElementById(id);
 const settings = { sensitivity: 1, fov: 100, volume: 0.5, pixels: 2.5 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('oopsie-settings-2'))); } catch { /* storage may be blocked */ }
 settings.pixels = Math.max(Number($('pixels').min), settings.pixels); // the pixel look can't be switched off
+/** Fills the bar up to the daisy and writes the value next to the name. */
+function showSlider(slider) {
+  const { min, max, step, value, dataset: { unit } } = slider;
+  slider.style.setProperty('--at', (value - min) / (max - min));
+  const text = unit === '%' ? `${Math.round(value * 100)}%` : `${Number(value).toFixed((step.split('.')[1] ?? '').length)}${unit === 'px' ? ' px' : unit}`;
+  slider.parentElement.querySelector('output').textContent = text;
+  slider.setAttribute('aria-valuetext', text);
+}
 for (const name of Object.keys(settings)) {
   $(name).value = settings[name];
+  showSlider($(name));
   $(name).addEventListener('input', () => {
     settings[name] = Number($(name).value);
+    showSlider($(name));
     applySettings();
     try { localStorage.setItem('oopsie-settings-2', JSON.stringify(settings)); } catch { /* fine */ }
   });
@@ -687,7 +697,7 @@ function simulate(dt) {
   if (player.y < fallLimit && health > 0) {
     if (map.boss) { // bounce off the lava, burnt but with a chance to get back
       hurtPlayer(LAVA_DAMAGE, player, { raw: true });
-      player.vy = LAVA_BOUNCE; player.y = fallLimit; player.grounded = false; player.jumped = true;
+      player.vy = LAVA_BOUNCE; player.y = fallLimit; player.grounded = false; player.jumped = true; player.flight = null;
       play('burn');
       effects.burst(player, map.sea === 'acid' ? ['#7dff2a', '#d8ff5a'] : ['#ff5a1f', '#ffd23f'], 24, 9, 1.4);
     } else if (mode === 'waves' && health > FALL_DAMAGE) {
