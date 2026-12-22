@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="36aa8bc6">
+<meta name="version" content="b51b7967">
 <title>OOPSIE DAISIES</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌼</text></svg>">
-<link rel="stylesheet" href="style.css?v=36aa8bc6">
-<script type="importmap">{"imports":{"three":"./vendor/three.min.js?v=36aa8bc6","./js/acidwell.js":"./js/acidwell.js?v=36aa8bc6","./js/arms.js":"./js/arms.js?v=36aa8bc6","./js/art.js":"./js/art.js?v=36aa8bc6","./js/audio.js":"./js/audio.js?v=36aa8bc6","./js/battle.js":"./js/battle.js?v=36aa8bc6","./js/bossmodel.js":"./js/bossmodel.js?v=36aa8bc6","./js/build.js":"./js/build.js?v=36aa8bc6","./js/demolisher.js":"./js/demolisher.js?v=36aa8bc6","./js/devourer.js":"./js/devourer.js?v=36aa8bc6","./js/devourermodel.js":"./js/devourermodel.js?v=36aa8bc6","./js/effects.js":"./js/effects.js?v=36aa8bc6","./js/enemies.js":"./js/enemies.js?v=36aa8bc6","./js/enemymodels.js":"./js/enemymodels.js?v=36aa8bc6","./js/gunmodels.js":"./js/gunmodels.js?v=36aa8bc6","./js/guns.js":"./js/guns.js?v=36aa8bc6","./js/lavapit.js":"./js/lavapit.js?v=36aa8bc6","./js/main.js":"./js/main.js?v=36aa8bc636aa8bc6","./js/mapgen.js":"./js/mapgen.js?v=36aa8bc6","./js/nav.js":"./js/nav.js?v=36aa8bc6","./js/player.js":"./js/player.js?v=36aa8bc6","./js/playermodel.js":"./js/playermodel.js?v=36aa8bc6","./js/reload.js":"./js/reload.js?v=36aa8bc6","./js/retro.js":"./js/retro.js?v=36aa8bc6","./js/rng.js":"./js/rng.js?v=36aa8bc6","./js/scene.js":"./js/scene.js?v=36aa8bc6","./js/sculpt.js":"./js/sculpt.js?v=36aa8bc6","./js/sections.js":"./js/sections.js?v=36aa8bc6","./js/targets.js":"./js/targets.js?v=36aa8bc6","./js/update.js":"./js/update.js?v=36aa8bc6","./js/viewmodel.js":"./js/viewmodel.js?v=36aa8bc6","./js/waves.js":"./js/waves.js?v=36aa8bc6","./js/world.js":"./js/world.js?v=36aa8bc6"}}</script>
-<script type="module" src="js/main.js?v=36aa8bc6"></script>
+<link rel="stylesheet" href="style.css?v=b51b7967">
+<script type="importmap">{"imports":{"three":"./vendor/three.min.js?v=b51b7967","./js/acidwell.js":"./js/acidwell.js?v=b51b7967","./js/arms.js":"./js/arms.js?v=b51b7967","./js/art.js":"./js/art.js?v=b51b7967","./js/audio.js":"./js/audio.js?v=b51b7967","./js/battle.js":"./js/battle.js?v=b51b7967","./js/bestiary.js":"./js/bestiary.js?v=b51b7967","./js/bossmodel.js":"./js/bossmodel.js?v=b51b7967","./js/build.js":"./js/build.js?v=b51b7967","./js/demolisher.js":"./js/demolisher.js?v=b51b7967","./js/devourer.js":"./js/devourer.js?v=b51b7967","./js/devourermodel.js":"./js/devourermodel.js?v=b51b7967","./js/effects.js":"./js/effects.js?v=b51b7967","./js/enemies.js":"./js/enemies.js?v=b51b7967","./js/enemymodels.js":"./js/enemymodels.js?v=b51b7967","./js/gunmodels.js":"./js/gunmodels.js?v=b51b7967","./js/guns.js":"./js/guns.js?v=b51b7967","./js/keybinds.js":"./js/keybinds.js?v=b51b7967","./js/lavapit.js":"./js/lavapit.js?v=b51b7967","./js/main.js":"./js/main.js?v=b51b7967b51b7967","./js/mapgen.js":"./js/mapgen.js?v=b51b7967","./js/menu.js":"./js/menu.js?v=b51b7967","./js/nav.js":"./js/nav.js?v=b51b7967","./js/player.js":"./js/player.js?v=b51b7967","./js/playermodel.js":"./js/playermodel.js?v=b51b7967","./js/progress.js":"./js/progress.js?v=b51b7967","./js/reload.js":"./js/reload.js?v=b51b7967","./js/retro.js":"./js/retro.js?v=b51b7967","./js/rng.js":"./js/rng.js?v=b51b7967","./js/scene.js":"./js/scene.js?v=b51b7967","./js/sculpt.js":"./js/sculpt.js?v=b51b7967","./js/sections.js":"./js/sections.js?v=b51b7967","./js/targets.js":"./js/targets.js?v=b51b7967","./js/update.js":"./js/update.js?v=b51b7967","./js/viewmodel.js":"./js/viewmodel.js?v=b51b7967","./js/waves.js":"./js/waves.js?v=b51b7967","./js/world.js":"./js/world.js?v=b51b7967"}}</script>
+<script type="module" src="js/main.js?v=b51b7967"></script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -23,9 +23,10 @@
   <div id="speedlines"></div>
   <div id="banner"></div>
   <div id="title"></div>
+  <div id="toast" role="status"></div>
   <div id="boss" hidden><b id="bossname"></b><i id="bossline"></i><div><span id="bosshealth"></span></div></div>
   <div class="corner top-left"><div class="waves-only"><span class="label">Wave</span><b id="wave">1</b><span id="left"></span></div><span class="label">Kills</span><b id="popped">0</b><div class="practice-only"><span class="label">Oopsies</span><b id="oopsies">0</b></div></div>
-  <div class="corner top-right"><span id="mapname"></span><small><span class="practice-only"><kbd>N</kbd> new map &nbsp; </span><kbd>Esc</kbd> menu</small></div>
+  <div class="corner top-right"><span id="mapname"></span><small><span class="practice-only"><kbd id="newmapkey">N</kbd> new map &nbsp; </span><kbd>Esc</kbd> menu</small></div>
   <div class="corner bottom-left">
     <span class="label">Health</span>
     <div id="health"><i></i><b>100</b></div>
@@ -39,46 +40,71 @@
 <div id="menu">
   <main>
     <h1>OOPSIE DAISIES</h1>
-    <p id="notice" role="status"></p>
-    <p id="result" role="status" hidden></p>
-    <div id="start">
-      <button id="resume" disabled hidden>Resume</button>
-      <button id="play" disabled>Loading…</button>
-      <button id="playboss" disabled>Fight the Demolisher</button>
-      <button id="playboss2" disabled>Fight the Devourer</button>
-      <button id="practice" disabled>Practice</button>
+    <div id="start"><button id="resume" hidden>Resume</button></div>
+    <div id="tabs" role="tablist" aria-label="Menu">
+      <button role="tab" id="t-play" data-tab="play" aria-controls="tab-play" aria-selected="true">Play</button>
+      <button role="tab" id="t-index" data-tab="index" aria-controls="tab-index" aria-selected="false" tabindex="-1">Index</button>
+      <button role="tab" id="t-options" data-tab="options" aria-controls="tab-options" aria-selected="false" tabindex="-1">Options</button>
     </div>
-    <div class="columns">
-      <section>
-        <h2>Controls</h2>
-        <dl>
-          <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Run</dd>
-          <dt><kbd>Space</kbd></dt><dd>Jump. Hold it to keep hopping and gain speed</dd>
-          <dt><kbd>Shift</kbd> or <kbd>C</kbd></dt><dd>Slide for a burst of speed</dd>
-          <dt>Mouse</dt><dd>Aim, left button fires</dd>
-          <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dt><dd>Swap gun, or scroll</dd>
-          <dt><kbd>R</kbd></dt><dd>Reload</dd>
-        </dl>
-        <p class="tip">Survive as many waves as you can. Every 10th wave is a boss, and they take turns. Shieldy can only be hurt from behind.</p>
-        <p class="tip">Guns push you the other way. Falling? Aim the Air Blaster at the ground and fire. It also does wonders for a big open mouth.</p>
-      </section>
-      <section>
-        <h2>Map</h2>
-        <canvas id="minimap" width="360" height="360" aria-label="Map from above"></canvas>
-        <form id="seedform">
-          <input id="seed" aria-label="Map name" maxlength="40" spellcheck="false" autocomplete="off">
-          <button>Load</button>
-          <button type="button" id="newmap">New map</button>
-        </form>
-      </section>
-      <section>
-        <h2>Settings</h2>
-        <label>Mouse speed <input type="range" id="sensitivity" min="0.2" max="3" step="0.05"></label>
-        <label>Field of view <input type="range" id="fov" min="70" max="115" step="1"></label>
-        <label>Pixel size <input type="range" id="pixels" min="2.5" max="5" step="0.5"></label>
-        <label>Volume <input type="range" id="volume" min="0" max="1" step="0.05"></label>
-        <canvas id="portrait" width="132" height="76" role="img" aria-label="Your character"></canvas>
-      </section>
+    <p id="notice" role="status"></p>
+
+    <div id="tab-play" class="tab" role="tabpanel" aria-labelledby="t-play">
+      <p id="result" role="status" hidden></p>
+      <div class="split">
+        <div id="modes">
+          <button id="play" disabled><b>Loading…</b><span>How long can you last? Every 10th wave is a boss.</span></button>
+          <button id="playboss" disabled><b>Fight the Demolisher</b><span>Skip ahead to wave 10. Doesn't count for your best.</span></button>
+          <button id="playboss2" disabled><b>Fight the Devourer</b><span>Skip ahead to wave 20. Doesn't count for your best.</span></button>
+          <button id="practice" disabled><b>Practice</b><span>Angry daisies that don't shoot back. Learn to fly here.</span></button>
+          <canvas id="portrait" data-w="200" data-h="50" role="img" aria-label="Your character"></canvas>
+        </div>
+        <section>
+          <h2>Map</h2>
+          <canvas id="minimap" width="360" height="360" aria-label="Map from above"></canvas>
+          <form id="seedform">
+            <input id="seed" aria-label="Map name" maxlength="40" spellcheck="false" autocomplete="off">
+            <button>Load</button>
+            <button type="button" id="newmap">New map</button>
+          </form>
+        </section>
+      </div>
+    </div>
+
+    <div id="tab-index" class="tab" role="tabpanel" aria-labelledby="t-index" hidden>
+      <div class="split">
+        <div>
+          <h2>Enemies</h2>
+          <div id="enemycards" class="cards"></div>
+          <h2>Bosses</h2>
+          <div id="bosscards" class="cards"></div>
+        </div>
+        <section id="entry">
+          <canvas id="entrypicture" data-w="190" data-h="130"></canvas>
+          <h3 id="entryname"></h3>
+          <p id="entryline"></p>
+          <dl id="entryfacts"></dl>
+          <div id="entrytext"></div>
+        </section>
+      </div>
+    </div>
+
+    <div id="tab-options" class="tab" role="tabpanel" aria-labelledby="t-options" hidden>
+      <div class="split">
+        <section>
+          <h2>Controls</h2>
+          <div id="binds"></div>
+          <p id="bindnote" role="status"></p>
+          <button id="resetbinds">Reset controls</button>
+        </section>
+        <section>
+          <h2>Settings</h2>
+          <label>Mouse speed <input type="range" id="sensitivity" min="0.2" max="3" step="0.05"></label>
+          <label>Field of view <input type="range" id="fov" min="70" max="115" step="1"></label>
+          <label>Pixel size <input type="range" id="pixels" min="2.5" max="5" step="0.5"></label>
+          <label>Volume <input type="range" id="volume" min="0" max="1" step="0.05"></label>
+          <p class="tip">Guns push you the other way. Falling? Aim the Air Blaster at the ground and fire.</p>
+        </section>
+      </div>
     </div>
     <p id="version"></p>
   </main>

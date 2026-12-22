@@ -32,7 +32,7 @@ export const BOSSES = {
 };
 
 export class Battle {
-  /** game: { player, hurt, heal, shake, play, announce, title, fade, enter } */
+  /** game: { player, defeated(kind), hurt, heal, shake, play, announce, title, fade, enter } */
   constructor(scene, tiles, effects, game) {
     this.effects = effects; this.game = game;
     this.view = new HordeView(scene); this.bossViews = Object.fromEntries(Object.entries(BOSSES).map(([kind, b]) => [kind, new b.View(scene, tiles)]));
@@ -114,6 +114,7 @@ export class Battle {
   bossBeaten() {
     this.boss = null;
     this.kills++;
+    this.game.defeated(this.spec.bossKind);
     this.game.heal();
     this.game.title(BOSSES[this.spec.bossKind].beaten, `Wave ${this.wave} survived`);
     this.waveDone();
@@ -184,6 +185,7 @@ export class Battle {
     if (!e.alive) return;
     e.alive = false;
     this.kills++;
+    this.game.defeated(e.kind);
     this.game.play('pop', e.body);
     this.effects.burst(this.horde.centre(e), e.lava ? EMBERS : GORE[e.kind], 34, 9, 1.8);
     if (e.kind === 'explody' && !sunk) this.explosion(e.body, BLAST, e, { damage: e.damage, burn: e.lava });

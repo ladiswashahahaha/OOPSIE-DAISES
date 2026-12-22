@@ -38,6 +38,8 @@ JavaScript modules in files opened that way.
 | `js/sculpt.js` | The kit all characters are made with: angular parts on joints, and their pixel paint |
 | `js/enemymodels.js`, `js/playermodel.js`, `js/arms.js` | How the enemies, your character and your own hands look and move |
 | `js/effects.js`, `js/audio.js` | Debris, blasts and sounds |
+| `js/menu.js`, `js/keybinds.js` | The menu's tabs, and which key does what |
+| `js/bestiary.js`, `js/progress.js` | The Index: its pages, and how many kills unlock them |
 | `js/main.js` | Input, the game loop and the on-screen display |
 
 A map's name is its recipe: the same name always builds the same map, and it is in the
@@ -48,4 +50,5 @@ don't keep showing old copies. The version is shown at the bottom of the menu.
 
 `npm test` checks that every section connects, every jump pad lands where it should, nobody
 gets stuck, every enemy can reach the player, and the boss's attacks can be dodged. `vendor/three.min.js` is [three.js](https://threejs.org) 0.188.0 (MIT).
-The font is VT323 (`assets/vt323-LICENSE.txt`).
+Each font has one job, set at the top of `style.css`: VCR OSD Mono for titles (its file still has to be added), Oxanium for boss names,
+Share Tech Mono for the in-game display, Rajdhani for menus and VT323 for jokes. Licenses are in `assets/`.
