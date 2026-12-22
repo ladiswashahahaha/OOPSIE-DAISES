@@ -5,6 +5,7 @@
 import { raycast, raySphere } from './world.js';
 import { Bot, NAMES } from './bots.js';
 import { Member } from './coop.js';
+import { PVP, strength } from './pvp.js';
 
 export const TEAMS = [{ name: 'Roses', colour: '#ff4458', petal: '#ff5a68' }, { name: 'Violets', colour: '#5f7dff', petal: '#7f98ff' }];
 export const SIZES = [1, 2, 3, 4]; // players in a team
@@ -16,14 +17,10 @@ export const RULES = {
   gather: 25, visit: 90,    // the longest a match waits for friends who still have to click, or are still in The Garden
   fall: 35,                 // what falling off the map costs
 };
-// Guns and upgrades are made for enemies with a lot of health. Between players they do this share of it, and
-// nothing ever does more than `most` at once, so nobody with full health is gone in one hit.
-export const PVP = { damage: 0.5, most: 85, shove: 0.8 };
 const REMEMBER = 6;         // seconds after a hit that a fall still counts for whoever hit you
 const BODY = 0.46, HEAD = 0.34;
 export const FIRST_BOT = 10; // people have the numbers below this
 
-export const strength = (damage) => Math.min(PVP.most, Math.max(0, damage) * PVP.damage);
 export const centreOf = (f) => ({ x: f.body.x, y: f.body.y + f.body.height * 0.6, z: f.body.z });
 /** Who of these a ray hits first: { t, target, crit } or null. */
 export function rayFighters(list, o, d, far) {
@@ -87,7 +84,7 @@ export class Versus {
    */
   constructor(game) {
     this.game = game; this.link = null; this.on = false;
-    this.you = { id: 0, team: 0, weight: 1, get body() { return game.you().body; }, get state() { return game.you().state; }, get up() { return this.state === 'up'; }, get alive() { return this.up; }, get name() { return game.you().name; } };
+    this.you = { get id() { return game.you().id; }, team: 0, weight: 1, get body() { return game.you().body; }, get state() { return game.you().state; }, get up() { return this.state === 'up'; }, get alive() { return this.up; }, get name() { return game.you().name; } };
     this.side = new Side(this, 0); this.hostile = new Caught(this, true); this.friendly = new Caught(this, false);
     this.clear();
   }

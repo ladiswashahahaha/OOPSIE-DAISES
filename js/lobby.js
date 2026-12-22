@@ -63,6 +63,6 @@ export class Lobby {
     const crowd = coop.everyone.length > TOGETHER;
     $('startroom').hidden = $('versusroom').hidden = !host || coop.running; $('startroom').disabled = !coop.connected || crowd; $('versusroom').disabled = !coop.connected;
     $('sideroom').hidden = host || coop.running || !coop.connected; $('sideroom').textContent = `Versus: with the ${TEAMS[coop.you.side].name}`;
-    if (!coop.note) $('friendsnote').textContent = coop.running ? '' : host ? (crowd ? 'Waves takes four at most. Versus has room for all of you.' : 'Friends can also join while you play.') : 'Waiting for the host to start.';
+    if (!coop.note) $('friendsnote').textContent = coop.running ? '' : host ? (crowd ? 'Waves takes four at most. Versus has room for all of you.' : 'Friends can join while you play.') : 'Waiting for the host to start.';
   }
 }

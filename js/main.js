@@ -184,7 +184,7 @@ const arsenal = new Arsenal({
 });
 const arsenalView = new ArsenalView(scene), nukeView = new NukeView(scene), loaded = []; // loaded: the weapons that were last filled up
 const wardrobe = [new Outfit(figure), new Outfit(portrait.figure), new Bolts(viewModel.guns)], dressArms = dressHands(viewModel.arms);
-const garden = new Garden({ tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => lockMouse(), picked: () => coop.dress(), company: () => ({ style: closet.style, own: ownColour(), you: coop.running ? coop.you.id : 0, mates: coop.running ? crew.inGarden(versus.on ? versus.people : coop.members, garden.been) : [] }), $ });
+const garden = new Garden({ tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => lockMouse(), picked: () => coop.dress(), company: () => ({ style: closet.style, own: ownColour(), you: coop.running ? coop.you.id : 0, mates: coop.running ? crew.inGarden(coop.members, garden.been) : [] }), $ });
 const opening = new Opening(art.tiles, art.guns, play, (on) => battle.game.fade(on));
 /** Puts everything in `build` to work. Call it whenever the build changes. */
 function applyBuild() {
@@ -239,7 +239,7 @@ const coop = new Coop({
   gone(m) { if (!versus.on) crew.remove(m); if (coop.running) toast('', m.name, ' left.'); },
 });
 const crew = new Crew(scene, { sheet: art.guns, effects, battle, gadgets, player: () => player, solids: () => map.solids, floor: () => fallLimit - 6, guest: () => !!battle.link?.guest, ring: (...a) => gadgetView.boom(...a), nuke: goNuclear,
-  foes: (friendly) => (versus.on ? (friendly ? versus.friendly : versus.hostile) : battle),
+  versus: () => versus.on, foes: (friendly) => (versus.on ? (friendly ? versus.friendly : versus.hostile) : battle),
   look: (id) => { const f = versus.on && versus.players.get(id); return f ? { own: TEAMS[f.team].colour, petal: TEAMS[f.team].petal } : { own: COLOURS[id] ?? COLOURS[0] }; },
   hostile: (id) => (versus.on ? versus.isRival(id) : null) }, $);
 /** Versus mode. The match itself is in versus.js. */

@@ -17,7 +17,7 @@ export const NAMES = ['Basil', 'Fern', 'Herb', 'Moss', 'Petunia', 'Thistle', 'Re
 // they just saw. late: how many seconds old their idea of where you are is, so moving fast helps.
 export const SKILLS = {
   easy: { name: 'Easy', miss: 0.095, turn: 4.5, react: 0.8, late: 0.22, rest: 0.9 },
-  normal: { name: 'Normal', miss: 0.055, turn: 7, react: 0.42, late: 0.13, rest: 0.45 },
+  normal: { name: 'Normal', miss: 0.062, turn: 7, react: 0.42, late: 0.13, rest: 0.45 },
   hard: { name: 'Hard', miss: 0.028, turn: 12, react: 0.2, late: 0.05, rest: 0.12 },
 };
 const SKIPS = new Set(['bounce', 'popper', 'fireflies', 'mower', 'spring', 'arms', 'back']); // upgrades a bot has no use for
@@ -238,7 +238,7 @@ export class Bot extends Member {
     if (!target || !this.sees || this.seen < this.skill.react) return;
     if (dist < 3.2 && this.punchWait <= 0) this.punch(target);
     if (dist < 7 && this.pushWait <= 0 && this.guns[2].use === 'blast' && Math.random() < dt * 0.6) this.puff(target);
-    if (this.reloading !== undefined || this.wait[this.gun] > 0 || this.rest > 0 || dist > (g.cone ? g.cone.range : g.range ?? 90)) return;
+    if (this.reloading !== undefined || this.wait[this.gun] > 0 || this.rest > 0 || dist > (g.cone ? g.cone.range : g.range ?? 65)) return;
     if (this.off > 0.05 + 0.8 / dist) return;
     this.shoot(g);
     this.ammo[this.gun]--;

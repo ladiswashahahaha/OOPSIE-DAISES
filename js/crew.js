@@ -113,7 +113,7 @@ export class Crew {
       if (s.state === state) continue;
       s.state = state;
       s.row.dataset.state = m.state;
-      s.row.children[1].textContent = m.state === 'up' ? Math.ceil(m.health) : NOTES[m.state];
+      s.row.children[1].textContent = m.state === 'up' ? Math.ceil(m.health) : m.state === 'out' && this.game.versus() ? 'out' : NOTES[m.state];
       s.row.children[2].style.transform = `scaleX(${full})`;
     }
   }
