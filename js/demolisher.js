@@ -68,14 +68,18 @@ export class Demolisher {
   }
 
   /** footing: the last ground the player stood on, so attacks aim at platforms and not thin air. */
-  step(dt, player, footing) {
+  step(dt, player, footing) { this.think(dt, player, footing); this.carry(dt, player); this.harm(dt, player, footing); }
+  /** What it decides and does. With friends, only one computer runs this; every computer runs the other two. */
+  think(dt, player, footing) {
     this.time = (this.time ?? 0) + dt;
     this.clock += dt * (['intro', 'dying', 'hidden'].includes(this.state) ? 1 : this.tempo);
     this.flash = Math.max(0, this.flash - dt);
-    this.stepWaves(dt, player);
-    this.stepBlobs(dt, player);
     this[this.state](dt, player, footing);
   }
+  /** Moves what it has already thrown. */
+  carry(dt) { this.stepWaves(dt); this.stepBlobs(dt); }
+  /** What hits this player. Touching its body is in bump(). */
+  harm(dt, player) { this.armHits(player); this.wavesHit(player); this.beamHits(dt, player); }
 
   // ---------- Coming and going ----------
   intro(dt, player) {
@@ -170,7 +174,7 @@ export class Demolisher {
     if (this.at(0, 0)) {
       const f = this.fists[Math.floor(Math.random() * 2)];
       const d = flat(this, footing);
-      this.arm = { fist: f, middle: Math.atan2(footing.x - this.x, footing.z - this.z), y: footing.y, length: clamp(d + 7, 30, REACH + 4), angle: 0, hit: false, live: false };
+      this.arm = { fist: f, middle: Math.atan2(footing.x - this.x, footing.z - this.z), y: footing.y, length: clamp(d + 7, 30, REACH + 4), angle: 0, live: false };
       this.api.sound('charge');
     }
     const a = this.arm, wide = 1.25, side = a.fist.side;
@@ -182,20 +186,22 @@ export class Demolisher {
     this.moveFist(a.fist, at(a.length, a.y - 1.6 + lift), k > 0 ? 40 : 7, dt);
     a.elbow = at(18, a.y - 1 + lift); // low enough that its top edge is what you have to clear
     if (this.at(1, 1.1)) this.api.sound('swoosh');
-    if (a.live) {
-      this.api.shake(0.25);
-      const d = flat(this, player), angle = Math.atan2(player.x - this.x, player.z - this.z) - a.angle;
-      const off = Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) * d;
-      if (!a.hit && off < 1.6 && d > 10 && d < a.length + 2 && player.y < a.y + SWEEP_HEIGHT && player.y + player.height > a.y - 1) {
-        a.hit = true;
-        const push = -side; // the way the arm is travelling
-        this.api.hurt(28 * this.power, { x: player.x - Math.cos(a.angle) * push, z: player.z + Math.sin(a.angle) * push }, { shove: 17 });
-      }
-    }
+    if (a.live) this.api.shake(0.25);
     this.restFists(dt, a.fist);
     if (this.clock > 3.1) {
       this.arm = null;
       if (this.enraged && !this.again) { this.again = true; this.enter('sweep'); } else { this.again = false; this.enter('idle'); }
+    }
+  }
+  armHits(player) {
+    const a = this.arm;
+    if (!a?.live) { this.armHit = false; return; }
+    const d = flat(this, player), angle = Math.atan2(player.x - this.x, player.z - this.z) - a.angle;
+    const off = Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) * d;
+    if (!this.armHit && off < 1.6 && d > 10 && d < a.length + 2 && player.y < a.y + SWEEP_HEIGHT && player.y + player.height > a.y - 1) {
+      this.armHit = true;
+      const push = -a.fist.side; // the way the arm is travelling
+      this.api.hurt(28 * this.power, { x: player.x - Math.cos(a.angle) * push, z: player.z + Math.sin(a.angle) * push }, { shove: 17 });
     }
   }
   barrage(dt, player, footing) {
@@ -247,8 +253,8 @@ export class Demolisher {
   erupt(dt, player, footing) {
     this.turn(player, dt, 0.5);
     for (const f of this.fists) this.moveFist(f, this.place({ x: 18 * f.side, y: 13, z: 9 }), 5, dt);
-    const { warn, fire, reach, width } = BEAM, from = this.place(BODY.hatch);
-    if (this.at(0, 0)) { this.api.sound('alarm'); this.beam = { dir: { x: 0, y: 1, z: 0 }, live: false, length: 0, hurtWait: 0, from }; this.drops = 0; }
+    const { warn, fire, reach } = BEAM, from = this.place(BODY.hatch);
+    if (this.at(0, 0)) { this.api.sound('alarm'); this.beam = { dir: { x: 0, y: 1, z: 0 }, live: false, length: 0, from }; this.drops = 0; }
     const b = this.beam;
     b.from = from;
     this.hatch = clamp(this.clock / 0.6, 0, 1) * clamp((warn + fire + 0.5 - this.clock) * 3, 0, 1);
@@ -259,11 +265,6 @@ export class Demolisher {
       this.aimBeam(b, player, BEAM_TURN * this.tempo * dt);
       const wall = raycast(this.map.solids, from, b.dir, reach);
       b.length = Math.min(wall?.t ?? reach, b.length + 160 * dt);
-      const dx = player.x - from.x, dy = player.y + player.height / 2 - from.y, dz = player.z - from.z;
-      const along = clamp(dx * b.dir.x + dy * b.dir.y + dz * b.dir.z, 0, b.length);
-      const off = Math.hypot(dx - b.dir.x * along, dy - b.dir.y * along, dz - b.dir.z * along);
-      b.hurtWait -= dt;
-      if (b.hurtWait <= 0 && off < width + 0.7) { b.hurtWait = 0.25; this.api.hurt(11 * this.power, from, { burn: true }); }
       const total = 9 + Math.min(6, this.level * 2) + (this.enraged ? 5 : 0);
       if (this.drops < total && this.clock > warn + 0.3 + this.drops * ((fire - 0.5) / total)) { // half near the player, half anywhere
         const n = this.drops++, spots = this.map.spots, s = spots[Math.floor(Math.random() * spots.length)];
@@ -273,6 +274,15 @@ export class Demolisher {
       }
     }
     if (this.clock > warn + fire + 0.5) { this.beam = null; this.hatch = 0; this.moves++; this.enter('idle'); }
+  }
+  beamHits(dt, player) {
+    const b = this.beam;
+    this.beamWait = (this.beamWait ?? 0) - dt;
+    if (!b?.live) return;
+    const { from } = b, dx = player.x - from.x, dy = player.y + player.height / 2 - from.y, dz = player.z - from.z;
+    const along = clamp(dx * b.dir.x + dy * b.dir.y + dz * b.dir.z, 0, b.length);
+    const off = Math.hypot(dx - b.dir.x * along, dy - b.dir.y * along, dz - b.dir.z * along);
+    if (this.beamWait <= 0 && off < BEAM.width + 0.7) { this.beamWait = 0.25; this.api.hurt(11 * this.power, from, { burn: true }); }
   }
   /** Swings the beam towards the player, but never so low that it would cut through its own shoulders. */
   aimBeam(b, player, most) {
@@ -308,18 +318,20 @@ export class Demolisher {
   gone() { this.up = 0; }
 
   // ---------- Things it leaves in the world ----------
-  stepWaves(dt, player) {
+  stepWaves(dt) {
+    for (const w of this.waves) w.r += w.speed * dt;
+    this.waves = this.waves.filter((w) => w.r < 46);
+  }
+  wavesHit(player) {
     for (const w of this.waves) {
-      w.r += w.speed * dt;
       if (w.hit || Math.abs(flat(w, player) - w.r) > 0.9) continue;
       const ground = this.nav.ground(player.x, player.z, player.y);
       if (Math.abs(ground - w.y) > 1.6 || player.y - ground > WAVE_HEIGHT) continue;
       w.hit = true;
       this.api.hurt(18 * this.power, w, { shove: 11 });
     }
-    this.waves = this.waves.filter((w) => w.r < 46);
   }
-  stepBlobs(dt, player) {
+  stepBlobs(dt) {
     for (const b of this.blobs) {
       b.t += dt / b.time;
       const k = Math.min(1, b.t);
@@ -330,6 +342,30 @@ export class Demolisher {
     }
     this.blobs = this.blobs.filter((b) => b.t < 1);
   }
+
+  // ---------- For players on other computers ----------
+  /** Everything needed to draw it and be hit by it. Waves and blobs are sent when they are thrown. */
+  pack() {
+    const { state, clock, up, x, z, yaw, mouth, hatch, enraged, health, maxHealth, arm: a, beam: b } = this, at = (p) => [p.x, p.y, p.z];
+    return {
+      state, clock, up, x, z, yaw, mouth, hatch, enraged, health, maxHealth, hot: this.flash > 0, fists: this.fists.map(at),
+      arm: a && { side: this.fists.indexOf(a.fist), y: a.y, length: a.length, angle: a.angle, live: a.live, elbow: a.elbow ? at(a.elbow) : null },
+      beam: b && { live: b.live, length: b.length, from: at(b.from), dir: at(b.dir) },
+    };
+  }
+  unpack(s) {
+    const at = ([x, y, z]) => ({ x, y, z });
+    const { fists, arm, beam, hot, ...rest } = s;
+    if (s.state === 'dying' && this.alive) { this.alive = false; this.waves = []; this.blobs = []; }
+    Object.assign(this, rest, {
+      flash: hot ? 0.1 : 0,
+      arm: arm && { ...arm, fist: this.fists[arm.side], elbow: arm.elbow && at(arm.elbow) },
+      beam: beam && { ...beam, from: at(beam.from), dir: at(beam.dir) },
+    });
+    this.fists.forEach((f, i) => Object.assign(f, at(fists[i])));
+  }
+  nameOf() { return ''; }
+  part() { return this; }
 
   // ---------- Being shot ----------
   hit(o, d, far) {

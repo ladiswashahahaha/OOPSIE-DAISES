@@ -25,7 +25,7 @@ export const petalFade = (pitch) => 1 - 0.8 * Math.min(1, Math.max(0, (-pitch - 
 
 export class Gadgets {
   /**
-   * game: { foes(), solids(), player(), yaw(), eye(), aim(), strike(target, damage, at, quiet), sound(name, at), burst, boom(at, radius, look), beam(from, to), heal(amount) }
+   * game: { foes(), solids(), player(), yaw(), eye(), aim(), strike(target, damage, at, quiet), sound(name, at), burst, boom(at, radius, look), beam(from, to), heal(amount), afflict(e, what, n)?: true if a friend's computer sees to it }
    */
   constructor(game) { this.game = game; this.reset(); }
   reset() {
@@ -177,8 +177,8 @@ export class Gadgets {
     }
   }
   /** The blaster's marks. e.speed goes back to normal when the cold wears off. */
-  chill(e, time) { e.warm ??= e.speed; e.speed = e.warm * 0.5; e.cold = time; this.states.add(e); }
-  mark(e, share) { e.marked = share; e.markTime = 5; this.states.add(e); }
+  chill(e, time) { if (this.game.afflict?.(e, 'chill', time)) return; e.warm ??= e.speed; e.speed = e.warm * 0.5; e.cold = time; this.states.add(e); }
+  mark(e, share) { if (this.game.afflict?.(e, 'mark', share)) return; e.marked = share; e.markTime = 5; this.states.add(e); }
   wearOff(dt) {
     for (const e of this.states) {
       if (!e.alive) { this.states.delete(e); continue; }

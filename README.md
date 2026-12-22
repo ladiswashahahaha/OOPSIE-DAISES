@@ -36,6 +36,9 @@ JavaScript modules in files opened that way.
 | `js/garden.js`, `js/garage.js` | The Garden's menu, weapon swaps included, and the 3D garage in it: turntable, robot arms, camera |
 | `js/parts.js` | What every upgrade looks like on your character, on the guns and in your hands |
 | `js/battle.js` | Runs a game of waves mode: arrivals, explosions, moving between arenas |
+| `js/net.js` | Playing with friends: the room code and the connection between browsers, up to four |
+| `js/coop.js`, `js/crew.js`, `js/lobby.js` | Who is in the room and how they are doing, how friends look in the fight, and the Friends plate in the menu |
+| `js/lead.js`, `js/follow.js`, `js/wire.js` | The host's computer runs the enemies and tells the others (lead); theirs act it out and report what they hit (follow); the small messages in between (wire) |
 | `js/nav.js` | How enemies find their way around any map |
 | `js/bossmodel.js`, `js/devourermodel.js` | What the bosses look like |
 | `js/aim.js` | Aiming down sights: how fast the gun comes up, and what the two aiming settings do. Zoom per gun is in `js/guns.js` |
@@ -59,10 +62,15 @@ JavaScript modules in files opened that way.
 A map's name is its recipe: the same name always builds the same map, and it is in the
 page address, so you can share a map by sharing the link.
 
+Friends' browsers find each other through the free [PeerJS](https://peerjs.com) matchmaker, which sees the room code and
+everyone's internet address but nothing of the game. After that they talk directly (or through a PeerJS relay if a
+network blocks that). To try it without the internet: `npx peer --port 9000`, then open the game twice at
+`http://localhost:8000/?meet=9000`.
+
 After changing anything, run `npm run stamp`. It gives the files a new version, so players' browsers
 don't keep showing old copies. The version is shown at the bottom of the menu.
 
 `npm test` checks that every section connects, every jump pad lands where it should, nobody
-gets stuck, every enemy can reach the player, and the boss's attacks can be dodged. `vendor/three.min.js` is [three.js](https://threejs.org) 0.188.0 (MIT).
+gets stuck, every enemy can reach the player, and the boss's attacks can be dodged. `vendor/three.min.js` is [three.js](https://threejs.org) 0.188.0 (MIT), `vendor/peerjs.min.js` is PeerJS 1.5.5 (MIT).
 Each font has one job, set at the top of `style.css`: VCR OSD Mono for titles, Oxanium for boss names,
 Share Tech Mono for the in-game display, Rajdhani for menus and VT323 for jokes. Licenses are in `assets/`.

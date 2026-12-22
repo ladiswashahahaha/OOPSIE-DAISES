@@ -22,9 +22,9 @@ const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 export class Arsenal {
   /**
    * game: { foes(), solids(), player(), floor(), strike(target, damage, at, crit), shove(e, dir, force), sound(name, at), burst,
-   *   boom(at, radius, look), beam(from, to, colour), landed(g, at, hit), gadgets }
+   *   boom(at, radius, look), beam(from, to, colour), landed(g, at, hit), gadgets, guest()?: true if a friend's computer moves the enemies }
    */
-  constructor(game) { this.game = game; this.reset(); }
+  constructor(game) { this.game = game; this.shrooms = SHROOMS; this.reset(); }
   reset() { this.shots = []; this.fields = []; this.hook = null; this.dash = null; }
 
   // ---------- Primaries and secondaries ----------
@@ -135,7 +135,7 @@ export class Arsenal {
     this.stuck = [];
     if (!jars.length) return;
     const inside = (c) => jars.find((f) => size(minus(c, f)) < f.radius);
-    for (const e of foes.list) { const jar = e.alive && inside(foes.centre(e)); if (jar) { this.stuck.push([e.body, { x: e.body.x, y: e.body.y, z: e.body.z }]); this.touch(e, jar.g); } }
+    if (!this.game.guest?.()) for (const e of foes.list) { const jar = e.alive && inside(foes.centre(e)); if (jar) { this.stuck.push([e.body, { x: e.body.x, y: e.body.y, z: e.body.z }]); this.touch(e, jar.g); } }
     for (const s of foes.horde?.shots ?? []) if (inside(s)) this.stuck.push([s, { x: s.x, y: s.y, z: s.z }]);
   }
   /** After they moved: takes most of it back. */
@@ -259,11 +259,11 @@ export class Arsenal {
     if (g.burn) for (const e of foes.list) if (e.alive && size(minus(foes.centre(e), at)) < g.blast) this.game.gadgets.ignite(e, g.burn);
     if (g.burn && met.hit && !met.hit.target.body && !met.hit.target.look) this.game.gadgets.ignite(met.hit.target, g.burn, at);
     const to = minus({ x: p.x, y: p.y + 1, z: p.z }, at), d = size(to);
-    if (d < g.blast) boostPlayer(p, unit({ x: to.x, y: Math.max(to.y, 0.3), z: to.z }), g.ride * (1 - 0.35 * (d / g.blast)));
+    if (g.ride && d < g.blast) boostPlayer(p, unit({ x: to.x, y: Math.max(to.y, 0.3), z: to.z }), g.ride * (1 - 0.35 * (d / g.blast)));
     return false;
   }
   grow(kind, g, at, normal) {
-    if (kind === 'shroom') { const mine = this.fields.filter((f) => f.kind === 'shroom'); if (mine.length >= SHROOMS) mine[0].left = 0; }
+    if (kind === 'shroom') { const mine = this.fields.filter((f) => f.kind === 'shroom'); if (mine.length >= this.shrooms) mine[0].left = 0; }
     this.fields.push({ kind, g, x: at.x, y: at.y, z: at.z, normal, age: 0, left: g.air.hold, radius: g.air.range, met: new Map() });
     this.game.sound(OPENING[kind], at);
     return false;

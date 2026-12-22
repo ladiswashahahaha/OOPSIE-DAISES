@@ -41,16 +41,16 @@ const SHAPES = {
     ring(3, (a) => s.limb([Math.sin(a) * 0.05, Math.cos(a) * 0.05, 0.05], [Math.sin(a) * 0.17, Math.cos(a) * 0.17, 0.26], [[0, 0.06, 0.06], [0.5, 0.05, 0.05], [1, 0.01, 0.01]], { cell: 'bone', tint: '#ece6d8', section: SECTION.edge }));
   },
 };
-const COUNT = { wasp: 32, saw: 8, pumpkin: 6, tulip: 4, shroom: 3, jar: 3, claw: 1 };
+const COUNT = { wasp: 32, saw: 8, pumpkin: 6, tulip: 8, shroom: 9, jar: 8, claw: 1 };
 const LINKS = 26; // leaves along the vine
 
 export class ArsenalView {
   constructor(scene) {
     this.scene = scene; this.kits = {}; this.time = 0;
     const cloud = new THREE.IcosahedronGeometry(1, 1);
-    this.clouds = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(cloud, new THREE.MeshBasicMaterial({ color: '#e08a1a', transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; scene.add(m); return m; });
+    this.clouds = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(cloud, new THREE.MeshBasicMaterial({ color: '#e08a1a', transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; scene.add(m); return m; });
     const hoop = new THREE.TorusGeometry(1, 0.03, 4, 24);
-    this.hoops = Array.from({ length: 9 }, () => { const m = new THREE.Mesh(hoop, new THREE.MeshBasicMaterial({ color: '#c23cff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.visible = false; scene.add(m); return m; });
+    this.hoops = Array.from({ length: 24 }, () => { const m = new THREE.Mesh(hoop, new THREE.MeshBasicMaterial({ color: '#c23cff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.visible = false; scene.add(m); return m; });
     this.vine = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.07, 1), new THREE.MeshLambertMaterial({ color: '#5fae2e', emissive: '#1c3a12' }), LINKS);
     this.vine.frustumCulled = false; this.vine.count = 0; scene.add(this.vine);
     this.dummy = new THREE.Object3D(); this.to = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0); this.n = new THREE.Vector3();

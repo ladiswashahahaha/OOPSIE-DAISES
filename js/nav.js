@@ -24,9 +24,8 @@ export class Nav {
     this.cells = Array.from({ length: this.w * this.d }, () => []);
     this.addNodes();
     this.addLinks();
-    this.dist = new Float32Array(this.nodes.length).fill(Infinity);
-    this.next = new Array(this.nodes.length).fill(null);
-    this.goal = null;
+    this.ways = []; // the way to each player: { goal, dist, next }. dist and next are the first one's
+    Object.assign(this, { dist: this.way(0).dist, next: this.way(0).next });
   }
   cx(x) { return Math.floor((x - this.x0) / CELL); }
   cz(z) { return Math.floor((z - this.z0) / CELL); }
@@ -139,11 +138,12 @@ export class Nav {
     return best;
   }
 
-  /** Works out the way to a goal from everywhere. dist is in cells; next is the link to take. */
-  aimAt(goal) {
-    if (!goal || goal === this.goal) return;
-    this.goal = goal;
-    const { dist, next } = this;
+  way(n) { return (this.ways[n] ??= { goal: null, dist: new Float32Array(this.nodes.length).fill(Infinity), next: new Array(this.nodes.length).fill(null) }); }
+  /** Works out the way to a goal from everywhere. dist is in cells; next is the link to take. n: which player it is for. */
+  aimAt(goal, n = 0) {
+    const way = this.way(n), { dist, next } = way;
+    if (!goal || goal === way.goal) return;
+    way.goal = goal;
     dist.fill(Infinity); next.fill(null);
     dist[goal.id] = 0;
     const buckets = [[goal]]; // whole-number buckets are close enough, and much faster than sorting

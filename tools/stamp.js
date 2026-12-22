@@ -16,7 +16,7 @@ export function stamp() {
     .replace(/<script type="importmap">.*<\/script>/, '<script type="importmap"></script>')
     .replace(/(style\.css|js\/main\.js)\?v=\w*/g, '$1?v=');
   const hash = createHash('sha256').update(page);
-  for (const f of ['style.css', 'vendor/three.min.js', ...scripts, ...assets]) hash.update(f).update(read(f));
+  for (const f of ['style.css', 'vendor/three.min.js', 'vendor/peerjs.min.js', ...scripts, ...assets]) hash.update(f).update(read(f));
   const version = hash.digest('hex').slice(0, 8);
 
   const imports = { three: `./vendor/three.min.js?v=${version}` };
