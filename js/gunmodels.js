@@ -32,10 +32,10 @@ function carve(sheet, { id, row, thick: maxHalf }) {
   const filled = (x, y) => { const i = at(x, y); return i !== null && sheet.data[i * 4 + 3] > 0; };
   // Pixels deeper inside the outline are thicker, which rounds the shape off.
   const half = new Float32Array(w * ROW);
-  let right = 0;
+  let right = 0, top = ROW;
   for (let y = 0; y < ROW; y++) for (let x = 0; x < w; x++) {
     if (!filled(x, y)) continue;
-    right = Math.max(right, x);
+    right = Math.max(right, x); top = Math.min(top, y);
     let r = 1;
     while (r < maxHalf + 1 && filled(x - r, y) && filled(x + r, y) && filled(x, y - r) && filled(x, y + r)) r++;
     half[y * w + x] = Math.min(maxHalf, 0.6 + r * 0.7);
@@ -75,13 +75,13 @@ function carve(sheet, { id, row, thick: maxHalf }) {
     g.setAttribute('color', new THREE.Float32BufferAttribute(part.c, 3));
     return g;
   };
-  return { right, pieces: Object.fromEntries(Object.entries(pieces).map(([name, { solid, glow }]) => [name, { solid: shape(solid), glow: shape(glow) }])) };
+  return { right, top, pieces: Object.fromEntries(Object.entries(pieces).map(([name, { solid, glow }]) => [name, { solid: shape(solid), glow: shape(glow) }])) };
 }
 const carved = {};
 
-/** One gun: its model, its moving parts by name, their glowing materials, where its muzzle is, and its entry in guns.js. */
+/** One gun: its model, its moving parts by name, their glowing materials, where its muzzle is, its highest row, and its entry in guns.js. */
 export function buildGun(sheet, id) {
-  const { right, pieces } = carved[id] ??= carve(sheet, weapon[id]);
+  const { right, top, pieces } = carved[id] ??= carve(sheet, weapon[id]);
   const mesh = (shape, material) => {
     const m = new THREE.Mesh(shape, material);
     m.scale.setScalar(PIXEL);
@@ -97,7 +97,7 @@ export function buildGun(sheet, id) {
   }
   // The barrels of the Sprinkler lie flat in the picture; a second set across them makes it round.
   if (id === 'sprinkler') { const more = parts.spin.clone(); turnPart(more, right, 'z', Math.PI / 2, 47, 10.5); parts.spin.add(more); }
-  return { id, model, parts, glows, right, info: weapon[id] };
+  return { id, model, parts, glows, right, top, info: weapon[id] };
 }
 /** Turns a part around a place in the picture. axis: 'z' is along the barrel, 'x' is from side to side. */
 export function turnPart(part, right, axis, angle, along, down) {

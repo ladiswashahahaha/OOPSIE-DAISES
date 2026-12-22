@@ -9,9 +9,9 @@ export class RetroScreen {
     this.scene = new THREE.Scene();
     this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false, fog: false,
-      uniforms: this.uniforms = { picture: { value: this.target.texture }, impact: { value: 0 }, middle: { value: new THREE.Vector2(0.5, 0.5) }, shape: { value: 1 } },
+      uniforms: this.uniforms = { picture: { value: this.target.texture }, impact: { value: 0 }, middle: { value: new THREE.Vector2(0.5, 0.5) }, shape: { value: 1 }, scope: { value: 0 }, size: { value: new THREE.Vector2(1, 1) } },
       vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: `uniform sampler2D picture; uniform float impact, shape; uniform vec2 middle; varying vec2 at;
+      fragmentShader: `uniform sampler2D picture; uniform float impact, shape, scope; uniform vec2 middle, size; varying vec2 at;
         float bayer2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
         float bayer4(vec2 a){ return bayer2(.5 * a) * .25 + bayer2(a); }
         void main(){
@@ -19,6 +19,19 @@ export class RetroScreen {
           c = pow(clamp(c, 0., 1.), vec3(1. / 2.2));
           c = mix(c, smoothstep(0., 1., c), .35);               // a bit more punch
           vec2 v = at - .5; c *= 1. - dot(v, v) * .55;           // darker corners
+          if (scope > 0.) {                                       // looking through a scope, one screen pixel at a time
+            vec2 p = floor(gl_FragCoord.xy) - floor(size * .5), q = abs(p);
+            float glass = floor(size.y * .43), r = length(p), far = max(q.x, q.y), thin = min(q.x, q.y);
+            c *= 1. - .45 * smoothstep(glass * .72, glass, r);     // the glass gets darker towards its edge
+            if (thin < 1. && far > 5.) c = vec3(.04, .02, .05);    // hairs, thicker further out
+            if (thin < 3. && far > glass * .55) c = vec3(.04, .02, .05);
+            float mark = floor(glass * .11);
+            if (thin < 4. && far > 5. && far < glass * .5 && mod(far, mark) < 1.) c = vec3(.04, .02, .05);
+            if (q.x + q.y < 2.) c = vec3(1., .16, .12);            // the red dot is where the shot goes
+            if (r > glass) c = vec3(.05, .035, .065);
+            if (r > glass && r < glass + 4.) c = p.y > r * .5 ? vec3(.45, .41, .5) : vec3(.2, .17, .24); // the ring, lit from above
+            c = mix(vec3(0.), c, scope);
+          }
           c = floor(c * 31. + bayer4(gl_FragCoord.xy)) / 31.;    // 32 shades per colour
           if (impact > 0.) {                                      // a parry: one frame of pure black and white
             vec2 d = (at - middle) * vec2(shape, 1.); float r = length(d), a = atan(d.y, d.x);
@@ -40,6 +53,7 @@ export class RetroScreen {
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(w, h, false);
     this.target.setSize(w, h);
+    this.uniforms.size.value.set(w, h);
   }
   /** The parry's impact frame. look: 0 off, 1 black and white, 2 all white. x, y: where the spark is, 0 to 1. */
   setImpact(look, x = 0.5, y = 0.5) {
@@ -47,6 +61,8 @@ export class RetroScreen {
     this.uniforms.middle.value.set(x, y);
     this.uniforms.shape.value = this.target.width / this.target.height;
   }
+  /** Looking through a scope. on: 0 no, up to 1 yes; in between, the glass is still dark. */
+  setScope(on) { this.uniforms.scope.value = on; }
   begin() { this.renderer.setRenderTarget(this.target); this.renderer.clear(); }
   end() { this.renderer.setRenderTarget(null); this.renderer.render(this.scene, this.camera); }
 }

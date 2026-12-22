@@ -22,6 +22,7 @@ import { Bestiary, ENTRIES, GOALS } from './bestiary.js';
 import { Progress } from './progress.js';
 import { Controls, makeTabs } from './menu.js';
 import { actionFor } from './keybinds.js';
+import { Aim } from './aim.js';
 import { Fist, punchHits, swingPose, PUNCH, PARRY } from './punch.js';
 import { Dials } from './dials.js';
 import { GunPanel, Poster, Sway } from './display.js';
@@ -45,7 +46,7 @@ const TARGET_COUNT = 16;
 const $ = (id) => document.getElementById(id);
 
 // ---------- Settings, remembered between visits ----------
-const settings = { sensitivity: 1, fov: 100, volume: 0.5, music: 0.4, pixels: 2.5, hudsee: 1 };
+const settings = { sensitivity: 1, fov: 100, volume: 0.5, music: 0.4, pixels: 2.5, hudsee: 1, adsspeed: 1, zoomonly: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('oopsie-settings-2'))); } catch { /* storage may be blocked */ }
 settings.pixels = Math.max(Number($('pixels').min), settings.pixels); // the pixel look can't be switched off
 /** Fills the bar up to the daisy and writes the value next to the name. */
@@ -57,11 +58,11 @@ function showSlider(slider) {
   slider.setAttribute('aria-valuetext', text);
 }
 for (const name of Object.keys(settings)) {
-  $(name).value = settings[name];
-  showSlider($(name));
-  $(name).addEventListener('input', () => {
-    settings[name] = Number($(name).value);
-    showSlider($(name));
+  const input = $(name), box = input.type === 'checkbox';
+  if (box) input.checked = settings[name]; else { input.value = settings[name]; showSlider(input); }
+  input.addEventListener('input', () => {
+    settings[name] = box ? input.checked : Number(input.value);
+    if (!box) showSlider(input);
     applySettings();
     try { localStorage.setItem('oopsie-settings-2', JSON.stringify(settings)); } catch { /* fine */ }
   });
@@ -251,10 +252,12 @@ function takePhoto(name, canvas) {
 
 const poster = new Poster();
 let posterFrame = 0; // the poster moves a little choppily, which suits it and saves work
+const aiming = new Aim();
 let speedView = 0; // the view widens as you go faster
 function applyView() {
   // The setting is side to side on a 16:9 screen; three.js wants top to bottom.
   const wide = Math.min(140, settings.fov + speedView);
+  camera.zoom = aiming.zoom;
   camera.fov = 2 * Math.atan(Math.tan((wide * Math.PI) / 360) * (9 / 16)) * (180 / Math.PI);
   camera.updateProjectionMatrix();
 }
@@ -461,8 +464,9 @@ addEventListener('mouseup', (e) => { release(`Mouse${e.button}`); if (playing &&
 addEventListener('mousemove', (e) => {
   // Browsers occasionally report one enormous jump, which would spin you around.
   if (!playing || Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return;
-  yaw -= e.movementX * 0.0022 * settings.sensitivity;
-  pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * 0.0022 * settings.sensitivity));
+  const turn = 0.0022 * settings.sensitivity * aiming.slow(settings.adsspeed);
+  yaw -= e.movementX * turn;
+  pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * turn));
 });
 addEventListener('wheel', (e) => {
   if (!playing || !e.deltaY) return;
@@ -476,6 +480,7 @@ function setPlaying(on) {
   playing = on;
   keys.clear();
   firing = firePressed = false;
+  if (!on) { aiming.reset(); applyView(); }
   $('menu').hidden = on || gardening;
   $('hud').hidden = !on;
   showMenuButtons();
@@ -529,8 +534,11 @@ function reload() {
 }
 const aim = new THREE.Vector3(), from = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
 
+/** How far right of and below your eyes the muzzle seems to be. Zooming in magnifies the world but not the gun, so it gets less. */
+function gunSide() { return [(0.22 * (1 - aiming.up)) / aiming.zoom, (0.17 - 0.09 * aiming.up) / aiming.zoom]; }
 function muzzlePoint() {
-  return from.clone().addScaledVector(right, 0.22).addScaledVector(up, -0.17).addScaledVector(aim, 0.7);
+  const [side, down] = gunSide();
+  return from.clone().addScaledVector(right, side).addScaledVector(up, -down).addScaledVector(aim, 0.7);
 }
 let spun = 0;                    // how fast the Sprinkler's barrels turn, 0 to 1
 let focused = null, focus = 0, focusTime = 0; // what the Sunlamp is burning, how hot it is by now, and when it last touched it
@@ -870,6 +878,8 @@ function placeCamera(dt) {
 
   const widen = Math.min(28, Math.max(0, Math.hypot(speed, player.vy * 0.5) - 11) * 0.7);
   speedView += (widen - speedView) * ease(6);
+  // Reloading needs both hands and your eyes, and so does punching if you're looking through a scope.
+  aiming.step(dt, held('aim') && outTime <= 0 && reloadTime <= 0 && !(guns[gun].scope && punch), guns[gun], settings.zoomonly);
   applyView();
 
   // Gun sway, recoil and swap. The view model does the reload on top.
@@ -879,6 +889,12 @@ function placeCamera(dt) {
   hand.position.set(0.15 + Math.cos(bob) * 0.008 * running, -0.13 + Math.abs(Math.sin(bob)) * 0.01 * running - swapTime * 1.4 + Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)), -0.62 + recoil * 0.08 + pump * 0.07);
   hand.position.x += lean * 0.055; hand.position.y -= lean * 0.045; hand.position.z += lean * 0.05; // the gun swings back as the fist goes forward
   hand.rotation.set(recoil * 0.13 - pump * 0.12 + lean * 0.05, 0.04 - lean * 0.1, (player.sliding ? 0.35 : 0) - lean * 0.12);
+  if (aiming.up > 0) { // up to your eye and dead straight, with only a little of all that movement left
+    viewModel.sight(gun, sighted);
+    sighted.z += recoil * 0.05 + pump * 0.04; sighted.y -= pump * 0.02 + swapTime * 1.4;
+    hand.position.lerp(sighted, aiming.up);
+    for (const axis of ['x', 'y', 'z']) hand.rotation[axis] *= 1 - 0.85 * aiming.up;
+  }
   viewModel.update(dt, {
     gun, reload: reloadTime > 0 ? 1 - reloadTime / g.reload : null, rounds: reloadRounds, pump,
     charges: ammo[2], full: guns[2].clip, punch, spin: Math.max(spun, flashTime > -0.15 ? 0.6 : 0), gone: gun === 2 && !!arsenal.hook,
@@ -891,9 +907,10 @@ function placeCamera(dt) {
 /** Where the vine leaves the gun, in the world. */
 function vineStart() {
   camera.updateMatrixWorld();
-  return camera.localToWorld(spot.set(0.2, -0.16, -0.75));
+  const [side, down] = gunSide();
+  return camera.localToWorld(spot.set(side * 0.9, -down * 0.94, -0.75));
 }
-const back = new THREE.Vector3();
+const back = new THREE.Vector3(), sighted = new THREE.Vector3();
 let fallen = null; // where the body lies, once you're knocked out
 /** Knocked out: step back out of your own eyes and watch yourself drop. */
 function watchFall(dt) {
@@ -929,7 +946,8 @@ function updateHud(dt) {
   gunPanel.update(guns, gun, ammo[gun], reloadTime > 0 ? 1 - reloadTime / guns[gun].reload : null);
   sway.update(yaw, pitch, player.vy, dt);
   showGear();
-  show('gap', Math.round(4 + (guns[gun].spread ?? 0.05) * 260 + recoil * 7), (v) => $('crosshair').style.setProperty('--gap', `${v}px`));
+  show('gap', Math.round(4 + (guns[gun].spread ?? 0.05) * 260 * aiming.zoom + recoil * 7), (v) => $('crosshair').style.setProperty('--gap', `${v}px`));
+  show('aim', aiming.scoped ? 'scope' : aiming.up > 0.6 ? 'sight' : '', (v) => { $('hud').dataset.aim = v; });
   show('lines', Math.round(Math.max(0, Math.min(1, (speed - 13) / 18)) * 20) / 40, (v) => { $('speedlines').style.opacity = v; });
 }
 
@@ -1004,6 +1022,7 @@ function advance(dt) {
     if (mode === 'waves') {
       battle.update(dt, time);
       if (outTime <= 0) gadgetView.update(dt, gadgets, { x: camera.position.x, y: camera.position.y - eye - stepSmooth, z: camera.position.z }, yaw, 1, pitch); else gadgetView.clear();
+      gadgetView.group.visible = !aiming.scoped; // or a floating bottle fills the scope
     } else targets.update(dt, time, player);
     lookAlong();
     arsenalView.update(dt, arsenal, vineStart());
@@ -1031,6 +1050,7 @@ function drawPicture(what, eyes, canvas) {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   eyes.aspect = w / h; eyes.updateProjectionMatrix();
   screen.target.viewport.set(0, 0, w, h); screen.target.scissor.set(0, 0, w, h); screen.target.scissorTest = true;
+  screen.setScope(0);
   screen.begin();
   renderer.render(what, eyes);
   screen.end();
@@ -1042,12 +1062,13 @@ function render() {
     const v = spark.clone().project(camera), on = v.z < 1;
     screen.setImpact(parryFlash > PARRY.stop - 0.035 ? 2 : 1, on ? Math.max(0.25, Math.min(0.75, (v.x + 1) / 2)) : 0.5, on ? Math.max(0.25, Math.min(0.75, (v.y + 1) / 2)) : 0.5);
   } else screen.setImpact(0);
+  screen.setScope(playing && aiming.scoped ? Math.min(1, (aiming.time - 0.75) * 4) : 0);
   if (garden.inside) { screen.begin(); renderer.render(garden.garage.scene, garden.garage.camera); screen.end(); return; }
   const inMenu = !playing && !gardening && tabs.current === 'play';
   if (inMenu && ++posterFrame % 3 === 0) drawPicture(poster.scene, poster.camera, $('poster'));
   screen.begin();
   renderer.render(scene, camera);
-  if ((playing || gardening) && outTime <= 0) { renderer.clearDepth(); renderer.render(handScene, handCamera); }
+  if ((playing || gardening) && outTime <= 0 && !aiming.scoped) { renderer.clearDepth(); renderer.render(handScene, handCamera); }
   if (inMenu) { // your character, standing between the menu and the map
     const { stand } = portrait;
     stand.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.12, 0, innerWidth, innerHeight);
@@ -1084,7 +1105,7 @@ window.oopsie = {
   setHealth(v) { health = v; },
   hold(...codes) { keys.clear(); codes.forEach((c) => keys.add(c)); },
   trigger(on) { firing = firePressed = on; },
-  swapGun, reload, press, release, defeated, progress, tabs, story, pages,
+  swapGun, reload, aiming, settings, press, release, defeated, progress, tabs, story, pages,
   get build() { return build; }, gadgets, arsenal, garden, gadgetView, openGarden, closeGarden, applyBuild,
   get tune() { return tune; },
   setAmmo(v) { ammo[gun] = v; },

@@ -8,6 +8,7 @@ export const ACTIONS = [
   { id: 'jump', name: 'Jump', hint: 'Hold it to gain speed', keys: ['Space', null] },
   { id: 'slide', name: 'Slide', hint: 'A burst of speed', keys: ['ShiftLeft', 'KeyC'] },
   { id: 'fire', name: 'Fire', keys: ['Mouse0', null] },
+  { id: 'aim', name: 'Aim', hint: 'Hold to zoom in', keys: ['Mouse2', null] },
   { id: 'punch', name: 'Punch / parry', hint: 'Sends shots back', keys: ['KeyF', null] },
   { id: 'reload', name: 'Reload', keys: ['KeyR', null] },
   { id: 'gun1', name: 'Primary weapon', keys: ['Digit1', null] },

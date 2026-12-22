@@ -38,6 +38,7 @@ JavaScript modules in files opened that way.
 | `js/battle.js` | Runs a game of waves mode: arrivals, explosions, moving between arenas |
 | `js/nav.js` | How enemies find their way around any map |
 | `js/bossmodel.js`, `js/devourermodel.js` | What the bosses look like |
+| `js/aim.js` | Aiming down sights: how fast the gun comes up, and what the two aiming settings do. Zoom per gun is in `js/guns.js` |
 | `js/targets.js` | The practice daisies |
 | `assets/tiles.png`, `assets/guns.png` | The pixel art. Guns are turned into 3D from their pictures. `tools/draw-weapons.py` drew all but the first three |
 | `js/build.js` | Turns a map into walls, steps, trims, rock and light |
