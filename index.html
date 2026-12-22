@@ -30,6 +30,8 @@
   <div id="cutscene"><p id="scenename" hidden><b></b><i></i></p><p id="sceneline"></p><span id="skip" hidden><kbd></kbd> Skip</span><span id="join" hidden>Click to join in</span></div>
   <div id="help" hidden><span id="helptext"></span><div id="helpbar" hidden><i></i></div></div>
   <div id="boss" hidden><b id="bossname"></b><i id="bossline"></i><div><span id="bosslost"></span><span id="bosshealth"></span></div></div>
+  <div id="match"><b id="score0"></b><span id="pips0"></span><i id="matchround"></i><span id="pips1"></span><b id="score1"></b></div>
+  <ul id="feed"></ul>
   <div class="corner top-left">
     <div class="waves-only"><b id="wave">1</b><ol id="track" aria-hidden="true"></ol><span id="left"></span></div>
     <span class="count"><b id="popped">0</b> kills</span><span class="count practice-only"><b id="oopsies">0</b> oopsies</span>
@@ -86,6 +88,7 @@
         <button id="play" disabled><b>Loading…</b><span>How long can you last? Every 10th wave is a boss.</span><em id="best"></em><canvas id="poster" data-w="172" data-h="78"></canvas></button>
         <button id="practice" disabled><b>Practice</b><span>Angry daisies that don't shoot back. Learn to fly here.</span><canvas id="postcard" data-w="86" data-h="40"></canvas></button>
         <button id="friends" aria-expanded="false" aria-controls="friendsplate"><b>With friends</b><span>Survive the waves together. Up to four of you.</span><canvas id="groupphoto" data-w="86" data-h="40"></canvas></button>
+        <button id="versus" aria-expanded="false" aria-controls="versusplate"><b>Versus</b><span>Two teams, last one standing. Against bots or friends, up to 4v4.</span></button>
         <p class="tape">Beaten a boss? Fight it again from the Index.</p>
       </div>
       <section id="friendsplate" class="plate" hidden>
@@ -104,10 +107,23 @@
           <p id="codehelp">Your friends type this in, or open the link.</p>
           <button id="copylink">Copy invite link</button>
           <ul id="people"></ul>
-          <button id="startroom" class="go">Start</button>
+          <button id="startroom" class="go">Survive the waves</button>
+          <button id="versusroom" class="go">Versus</button>
+          <button id="sideroom"></button>
           <button id="leaveroom">Leave the room</button>
         </div>
         <p id="friendsnote" role="status"></p>
+      </section>
+      <section id="versusplate" class="plate" hidden>
+        <h2>Versus</h2>
+        <p id="versusrules"></p>
+        <div id="sizes" class="choice" role="group" aria-label="Players in a team"></div>
+        <label>Bots</label>
+        <div id="skills" class="choice" role="group" aria-label="How good the bots are"></div>
+        <div id="teams"></div>
+        <button id="switchside">Switch sides</button>
+        <button id="startversus" class="go">Start the match</button>
+        <button id="versusback">Back</button>
       </section>
       <section id="mapplate" class="plate">
         <h2>Map</h2>

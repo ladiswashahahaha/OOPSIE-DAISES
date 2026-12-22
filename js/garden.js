@@ -68,13 +68,13 @@ export class Garden {
   }
   get ready() { return this.picked === PICKS && !this.garage.job; }
 
-  /** The shutter comes down over the fight and goes up on the garage. */
+  /** The shutter comes down over the fight and goes up on the garage. wave: the one you survived, or a few words about what you did instead. */
   async open(build, wave) {
     const { $ } = this;
     this.been.clear();
     this.build = build; this.offers = { ...offer(build), swap: offerWeapons(build) }; this.picked = 0; this.chosen = null; this.done = {};
     $('garden').hidden = false; $('gardenmain').hidden = true;
-    $('gardenwave').textContent = `Wave ${wave} survived. Pick a body part, a weapon mod and an item. New weapons are optional.`;
+    $('gardenwave').textContent = `${typeof wave === 'string' ? wave : `Wave ${wave} survived`}. Pick a body part, a weapon mod and an item. New weapons are optional.`;
     $('gardennote').textContent = '';
     const { you, style, own } = this.company();
     this.rack.paint(style.gun);

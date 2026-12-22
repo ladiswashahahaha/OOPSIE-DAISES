@@ -339,6 +339,6 @@ export class Arsenal {
       return true;
     };
     hop(p, p, 1, p.height);
-    for (const e of foes.list) if (e.alive && !(e.appear > 0) && hop(e.body, e, e.weight ?? 1, 1.4)) { e.leap = null; this.touch(e, f.g); }
+    for (const e of foes.list) if (e.alive && e.body !== p && !(e.appear > 0) && hop(e.body, e, e.weight ?? 1, 1.4)) { e.leap = null; this.touch(e, f.g); }
   }
 }
