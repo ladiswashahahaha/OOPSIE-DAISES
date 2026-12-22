@@ -45,6 +45,8 @@ JavaScript modules in files opened that way.
 | `js/sculpt.js` | The kit all characters are made with: angular parts on joints, and their pixel paint |
 | `js/enemymodels.js`, `js/playermodel.js`, `js/arms.js` | How the enemies, your character and your own hands look and move |
 | `js/effects.js`, `js/audio.js` | Debris, blasts and sounds |
+| `js/songs.js` | All the music, written out note by note: which instrument plays what, and when |
+| `js/instruments.js`, `js/music.js` | What the instruments sound like, and the band that follows the fight |
 | `js/dials.js` | The health daisy and the speedometer, including where it starts to panic |
 | `js/menu.js`, `js/keybinds.js` | The menu's tabs, and which key does what |
 | `js/story.js`, `js/storyview.js` | The story: every page of it, where pages turn up, and how they look in a fight and in the Story tab |

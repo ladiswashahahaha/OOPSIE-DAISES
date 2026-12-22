@@ -1,4 +1,6 @@
 // Plays the sounds. What they are made of is in js/sounds.js; only the parry is built here, on the spot.
+// The music is in js/music.js; here it only gets its own volume.
+import { Band } from './music.js';
 import { METAL, RECIPES, dirtCurve, render, strike, whiteNoise } from './sounds.js';
 
 let ctx = null, master = null, noise = null, volume = 0.5, loudness = 1;
@@ -13,10 +15,27 @@ export function wakeAudio() {
     master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
     noise = whiteNoise(ctx);
     buildRoom();
+    stage = ctx.createGain();
+    stage.gain.value = musicVolume;
+    stage.connect(ctx.destination);
+    band = new Band(ctx, stage);
+    setInterval(keepPlaying, 60);
   }
   ctx.resume();
 }
 export function setVolume(v) { volume = v; if (master) master.gain.value = v; }
+
+// ---------- Music ----------
+let band = null, stage = null, musicVolume = 0.4, cue = null;
+export function setMusicVolume(v) { musicVolume = v; if (stage) stage.gain.setTargetAtTime(v, ctx.currentTime, 0.03); }
+/** What should be playing: an answer from cueFor in js/music.js. */
+export function setMusic(next) { cue = next; }
+function keepPlaying() {
+  if (document.hidden || musicVolume <= 0) { if (band.playing) band.end(0.3); return; } // follow() starts it again
+  if (ctx.state !== 'running' || !cue) return;
+  band.follow(cue);
+  band.write();
+}
 
 // ---------- The big stone room everything echoes in ----------
 let room = null;
