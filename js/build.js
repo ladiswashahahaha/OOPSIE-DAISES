@@ -242,6 +242,14 @@ export function buildSurfaces(map) {
         quad('concrete', riser, onX ? [-sign, 0, 0] : [0, 0, -sign], [[0, 0.5], [1, 0.5], [1, 0.62], [0, 0.62]], shade.map((v) => v * 0.8));
       }
     }
+    // The last riser, from the top step up to the ground behind it. Without it you see through the gap.
+    const face = onX ? (sign > 0 ? s.x1 : s.x0) : (sign > 0 ? s.z1 : s.z0), y0 = s.y1 - rise / count / 2 - 0.02;
+    const wide = onX ? cuts(s.z0, s.z1, TILE) : cuts(s.x0, s.x1, TILE), shade = TINT.stairs.map((v) => v * 0.8);
+    for (let k = 0; k < wide.length - 1; k++) {
+      const [p, q] = (onX ? sign > 0 : sign < 0) ? [wide[k], wide[k + 1]] : [wide[k + 1], wide[k]];
+      const at = (t, y) => (onX ? [face, y, t] : [t, y, face]);
+      quad('concrete', [at(p, y0), at(q, y0), at(q, s.y1), at(p, s.y1)], onX ? [-sign, 0, 0] : [0, 0, -sign], [[0, 0.5], [1, 0.5], [1, 0.62], [0, 0.62]], shade);
+    }
   }
   /** The sloping sides of ramps and stairs, with a lip along the top. */
   function slopeSides(s) {

@@ -198,3 +198,31 @@ test('running over ramps never throws you to the other end', () => {
     }
   }
 });
+
+test('a jump pad lands you in the same place whatever keys you hold and however fast you arrive', () => {
+  for (let i = 0; i < 6; i++) {
+    const map = generateMap(`pads-${i}`);
+    for (const pad of map.pads) for (const speed of [0, 9, 25]) for (const [forward, right] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) for (const yaw of [0, 2]) {
+      const p = createPlayer(pad), hold = { ...idle, forward, right, yaw };
+      p.vx = Math.sin(yaw) * speed; p.vz = Math.cos(yaw) * speed;
+      stepPlayer(p, hold, DT, map);
+      assert.ok(p.flight);
+      for (let n = 0; n < 600 && !p.grounded && p.flight?.to === pad.to; n++) stepPlayer(p, hold, DT, map);
+      if (p.flight) { assert.notEqual(p.flight.to, pad.to); continue; } // steered onto the next pad, on purpose
+      assert.ok(p.grounded && Math.hypot(p.x - pad.to.x, p.z - pad.to.z) < 1.8 && Math.abs(p.y - pad.to.y) < 0.1, `${map.seed}: aimed at ${JSON.stringify(pad.to)}, landed ${p.x},${p.y},${p.z}`);
+      if (speed === 25 && (forward || right)) assert.ok(Math.hypot(p.vx, p.vz) > 20, 'lost the speed it came with');
+    }
+  }
+});
+
+test('a strong gun blast breaks out of a jump pad flight, rifle kicks do not', () => {
+  const map = { ...flat, pads: [{ x: 0, y: 0, z: 0, radius: 1.3, to: { x: 0, y: 0, z: -8 }, velocity: { x: 0, y: 12, z: -7 } }] };
+  const p = createPlayer({ x: 0, y: 0, z: 0 });
+  stepPlayer(p, idle, DT, map);
+  pushPlayer(p, GUNS[0].push, 0, 0);
+  assert.ok(p.flight);
+  pushPlayer(p, GUNS[1].push, 0, 0);
+  assert.equal(p.flight, null);
+  stepPlayer(p, idle, DT, map);
+  assert.ok(p.vx > 10);
+});
