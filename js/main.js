@@ -45,7 +45,7 @@ const TARGET_COUNT = 16;
 const $ = (id) => document.getElementById(id);
 
 // ---------- Settings, remembered between visits ----------
-const settings = { sensitivity: 1, fov: 100, volume: 0.5, music: 0.4, pixels: 2.5 };
+const settings = { sensitivity: 1, fov: 100, volume: 0.5, music: 0.4, pixels: 2.5, hudsee: 1 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('oopsie-settings-2'))); } catch { /* storage may be blocked */ }
 settings.pixels = Math.max(Number($('pixels').min), settings.pixels); // the pixel look can't be switched off
 /** Fills the bar up to the daisy and writes the value next to the name. */
@@ -266,6 +266,7 @@ function applySettings() {
   screen.setSize(innerWidth, innerHeight, settings.pixels);
   applyView();
   handCamera.updateProjectionMatrix();
+  document.documentElement.style.setProperty('--see', settings.hudsee);
   setVolume(settings.volume);
   setMusicVolume(settings.music);
 }

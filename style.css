@@ -11,6 +11,7 @@
   --yolk: #ffc21a; --red: #ff4a4a; --scarf: #e2323c; --blue: #4fd0ff; --leaf: #86dd36; --paper: #f4ead0; --pencil: #2a2130;
   --titles: "VCR OSD Mono", "Share Tech Mono", monospace; --boss: "Oxanium", sans-serif; --hud: "Share Tech Mono", monospace;
   --menu: "Rajdhani", sans-serif; --funny: "VT323", monospace;
+  --see: 1;
   --ui: 1; /* everything is drawn for a 1280 by 720 window; main.js sets this to fit any other */
   --daisy: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'><path fill='%2314060a' d='M4 0h3v1h-3zM2 1h2v1h-2zM7 1h2v1h-2zM1 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM1 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM10 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1zM1 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM2 9h2v1h-2zM7 9h2v1h-2zM4 10h3v1h-3z'/><path fill='%23f4efe4' d='M4 1h3v1h-3zM2 2h2v1h-2zM5 2h1v1h-1zM7 2h2v1h-2zM2 3h3v1h-3zM6 3h3v1h-3zM1 4h1v1h-1zM3 4h1v1h-1zM7 4h1v1h-1zM9 4h1v1h-1zM1 5h2v1h-2zM8 5h2v1h-2zM1 6h1v1h-1zM3 6h1v1h-1zM7 6h1v1h-1zM9 6h1v1h-1zM2 7h3v1h-3zM6 7h3v1h-3zM2 8h2v1h-2zM5 8h1v1h-1zM7 8h2v1h-2zM4 9h3v1h-3z'/><path fill='%23b9a9c4' d='M5 3h1v1h-1zM3 5h1v1h-1zM7 5h1v1h-1zM5 7h1v1h-1z'/><path fill='%23ffc21a' d='M4 4h3v1h-3zM4 5h3v1h-3zM4 6h3v1h-3z'/></svg>");
 }
@@ -78,7 +79,7 @@ h1 .loose { transform-origin: 14% 12%; transform: rotate(24deg); animation: loos
 #seed { flex: 1 1 100%; min-width: 0; font: 19px/1.2 var(--hud); color: var(--text); padding: 2px 4px; }
 
 /* Sliders: a bar of blocks with a daisy to drag. --at (0 to 1) is set by main.js. */
-.slider { display: grid; grid-template-columns: 1fr auto; align-items: end; margin-bottom: 14px; }
+.slider { display: grid; grid-template-columns: 1fr auto; align-items: end; margin-bottom: 9px; }
 .slider output { font: 19px/1.2 var(--hud); color: var(--yolk); }
 input[type=range] {
   --thumb: 33px; --daisy: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'><path fill='%2314060a' d='M4 0h3v1h-3zM2 1h2v1h-2zM7 1h2v1h-2zM1 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM1 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM10 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1zM1 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM2 9h2v1h-2zM7 9h2v1h-2zM4 10h3v1h-3z'/><path fill='%23f4efe4' d='M4 1h3v1h-3zM2 2h2v1h-2zM5 2h1v1h-1zM7 2h2v1h-2zM2 3h3v1h-3zM6 3h3v1h-3zM1 4h1v1h-1zM3 4h1v1h-1zM7 4h1v1h-1zM9 4h1v1h-1zM1 5h2v1h-2zM8 5h2v1h-2zM1 6h1v1h-1zM3 6h1v1h-1zM7 6h1v1h-1zM9 6h1v1h-1zM2 7h3v1h-3zM6 7h3v1h-3zM2 8h2v1h-2zM5 8h1v1h-1zM7 8h2v1h-2zM4 9h3v1h-3z'/><path fill='%23b9a9c4' d='M5 3h1v1h-1zM3 5h1v1h-1zM7 5h1v1h-1zM5 7h1v1h-1z'/><path fill='%23ffc21a' d='M4 4h3v1h-3zM4 5h3v1h-3zM4 6h3v1h-3z'/></svg>");
@@ -101,6 +102,7 @@ input[type=range]:is(:hover, :focus-visible) { --daisy: url("data:image/svg+xml,
 .bind small { display: block; font-size: 15px; line-height: 1; color: var(--quiet); }
 .bind button { padding: 0 2px; font: 16px/1.3 var(--hud); white-space: nowrap; overflow: hidden; }
 .bind .empty { opacity: .55; } .bind .missing { --key: url("assets/ui-key-red.png"); }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 24px; } .foot button { flex: none; }
 #bindnote { min-height: 1.3em; margin: 6px 0; color: var(--yolk); }
 
 /* The Index. The children named the enemies, so those are on tape. Nobody dared to name the bosses. */
@@ -124,7 +126,7 @@ input[type=range]:is(:hover, :focus-visible) { --daisy: url("data:image/svg+xml,
 #entrytext { font-size: 18px; line-height: 1.12; } #entrytext p + p { margin-top: 6px; }
 
 /* The story: paper on the in-game display, and the Story tab */
-#pagecard { position: absolute; right: 24px; top: 96px; width: min(330px, 34vw); padding: 12px 18px 24px; text-shadow: none; font: 20px/1.05 var(--funny); transform: rotate(1deg); filter: drop-shadow(4px 4px 0 rgb(0 0 0 / .5)); }
+#pagecard { position: absolute; right: 24px; top: 96px; width: min(330px, 34vw); padding: 12px 18px 24px; text-shadow: none; font: 20px/1.05 var(--funny); transform: rotate(1deg); filter: drop-shadow(4px 4px 0 rgb(0 0 0 / .5)) opacity(var(--see)); }
 #pagecard small { float: right; margin-left: 8px; font-size: 16px; color: #766a58; } #pagecard b { display: block; font: 700 20px/1.1 var(--menu); color: #a5121c; }
 #pagecard i, #pagefrom { font-style: normal; color: #766a58; } #pagecard p { margin-top: 7px; }
 #t-story small { margin-left: 8px; padding: 0 7px; font: 17px/1.2 var(--funny); background: var(--scarf); color: #fff; vertical-align: middle; }
@@ -146,6 +148,8 @@ input[type=range]:is(:hover, :focus-visible) { --daisy: url("data:image/svg+xml,
 /* ---------- In-game display ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 2px 2px 0 #000; user-select: none; font: 19px/1.2 var(--hud); perspective: 900px; }
 .corner, #boss, #speedo, #speedwarning, #toast, #pagecard { zoom: var(--ui); }
+/* The player's own setting (--see, 0 to 1). The crosshair, hit marks and the warnings of where you're hit from always stay clear. */
+.corner, #boss, #speedo { opacity: var(--see); } #speedwarning, #toast { filter: opacity(var(--see)); }
 .corner { position: absolute; }
 /* the wave, and how far it is to the next Garden (leaf) and boss (red) */
 .top-left { top: 14px; left: 22px; } #wave { display: block; font: 400 62px/.95 var(--titles); text-shadow: 0 3px #e2323c, 0 5px #96141f, 3px 8px 0 #110c16; }
