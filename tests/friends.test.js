@@ -7,6 +7,10 @@ import { Nav } from '../js/nav.js';
 import { Horde } from '../js/enemies.js';
 import { Demolisher } from '../js/demolisher.js';
 import { Devourer } from '../js/devourer.js';
+import { Landlord } from '../js/landlord.js';
+import { Overseer } from '../js/overseer.js';
+import { buildBackyard } from '../js/backyard.js';
+import { buildObservatory } from '../js/observatory.js';
 import { Oopsie } from '../js/oopsie.js';
 import { createPlayer } from '../js/player.js';
 import { waveSpec, waveEnemies } from '../js/waves.js';
@@ -68,7 +72,7 @@ test('a bullet flies the same on both computers', () => {
   }
 });
 
-for (const [name, Fight, arena] of [['Demolisher', Demolisher, buildLavaPit], ['Devourer', Devourer, buildAcidWell], ['The Oopsie', Oopsie, buildLavaPit]]) {
+for (const [name, Fight, arena] of [['Demolisher', Demolisher, buildLavaPit], ['Devourer', Devourer, buildAcidWell], ['The Landlord', Landlord, buildBackyard], ['The Overseer', Overseer, buildObservatory], ['The Oopsie', Oopsie, buildLavaPit]]) {
   test(`${name}: a friend's copy keeps up with the real one`, () => {
     const map = arena(), map2 = arena(), p = createPlayer(map.spawns[0]), real = new Fight(1, map, new Nav(map), quiet({ minionsLeft: () => 0 }), p), copy = new Fight(1, map2, new Nav(map2), quiet({ minionsLeft: () => 0 }), p);
     const states = new Set();
@@ -83,7 +87,7 @@ for (const [name, Fight, arena] of [['Demolisher', Demolisher, buildLavaPit], ['
       assert.ok(Math.abs(copy.health - real.health) < 1);
     }
     assert.ok(states.size > 3, [...states].join());
-    const target = real.worms?.[0] ?? real;
+    const target = real.worms?.[0] ?? real.feet?.[2] ?? real.lenses?.[3] ?? real;
     assert.ok(real.part(real.nameOf(target)) === target, 'the name of a part finds that part again');
   });
 }

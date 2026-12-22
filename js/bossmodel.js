@@ -12,7 +12,7 @@ const plate = { tint: IRON, cell: 'scorched' }, frame = { tint: DARK, cell: 'arm
 const steel = { tint: STEEL, cell: 'armour' }, fang = { tint: TOOTH, cell: 'bone', shade: [0.7, 1.1] }, hot = { tint: HOT, cell: 'plain', glow: 1.3 };
 
 /** A limb through several points: [[x, y, z, thickness], ...]. */
-function curve(s, points, how, flat = 1) {
+export function curve(s, points, how, flat = 1) {
   for (let i = 1; i < points.length; i++) {
     const [ax, ay, az, a] = points[i - 1], [bx, by, bz, b] = points[i];
     s.limb([ax, ay, az], [bx, by, bz], [[-0.04, a, a * flat], [1.04, b, b * flat]], how);

@@ -1,7 +1,7 @@
 # OOPSIE DAISIES
 
 A fast retro-styled arena shooter that runs in a web browser: random arenas, movement with no
-speed limit and 28 weapons that throw you around, three at a time. Survive as many waves as you can,
+speed limit and 28 weapons that throw you around, three at a time, plus one for your fist. Survive as many waves as you can,
 with a boss every tenth wave and an upgrade garage every second wave, or practise on angry daisies.
 
 ## Play
@@ -24,17 +24,21 @@ JavaScript modules in files opened that way.
 | `js/arsenal.js`, `js/arsenalview.js` | How the weapons that don't fire plain bullets work (wasps, saws, lightning, fire and the gadgets), and how they are drawn |
 | `js/nuke.js` | The mushroom cloud of the Atom Blossom, the nuclear bomb |
 | `js/fallout.js` | What that bomb does to a fight: the whole wave goes, also whoever was still on the way |
+| `js/fists.js` | The fourth slot: the seven things your fist can be, all their numbers and what each punch does |
 | `js/punch.js` | The punch and the parry: damage, reach, timing, the pause, the wait between parries and how fast shots go back |
 | `js/reload.js` | How each gun and your hands move while reloading. Follows the reload times in `js/guns.js` |
 | `js/waves.js` | Waves mode: which enemies come when, and how fast it gets harder |
 | `js/enemies.js` | The regular enemies: health, speed and damage, and how the first four think |
 | `js/specials.js` | The five special enemies (Stompy, Yoinky, Snipey, Healy, Sneaky): numbers and how they think. Looks, lasers and shockwaves are in `js/specialmodels.js` |
 | `js/gunners.js` | The four bullet-heavy enemies, and every kind of bullet: speed, size, homing, splitting |
-| `js/demolisher.js` | The first boss, the Demolisher: its health, attacks and timing |
+| `js/demolisher.js` | The Demolisher, one of the four regular bosses (`BOSSES_ABOUT` in `js/waves.js`; each boss wave picks one): its health, attacks and timing |
 | `js/lavapit.js` | The Demolisher's arena |
 | `js/cutscene.js`, `js/entrances.js` | Playing and skipping scenes, and the camera shots for each boss's entrance |
-| `js/devourer.js` | The second boss, the Devourer: its health, attacks and timing |
+| `js/devourer.js` | The Devourer: its health, attacks and timing |
 | `js/acidwell.js` | The Devourer's arena, and the platforms it can eat |
+| `js/boss.js` | What newer bosses share: scaling, bullets, shockwaves, lightning, thrown things |
+| `js/landlord.js`, `js/backyard.js` | The Landlord, a house on four legs, and its arena |
+| `js/overseer.js`, `js/observatory.js` | The Overseer, a floating eye, and its arena |
 | `js/upgrades.js` | The Garden: every upgrade, what each level does, and what is on offer after a wave |
 | `js/tricks.js` | Upgrades that change how you play: second growths, coins, the cloud, the fire trail and the conditional bonuses |
 | `js/gadgets.js`, `js/gadgetview.js` | How the special equipment works in a fight, and how it is drawn |
@@ -54,7 +58,7 @@ JavaScript modules in files opened that way.
 | `js/pvp.js` | How hard players hit each other. Waves and bosses don't use it |
 | `js/lead.js`, `js/follow.js`, `js/wire.js` | The host's computer runs the enemies and tells the others (lead); theirs act it out and report what they hit (follow); the small messages in between (wire) |
 | `js/nav.js` | How enemies find their way around any map |
-| `js/bossmodel.js`, `js/devourermodel.js` | What the bosses look like |
+| `js/bossmodel.js`, `js/devourermodel.js`, `js/landlordmodel.js`, `js/overseermodel.js`, `js/bossview.js` | What the bosses look like |
 | `js/aim.js` | Aiming down sights: how fast the gun comes up, and what the two aiming settings do. Zoom per gun is in `js/guns.js` |
 | `js/targets.js` | The practice daisies |
 | `assets/tiles.png`, `assets/guns.png` | The pixel art. Guns are turned into 3D from their pictures. `tools/draw-weapons.py` drew all but the first three |

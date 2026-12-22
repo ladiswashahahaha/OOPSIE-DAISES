@@ -11,14 +11,14 @@ import { Arsenal } from './arsenal.js';
 import { NukeView } from './nuke.js';
 import { ArsenalView } from './arsenalview.js';
 import { PIXEL } from './gunmodels.js';
-import { BOSS_EVERY, GARDEN_EVERY, waveTrack } from './waves.js';
+import { BOSS_EVERY, BOSSES_ABOUT, GARDEN_EVERY, waveTrack } from './waves.js';
 import { ViewModel } from './viewmodel.js';
 import { PlayerFigure } from './playermodel.js';
 import { loadArt } from './art.js';
 import { RetroScreen } from './retro.js';
 import { Targets, buildDaisy } from './targets.js';
 import { Effects } from './effects.js';
-import { Battle, BOSSES } from './battle.js';
+import { Battle, BOSSES, SPLASH } from './battle.js';
 import { RULES as RULES_EVENTS, onStall, STALL } from './events.js';
 import { BOOSTS } from './boosts.js';
 import { checkForUpdate } from './update.js';
@@ -393,10 +393,10 @@ function closeGarden() {
 let storage = null;
 try { storage = localStorage; } catch { /* storage may be blocked */ }
 const progress = new Progress(GOALS, storage);
-const bestiary = new Bestiary(art.tiles, progress, drawPicture, (wave) => {
+const bestiary = new Bestiary(art.tiles, progress, drawPicture, (kind) => {
   if (coop.members.size >= TOGETHER) { $('notice').textContent = 'That takes four at most. Versus has room for all of you.'; return; }
   if (coop.role === 'guest') { $('notice').textContent = 'Only the host can start a fight. Ask nicely.'; return; }
-  launch(wave === 'oopsie' ? begin.oopsie : () => startWaves(wave));
+  launch(kind === 'oopsie' ? begin.oopsie : () => begin.boss(kind));
 }, $);
 /** yours: false when a friend got it. at: where it stood. */
 function defeated(kind, yours = true, at) {
@@ -525,7 +525,7 @@ function loadMap(seed) {
   showMenuButtons();
 }
 /** nightmare: go straight to The Oopsie instead. invite: a friend is the host, and this is what they said (see coop.js). */
-function startWaves(wave, nightmare = false, invite = null) {
+function startWaves(wave, nightmare = false, invite = null, boss = null) {
   if (gardening) { garden.quit(); gardening = false; }
   if (invite) {
     enterMap(invite.boss ? BOSSES[invite.boss].arena() : generateMap(String(invite.seed)));
@@ -543,7 +543,7 @@ function startWaves(wave, nightmare = false, invite = null) {
   if (invite) { battle.join(map, wave, invite.start); if (invite.event) battle.events.join(invite.event); if (invite.dream) battle.dream.join(invite.dream); }
   else {
     if (coop.role === 'host') coop.begin();
-    if (nightmare) battle.startNightmare(map); else battle.start(wave, map);
+    if (nightmare) battle.startNightmare(map); else battle.start(wave, map, boss);
     if (coop.running) coop.announce();
   }
   if (coop.running) { coop.dress(); lobby.fill(); showMenuButtons(); }
@@ -587,8 +587,7 @@ function matchOver(score) {
 const begin = {
   versus: () => startVersus(),
   waves: () => startWaves(1),
-  boss: () => startWaves(BOSS_EVERY),
-  boss2: () => startWaves(BOSS_EVERY * 2),
+  boss: (kind = 'demolisher', level = 1) => startWaves(BOSS_EVERY * level, false, null, kind),
   oopsie: () => startWaves(1, true),
   practice() { if (coop.running) return; popped = oopsies = 0; loadMap(map.boss ? randomSeedName() : map.seed); started = true; },
 };
@@ -615,7 +614,7 @@ try { best = Number(localStorage.getItem('oopsie-best-wave')) || 0; } catch { /*
 function showBest() { $('best').textContent = best ? `Best: wave ${best}` : ''; }
 showBest();
 // Runs from before the Index existed: getting past wave 10 meant beating the Demolisher.
-if (best > BOSS_EVERY && !progress.unlocked('demolisher')) progress.add('demolisher');
+if (best > BOSS_EVERY && !BOSSES_ABOUT.some((kind) => progress.unlocked(kind))) progress.add('demolisher');
 
 // ---------- The Wardrobe: hats and the like, only for show ----------
 const closet = new Closet(progress, storage, best);
@@ -1189,9 +1188,9 @@ function simulate(dt) {
     if ((dream.inside && dream.phase !== 'duel') || battle.events.on || (mode === 'versus' && versus.phase !== 'fight')) placePlayer(); // nothing can hurt you there yet
     else if (map.boss && map.lavaLevel > -30) { // bounce off the lava, burnt but with a chance to get back
       hurtPlayer(LAVA_DAMAGE, player, { raw: true });
-      player.vy = LAVA_BOUNCE; player.y = fallLimit; player.grounded = false; player.jumped = true; player.flight = null;
+      player.vy = map.bounce ?? LAVA_BOUNCE; player.y = fallLimit; player.grounded = false; player.jumped = true; player.flight = null;
       play('burn');
-      effects.burst(player, map.sea === 'acid' ? ['#7dff2a', '#d8ff5a'] : ['#ff5a1f', '#ffd23f'], 24, 9, 1.4);
+      effects.burst(player, (SPLASH[map.sea] ?? SPLASH.lava).slice(0, 2), 24, 9, 1.4);
     } else if (mode !== 'practice' && health > FALL_DAMAGE) {
       hurtPlayer(FALL_DAMAGE, player, { raw: true });
       announce('OOPSIE!'); play('oopsie');
@@ -1620,7 +1619,7 @@ window.oopsie = {
   get state() { return { mode, battle, burning, map, player, yaw, pitch, health, popped, oopsies, gun, ammo: [...ammo], playing, fist, freeze, targets: targets.list }; },
   look(y, p) { yaw = y; pitch = p; },
   place(x, y, z) { Object.assign(player, { x, y, z, vx: 0, vy: 0, vz: 0, grounded: false }); Object.assign(previous, { x, y, z }); },
-  begin(what) { wanted = null; begin[what](); setPlaying(true); }, // without needing the mouse
+  begin(what, ...how) { wanted = null; begin[what](...how); setPlaying(true); }, // without needing the mouse
   jumpIn() { setPlaying(true); }, pause() { setPlaying(false); }, // the same as clicking Resume
   setHealth(v) { health = v; },
   hold(...codes) { keys.clear(); codes.forEach((c) => keys.add(c)); },
