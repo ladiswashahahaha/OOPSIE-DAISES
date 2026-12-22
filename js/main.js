@@ -1250,6 +1250,7 @@ function updateHud(dt) {
   gunPanel.update(guns, gun, ammo[gun], reloadTime > 0 ? 1 - reloadTime / guns[gun].reload : null);
   sway.update(yaw, pitch, player.vy, dt);
   showGear();
+  show('parrywait', Math.round(fist.ready * 23) / 23, (v) => { $('parrywait').firstElementChild.style.transform = `scaleX(${v})`; $('parrywait').classList.toggle('on', v < 1); });
   show('gap', Math.round(4 + (guns[gun].spread ?? 0.05) * 260 * aiming.zoom + recoil * 7), (v) => $('crosshair').style.setProperty('--gap', `${v}px`));
   show('aim', aiming.scoped ? 'scope' : aiming.up > 0.6 ? 'sight' : '', (v) => { $('hud').dataset.aim = v; });
   show('lines', Math.round(Math.max(0, Math.min(1, (speed - 13) / 18)) * 20) / 40, (v) => { $('speedlines').style.opacity = v; });

@@ -208,6 +208,9 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 #crosshair i:nth-child(4) { transform: translateX(calc(var(--gap) + 4px)) rotate(90deg); }
 /* Aiming: just a dot over the sights. A scope has its own, drawn in js/retro.js. */
 #hud[data-aim="sight"] #crosshair i { width: 5px; height: 5px; margin: -2.5px; background: var(--red); transform: none; } #hud[data-aim="scope"] :is(#crosshair, #speedlines) { visibility: hidden; }
+/* Fills up under the crosshair until you can parry again. */
+#parrywait { position: absolute; left: 50%; top: 50%; width: 46px; height: 7px; margin: 38px -23px; padding: 2px; background: #000; opacity: 0; transition: opacity .25s; } #parrywait.on { opacity: 1; transition: none; }
+#parrywait i { display: block; height: 100%; background: #fff; transform-origin: left; }
 #hitmark { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; opacity: 0; background: linear-gradient(45deg, transparent 47%, var(--red) 47% 53%, transparent 53%), linear-gradient(-45deg, transparent 47%, var(--red) 47% 53%, transparent 53%); }
 #numbers span { position: absolute; left: 0; top: 0; font-size: 24px; will-change: transform; } #numbers span.crit { color: #ffd23f; font-size: 32px; }
 #hurt { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 140px 40px #ff2020; }

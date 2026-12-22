@@ -12,6 +12,7 @@ export const PUNCH = {
   stop: 0.045,                // seconds the game holds still when it connects
 };
 export const PARRY = {
+  every: 1.5,                 // seconds from one parry to the next; in between a punch is only a punch
   window: 0.2, more: 0.38,    // seconds a punch can parry, and how long it keeps going after the first catch, enough for a whole burst
   reach: 4.4,
   stop: 0.26,                 // the pause
@@ -29,22 +30,24 @@ const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 /** Your left fist: when it swings, when it lands and how long it can parry. */
 export class Fist {
   constructor() { this.reset(); }
-  reset() { this.time = Infinity; this.asked = 0; this.landed = true; this.until = 0; this.parried = false; }
+  reset() { this.time = Infinity; this.asked = 0; this.landed = true; this.until = 0; this.parried = false; this.wait = 0; }
   press() { this.asked = 0.15; } // pressed a moment too early still counts
+  /** How far the next parry has come, 0 to 1. 1 is ready. */
+  get ready() { return 1 - Math.max(0, this.wait) / PARRY.every; }
   /**
    * parry() and land() do the work and return whether they caught anything.
    * Returns 'swing', 'parry', 'hit' or null.
    */
   step(dt, parry, land) {
-    this.time += dt;
+    this.time += dt; this.wait -= dt;
     let news = null;
     if (this.asked > 0) {
       this.asked -= dt;
       if (this.time >= PUNCH.every) { this.time = 0; this.asked = 0; this.landed = false; this.parried = false; this.until = PARRY.window; news = 'swing'; }
     }
-    if (this.time <= this.until && parry()) {
+    if (this.time <= this.until && (this.parried || this.wait <= 0) && parry()) {
       this.landed = true; // the fist is busy with the shot
-      if (!this.parried) { this.parried = true; this.time = Math.max(this.time, PUNCH.lands); this.until = this.time + PARRY.more; return 'parry'; } // one pause per punch, even for a whole burst
+      if (!this.parried) { this.parried = true; this.wait = PARRY.every; this.time = Math.max(this.time, PUNCH.lands); this.until = this.time + PARRY.more; return 'parry'; } // one pause per punch, even for a whole burst
     }
     if (!this.landed && this.time >= PUNCH.lands) { this.landed = true; if (land()) return 'hit'; }
     return news;
