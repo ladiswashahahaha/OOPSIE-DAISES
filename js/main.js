@@ -113,6 +113,12 @@ const battle = new Battle(scene, art.tiles, effects, {
   white(on) { $('white').classList.toggle('on', on); },
   eyes: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: camera.rotation.y, pitch: camera.rotation.x }),
   rise() { if (status !== 'down' && status !== 'out') return; status = 'up'; health = Math.max(1, build.stats.maxHealth * REVIVE.wakeWith); revive = 0; },
+  // And this is for scenes (see cutscene.js).
+  free: () => !helpless() && !gardening,
+  stand({ x, y, z, yaw: turn, pitch: tilt = 0 }) {
+    Object.assign(player, { x, y, z, vx: 0, vy: 0, vz: 0, grounded: true, sliding: false, support: null, flight: null }); Object.assign(previous, { x, y, z });
+    yaw = turn; pitch = tilt; burning = 0; arsenal.hook = arsenal.dash = null;
+  },
   ready() { health = build.stats.maxHealth; burning = 0; loadGuns(); },
   wake(left) { health = left; burning = 0; sinceHurt = 0; loadGuns(); },
   reward: takeScarf,
@@ -202,6 +208,8 @@ function takeScarf() {
 // How you are doing: 'up', 'down' (a friend can get you up), 'out' until the next wave, in the 'garden', or 'late',
 // when the host has started but you haven't clicked yet. Alone it is always 'up'.
 let status = 'up', bleed = 0, revive = 0;
+/** A scene is playing, and you just watch. */
+const holding = () => battle.dream.holds || battle.scene.holds;
 /** Knocked out, or anywhere else you can't do a thing. */
 const helpless = () => outTime > 0 || status !== 'up';
 const coop = new Coop({
@@ -542,7 +550,7 @@ function showTitle(big, small) {
  * raw: falls and lava, which no upgrade softens.
  */
 function hurtPlayer(amount, from, { burn = false, shove = 0, raw = false } = {}) {
-  if (helpless() || !(playing || coop.running) || (coop.running && parryFlash > 0) || battle.dream.holds) return;
+  if (helpless() || !(playing || coop.running) || (coop.running && parryFlash > 0) || holding()) return;
   if (!raw && gadgets.guard()) { effects.burst({ x: player.x, y: player.y + 1, z: player.z }, ['#ece6d8', '#f0b020'], 16, 6); return; }
   if (!raw) amount *= build.stats.armour;
   health -= amount; sinceHurt = 0;
@@ -576,9 +584,13 @@ function press(code, again = false) {
   if (!action) return false;
   keys.add(code);
   if (again) return true;
+  if (battle.scene.holds) {
+    if ((action === 'jump' || action === 'punch') && battle.scene.skip()) keys.delete(code); // or you'd jump as well
+    return true;
+  }
   if (action === 'fire') firing = firePressed = true;
   if (action === 'punch' && !battle.dream.touch()) fist.press();
-  if (action === 'reload' && !battle.dream.holds) reload();
+  if (action === 'reload' && !holding()) reload();
   if (action === 'newmap' && mode === 'practice') { loadMap(randomSeedName()); started = true; }
   if (/^gun\d$/.test(action)) swapGun(Number(action.slice(3)) - 1);
   if (action === 'nextgun') swapGun((gun + 1) % GUNS.length);
@@ -597,7 +609,7 @@ addEventListener('mousedown', (e) => { if (playing && press(`Mouse${e.button}`))
 addEventListener('mouseup', (e) => { release(`Mouse${e.button}`); if (playing && e.button > 2) e.preventDefault(); }); // no going back a page
 addEventListener('mousemove', (e) => {
   // Browsers occasionally report one enormous jump, which would spin you around.
-  if (!playing || Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return;
+  if (!playing || battle.scene.holds || Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return;
   const turn = 0.0022 * settings.sensitivity * aiming.slow(settings.adsspeed);
   yaw -= e.movementX * turn;
   pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * turn));
@@ -928,12 +940,12 @@ function readInput() {
 let jumpWas = false;
 function simulate(dt) {
   const { dream } = battle;
-  if (!helpless() && !dream.holds) stepFist(dt); // before the shots move, so a parry in time always counts
+  if (!helpless() && !holding()) stepFist(dt); // before the shots move, so a parry in time always counts
   arsenal.before(); if (coop.running) crew.arsenal.before();
   if (mode === 'waves') battle.step(dt, fallLimit); else targets.step(dt, map, fallLimit, lostTarget);
   arsenal.after(); if (coop.running) { crew.arsenal.after(); crew.arsenal.step(dt, false); }
   if (!playing && !coop.running) return; // that was the end of a rematch
-  if (dream.holds) { previous.x = player.x; previous.y = player.y; previous.z = player.z; firePressed = false; return; }
+  if (holding()) { previous.x = player.x; previous.y = player.y; previous.z = player.z; firePressed = false; return; }
   if (outTime > 0) {
     outTime -= dt;
     if (outTime <= 0) { if (mode === 'waves') endRun(); else spawn(); }
@@ -1022,16 +1034,17 @@ function placeCamera(dt) {
   const jolt = () => (Math.random() - 0.5) * shake * 0.06;
   const punch = swingPose(fist.time + leftover), lean = punch?.lean ?? 0;
   camera.rotation.set(pitch + jolt(), yaw + jolt(), tilt + jolt() - lean * 0.022);
-  film = battle.dream.film({ x: player.x, y: player.y, z: player.z, yaw });
+  film = battle.dream.film({ x: player.x, y: player.y, z: player.z, yaw }) ?? battle.scene.film();
   if (film) { camera.position.set(film.x, film.y, film.z); camera.rotation.set(film.pitch + jolt(), film.yaw + jolt(), film.roll + jolt()); }
   backdrop.sky.position.copy(camera.position);
 
   const widen = Math.min(28, Math.max(0, Math.hypot(speed, player.vy * 0.5) - 11) * 0.7);
   speedView += (widen - speedView) * ease(6);
   // Reloading needs both hands and your eyes, and so does punching if you're looking through a scope.
-  if (battle.dream.holds) aiming.reset(); // a scene never plays through a scope
-  aiming.step(dt, held('aim') && !battle.dream.holds && !helpless() && reloadTime <= 0 && !(guns[gun].scope && punch), guns[gun], settings.zoomonly);
+  if (holding()) aiming.reset(); // a scene never plays through a scope
+  aiming.step(dt, held('aim') && !holding() && !helpless() && reloadTime <= 0 && !(guns[gun].scope && punch), guns[gun], settings.zoomonly);
   applyView();
+  if (film?.fov) { camera.zoom = 1; camera.fov = film.fov; camera.updateProjectionMatrix(); } // a scene has its own lens
 
   // Gun sway, recoil and swap. The view model does the reload on top.
   recoil -= recoil * ease(13);
@@ -1066,6 +1079,7 @@ const back = new THREE.Vector3(), sighted = new THREE.Vector3();
 let fallen = null; // where the body lies, once you're knocked out
 /** Knocked out: step back out of your own eyes and watch yourself drop. */
 function watchFall(dt) {
+  if (battle.scene.figure) { figure.root.visible = true; figure.update(player, { yaw, pitch: 0, gun }, dt, time); return; }
   if (status === 'out') { const m = [...coop.members.values()].find((o) => o.up); if (m) crew.watch(m, yaw, pitch, camera); figure.root.visible = !m; backdrop.sky.position.copy(camera.position); if (m) return; }
   if ((outTime <= 0 && status !== 'down' && status !== 'out') || player.y < fallLimit) { fallen = null; figure.root.visible = false; return; }
   if (!fallen) {
@@ -1144,6 +1158,10 @@ function showBattle() {
     $('track').replaceChildren(...waveTrack(v).map((className) => Object.assign(document.createElement('li'), { className })));
   });
   show('film', dream.holds, (v) => $('hud').classList.toggle('film', v));
+  const { scene: act } = battle;
+  show('scene', act.holds, (v) => $('hud').classList.toggle('scene', v));
+  show('scenename', act.name ? `${act.name.big}|${act.name.small}` : '', (v) => { $('scenename').hidden = !v; if (v) [$('scenename').firstElementChild.textContent, $('scenename').lastElementChild.textContent] = v.split('|'); });
+  show('skip', act.skippable ? ['jump', 'punch'].filter((id) => controls.binds[id].some(Boolean)).map((id) => controls.keyFor(id))[0] ?? '' : '', (v) => { $('skip').hidden = !v; $('skip').firstElementChild.textContent = v; });
   show('dream', asleep, (v) => $('hud').classList.toggle('dream', v));
   show('saying', dream.voice.text, (v) => { $('subtitle').textContent = v; });
   show('shouting', /[A-Z]{3}/.test(dream.voice.text), (v) => $('subtitle').classList.toggle('loud', v));
@@ -1192,7 +1210,7 @@ function advance(dt) {
     if (!playing && !coop.running) { leftover = 0; return; } // the run just ended
     placeCamera(dt);
     watchFall(dt);
-    if (!helpless() && !battle.dream.holds) updateGun(dt);
+    if (!helpless() && !holding()) updateGun(dt);
     if (mode === 'waves') {
       battle.update(dt, time);
       if (running) crew.update(dt, time, coop.members, camera);

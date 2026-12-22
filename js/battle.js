@@ -21,6 +21,8 @@ import { pushPlayer, boostPlayer } from './player.js';
 import { Nav } from './nav.js';
 import { Returned, PARRY } from './punch.js';
 import { traceable } from './retro.js';
+import { Cutscene } from './cutscene.js';
+import { entrance, markFor } from './entrances.js';
 
 const CALM = 4;          // seconds between waves
 const FADE = 0.45;       // seconds to go dark before moving to another arena
@@ -35,6 +37,7 @@ const EMBERS = ['#ff5a1f', '#ffd23f', '#3a1a1c'];
 const ACID = ['#7dff2a', '#d8ff5a', '#1c3a12'];
 const RUBBLE = ['#77748a', '#5b586e', '#3b3849', '#8d86a8'];
 const ROT = ['#c41826', '#15121b', '#ece6d8'];
+const CRIES = new Set(['roar', 'screech']); // all you hear of an entrance you skip
 const PLATES = ['#8d8aa0', '#5b586e', '#ffb13d'];
 // Everything that differs between the bosses. Which one comes when is in waves.js.
 export const BOSSES = {
@@ -55,6 +58,7 @@ export class Battle {
     for (const kind of ['demolisher', 'devourer']) traceable(this.bossViews[kind]); // not The Oopsie: he is meant to vanish
     this.on = false; this.horde = null; this.boss = null; this.returned = new Returned();
     this.dream = new Nightmare(this, game); this.dreamView = new NightmareView(scene);
+    this.scene = new Cutscene(); this.met = null; // met: the boss whose entrance has been
     this.link = null;    // to the other computers, when playing with friends
     this.by = 0;         // whose doing it is, while showing something a friend did
     this.apart = false;  // true while doing something that every computer does for itself
@@ -105,7 +109,7 @@ export class Battle {
       say: (...a) => this.dream.say(...a),
       folded: () => this.link?.folded?.(),
       clearShots: () => this.clearShots(),
-      shake: (n) => { game.shake(n); if (!this.apart) this.link?.shake?.(n); },
+      shake: (n) => { if (this.hurried) return; game.shake(n); if (!this.apart) this.link?.shake?.(n); },
       announce: (text) => this.share('announce', text),
       sound: (name, at) => this.share('sound', name, at),
       warn: (...a) => this.share('warn', ...a),
@@ -133,6 +137,7 @@ export class Battle {
   }
 
   share(name, ...args) {
+    if (this.hurried && name !== 'crumble' && !CRIES.has(args[0])) return;
     if (!this.apart) this.link?.tell(name, args);
     this.acts[name](...args);
   }
@@ -156,7 +161,7 @@ export class Battle {
     this.on = false; this.phase = null; this.horde = null; this.boss = null; this.queue = [];
     this.view.clear(); for (const v of Object.values(this.bossViews)) v.update(null, 0, 0);
     this.returned.list = []; this.effects.showReturned([]);
-    this.dream.clear(); this.dreamView.clear();
+    this.dream.clear(); this.dreamView.clear(); this.scene.clear(); this.met = null;
     this.game.fade(false); this.game.blackout(false); this.game.white(false);
   }
   clearShots() { this.share('clear'); }
@@ -221,8 +226,27 @@ export class Battle {
     return this.hunted;
   }
 
+  // ---------- A boss's entrance ----------
+  meet() {
+    const { boss, map, link } = this;
+    if (boss === this.met) return;
+    this.met = boss;
+    if (!boss || boss.state !== 'intro' || boss.clock > 1 || !this.game.free?.()) return; // you can also come in too late for it
+    const mark = markFor(map, boss, link?.me ?? 0), script = entrance(map.boss, boss, mark, BOSSES[map.boss], () => { if (!link) this.hurry(); });
+    if (!script) return;
+    this.game.stand(mark);
+    this.scene.play(script);
+  }
+  /** Nobody is watching any more: the boss gets its entrance over with at once. */
+  hurry() {
+    const { boss } = this;
+    this.hurried = true;
+    try { for (let t = 0; t < 12 && boss.state === 'intro'; t += 1 / 60) boss.think(1 / 60, this.game.player(), this.footing); } finally { this.hurried = false; }
+  }
+
   step(dt, floor) {
-    const player = this.game.player(), yours = this.link?.out ? NOBODY() : player; // what can still hit you
+    this.meet(); this.scene.step(dt);
+    const player = this.game.player(), yours = this.link?.out || this.scene.holds ? NOBODY() : player; // what can still hit you
     if (player.grounded && !player.support?.hazard) Object.assign(this.footing, { x: player.x, y: player.y, z: player.z });
     if (this.link?.guest) {
       if (this.dream.phase) { this.dream.step(dt); if (this.dream.holds) return; }
