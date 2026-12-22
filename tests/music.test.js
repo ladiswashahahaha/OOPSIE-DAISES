@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { PLAYERS, record } from '../js/instruments.js';
 import { Band, barsOf, cueFor, readStep, recordingsOf, splitBar } from '../js/music.js';
 import { BOSS_SONGS, SONGS, WAVE_SONGS } from '../js/songs.js';
-import { BOSS_ORDER } from '../js/waves.js';
+import { BOSSES_ABOUT } from '../js/waves.js';
 
 test('every song is written correctly', () => {
   for (const [name, song] of Object.entries(SONGS)) for (const part of song.parts) {
@@ -54,7 +54,7 @@ test('the music follows the game', () => {
   assert.equal(cueFor({ ...wave, alive: 2 }, bad).level, 1);
   assert.equal(cueFor({ ...wave, paused: true }).muffled, true);
   assert.equal(cueFor({ ...wave, out: true }).dying, true);
-  for (const kind of BOSS_ORDER) {
+  for (const kind of BOSSES_ABOUT) {
     const fight = (boss) => cueFor({ waves: true, wave: 10, phase: 'boss', arena: kind, boss });
     assert.ok(SONGS[fight(null).song], `${kind} has a song`);
     assert.equal(fight({ alive: true, state: 'intro', clock: 2 }).level, 0);

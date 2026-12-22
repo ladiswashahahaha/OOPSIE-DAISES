@@ -6,6 +6,10 @@ import { buildLavaPit } from '../js/lavapit.js';
 import { buildAcidWell } from '../js/acidwell.js';
 import { Demolisher } from '../js/demolisher.js';
 import { Devourer } from '../js/devourer.js';
+import { Landlord } from '../js/landlord.js';
+import { Overseer } from '../js/overseer.js';
+import { buildBackyard } from '../js/backyard.js';
+import { buildObservatory } from '../js/observatory.js';
 import { Nav } from '../js/nav.js';
 import { createPlayer } from '../js/player.js';
 import { raycast } from '../js/world.js';
@@ -27,7 +31,7 @@ test('a scene plays its shots in order, ends by itself, and can be skipped', () 
   assert.ok(scene.skip()); assert.ok(!scene.holds); assert.deepEqual([...log], ['done', 'done', 'skipped']);
 });
 
-for (const [kind, Fight, arena] of [['demolisher', Demolisher, buildLavaPit], ['devourer', Devourer, buildAcidWell]]) {
+for (const [kind, Fight, arena] of [['demolisher', Demolisher, buildLavaPit], ['devourer', Devourer, buildAcidWell], ['landlord', Landlord, buildBackyard], ['overseer', Overseer, buildObservatory]]) {
   test(`the ${kind}'s entrance: the camera never ends up in a wall, and you stand somewhere safe`, () => {
     const spawns = arena().spawns;
     for (const spawn of spawns) for (const n of [0, 1, 2, 3]) {

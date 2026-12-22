@@ -9,7 +9,7 @@ import { eatSlab, slabAt, stepSlabs, SPIRE } from './acidwell.js';
 const TAU = Math.PI * 2;
 export const HEAD = 4.2, GIRTH = 3.4, SPACING = 5.2; // metres: head and body radius, and from one segment to the next
 const SEGMENTS = 18, TWIN = 8;                      // TWIN: how many break off when it splits
-const HEALTH = 7600;
+const HEALTH = 5000; // at level 1. Any boss can be the first one you meet
 const PLATING = 190;        // damage that knocks the armour off one segment; what's underneath is a weak spot
 const DEEP = 15;            // how far under the acid it swims
 const TOUCH = { head: 36, body: 28 };
@@ -93,10 +93,9 @@ export class Devourer {
   constructor(level, map, nav, api, player) {
     Object.assign(this, { level, map, nav, api });
     this.acid = map.lavaLevel;
-    const meeting = Math.ceil(level / 2); // it takes turns with the Demolisher
-    this.maxHealth = this.health = HEALTH * (1 + (meeting - 1) * 0.9);
-    this.power = 1 + (meeting - 1) * 0.3;
-    this.tempoBase = Math.min(1.4, 1 + (meeting - 1) * 0.12);
+    this.maxHealth = this.health = HEALTH * (1 + (level - 1) * 0.6);
+    this.power = 0.8 + (level - 1) * 0.2;
+    this.tempoBase = Math.min(1.4, 0.93 + (level - 1) * 0.07);
     this.enraged = false; this.alive = true; this.flash = 0; this.up = 1;
     this.time = 0; this.touchWait = 0; this.moves = 0; this.lastMove = '';
     this.blobs = []; this.bolts = []; this.puddles = []; this.chomps = []; // chomps: where its jaws just closed
