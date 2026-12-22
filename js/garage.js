@@ -212,7 +212,7 @@ export class Garage {
   /** list: the friends who are in here too, as { id, build, style, ready }. A build is never changed, only replaced, so what is new about it goes on in front of you. */
   setMates(list, afresh = false) {
     if (afresh) for (const m of this.known.values()) m.here = false;
-    for (const { id, build, style, ready } of list) {
+    for (const { id, build, style, ready, own, petal } of list) {
       let m = this.known.get(id);
       if (!m) {
         const figure = teamFigure(this.gunSheet, id);
@@ -227,7 +227,7 @@ export class Garage {
         m.outfit.set(m.shown, m.loadout);
         this.mates = [...this.mates.filter((o) => o !== m), m];
       } else if (m.build !== build) { m.jobs.push(...news(m.build, build)); m.build = build; }
-      m.figure.dress(style, COLOURS[id]); // cheap when nothing changed
+      m.figure.dress(style, own ?? COLOURS[id], petal); // cheap when nothing changed
       m.ready = ready;
     }
     for (const m of this.mates) if (!list.some((o) => o.id === m.id)) m.here = false;

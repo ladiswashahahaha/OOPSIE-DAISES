@@ -66,21 +66,25 @@ h1 .loose { transform-origin: 14% 12%; transform: rotate(24deg); animation: loos
 #modes button { position: relative; text-align: left; padding: 4px 12px; overflow: hidden; }
 #modes b { display: block; font-size: 27px; line-height: 1; } #modes button span { font-size: 18px; line-height: 1.1; }
 #modes canvas { display: block; width: calc(100% + 16px); margin: 7px -8px 0; image-rendering: pixelated; }
-#poster { aspect-ratio: 172 / 78; } #modes :is(#practice, #friends) { display: flex; flex-direction: column; } #modes :is(#postcard, #groupphoto) { margin-top: auto; aspect-ratio: 86 / 40; } #modes :is(#practice, #friends) span { margin-bottom: 7px; }
+#poster { aspect-ratio: 172 / 45; object-fit: cover; object-position: 50% 78%; } #modes #versus { padding-bottom: 6px; } #modes :is(#practice, #friends) { display: flex; flex-direction: column; } #modes :is(#postcard, #groupphoto) { margin-top: auto; aspect-ratio: 86 / 40; } #modes :is(#practice, #friends) span { margin-bottom: 7px; }
 #modes #play b { font: 400 32px/1.1 var(--titles); letter-spacing: -.02em; text-transform: uppercase; }
 #best { position: absolute; right: 14px; bottom: 12px; padding: 3px 10px; font: 20px/1.1 var(--hud); color: var(--text); background: var(--ink); } #best:empty { display: none; }
 #modes #resume { text-align: center; font: 400 34px/1.2 var(--titles); padding: 6px; } #modes:has(#resume:not([hidden])) #play:not(:hover) { --key: url("assets/ui-key-steel.png"); color: var(--text); }
-#modes:has(:is(#resume, #result):not([hidden])) :is(#postcard, #groupphoto) { display: none; } /* make room */
+#modes:has(:is(#resume, #result):not([hidden])) :is(#postcard, #groupphoto, .tape) { display: none; } #modes:has(:is(#resume, #result):not([hidden])) #poster { aspect-ratio: 172 / 36; } /* make room */
 #modes .tape { rotate: -1deg; margin-left: 6px; }
 #result { padding: 10px 16px 14px; font: 23px/1.1 var(--funny); color: var(--pencil); border-image: url("assets/ui-paper.png") 1 3 5 1 fill / 3px 9px 15px 3px round stretch; image-rendering: pixelated; } #result b { font: 400 30px/1.15 var(--titles); color: #a5121c; }
 #mapplate { width: 296px; }
+#versusplate { width: 296px; } #versusplate > * + * { margin-top: 7px; } #versusplate button { font-weight: 700; } #versusplate > button { display: block; width: 100%; } #startversus { font-size: 25px; } #versusplate label { display: block; }
+#versusrules { font-size: 17px; line-height: 1.1; color: var(--quiet); }
+.choice { display: flex; gap: 4px; } .choice button { flex: 1; padding: 1px 0; } .choice [aria-pressed="true"] { --key: url("assets/ui-key-yolk.png"); color: var(--ink); }
+#teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #teams ul { list-style: none; padding: 0 0 0 9px; border-left: 6px solid var(--own); } #teams li { line-height: 1.25; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #teams .bot { font-weight: 500; color: var(--quiet); } #teams .team { color: var(--own); filter: brightness(1.25); }
 #minimap { width: 100%; aspect-ratio: 1; display: block; }
 #seedform { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; } #seedform button { flex: 1; font-weight: 700; }
 #seed { flex: 1 1 100%; min-width: 0; font: 19px/1.2 var(--hud); color: var(--text); padding: 2px 4px; }
 
 /* Playing with friends: takes the map's place */
 #friendsplate { width: 296px; } #outside, #inside, #joinform { display: flex; flex-direction: column; gap: 8px; } #joinform { margin: 8px 0; }
-#friendsplate button { font-weight: 700; } #hostroom, #startroom { font-size: 25px; }
+#people:has(li:nth-child(5)) { display: grid; grid-template-columns: 1fr 1fr; } #friendsplate button { font-weight: 700; } #inside { gap: 6px; } #startroom, #versusroom { padding-block: 1px; } #hostroom { font-size: 25px; } #startroom, #versusroom { font-size: 21px; }
 #friendsplate input { display: block; width: 100%; font: 22px/1.2 var(--hud); color: var(--text); padding: 2px 4px; border: 6px solid transparent; border-image: url("assets/ui-slot.png") 3 fill / 9px stretch; background: none; image-rendering: pixelated; }
 #friendsplate input::placeholder { color: #6d647e; } #roomcode { text-transform: uppercase; letter-spacing: .3em; }
 #thecode { display: block; padding: 4px 0 8px .22em; text-align: center; font: 400 48px/1 var(--titles); letter-spacing: .22em; color: var(--yolk); border-image: url("assets/ui-slot.png") 3 fill / 9px stretch; user-select: text; image-rendering: pixelated; }
@@ -212,7 +216,12 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 #toast { position: absolute; left: 0; right: 0; bottom: 232px; text-align: center; opacity: 0; } #toast span { display: inline-block; font-size: 26px; text-shadow: none; rotate: -1deg; } #toast b { font-weight: 400; color: #a5121c; }
 
 /* Waves mode */
-#hud[data-mode="practice"] :is(.waves-only, #boss, #marks), #hud[data-mode="waves"] .practice-only { display: none; }
+#hud[data-mode="practice"] :is(.waves-only, #boss, #marks), #hud:not([data-mode="practice"]) .practice-only, #hud[data-mode="versus"] :is(.waves-only, #boss), #hud:not([data-mode="versus"]) :is(#match, #feed) { display: none; }
+/* Versus: the score across the top, one flower for everyone still standing, and who got whom */
+#match { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); zoom: var(--ui); opacity: var(--see); display: grid; grid-template-columns: 62px 112px 150px 112px 62px; align-items: center; height: 64px; padding: 0 8px; text-align: center; border-image: url("assets/ui-plate.png") 10 fill / 30px stretch; image-rendering: pixelated; }
+#match b { font: 400 44px/1 var(--titles); } #score0, #pips0 { color: #ff4458; --own: #ff4458; } #score1, #pips1 { color: #7f98ff; --own: #5f7dff; } #matchround { font: 23px/1 var(--funny); color: var(--yolk); }
+#match span { display: flex; gap: 6px; } #pips0 { justify-content: flex-end; } #match span i { width: 20px; height: 20px; background: var(--own); box-shadow: 0 0 0 3px var(--ink); } #match span .gone { background: #3b3547; }
+#feed { position: absolute; right: 22px; top: 92px; list-style: none; padding: 0; text-align: right; zoom: var(--ui); opacity: var(--see); } #feed li { width: fit-content; margin: 0 0 4px auto; padding: 1px 9px 3px; background: rgb(17 12 22 / .85); } #feed b { font-weight: 400; color: var(--own); }
 #title { position: absolute; left: 0; right: 0; top: 20%; text-align: center; opacity: 0; } #title b { display: block; font: 400 clamp(44px, 7.5vw, 160px)/1.1 var(--titles); text-shadow: 0 5px #e2323c, 0 10px #96141f, 5px 16px 0 #110c16; } #title span { display: inline-block; margin-top: 18px; font: 34px/1.1 var(--funny); letter-spacing: 0; color: var(--yolk); }
 /* a boss: heavy steel across the top, with a pale stretch showing what your last hits took off */
 #boss { --hot: #ff7a2a; position: absolute; left: 50%; top: 10px; width: 640px; transform: translateX(-50%); text-align: center; }

@@ -6,7 +6,7 @@ import { tiled, scenery, outside } from './garage.js';
 import { GardenerFigure, buildScooter, buildPot, POT, SPOUT } from './gardenermodel.js';
 import { Gardener } from './gardener.js';
 import { teamFigure } from './crew.js';
-import { COLOURS } from './coop.js';
+import { COLOURS, TOGETHER } from './coop.js';
 import { createPlayer } from './player.js';
 
 const GAP = 1.1, ROW = 1, LANE = 0.3;      // metres between the pots, how far in front they stand, and where he walks behind them
@@ -39,9 +39,9 @@ export class Opening {
     scene.add(tiled(tiles, 'plates', 22, 0.2, 14, 0, -0.1, 2), tiled(tiles, 'panel', 13, 1.1, 0.3, 0, 0.45, -4), tiled(tiles, 'brick', 6, 5, 0.3, -7.6, 2.4, -4), tiled(tiles, 'brick', 6, 5, 0.3, 7.6, 2.4, -4));
     this.gardener = new GardenerFigure(); this.scooter = buildScooter();
     scene.add(this.gardener.root, this.scooter.root);
-    this.pots = COLOURS.map((c) => { const p = buildPot(c); scene.add(p.root); return p; });
+    this.pots = COLOURS.slice(0, TOGETHER).map((c) => { const p = buildPot(c); scene.add(p.root); return p; });
     const bits = (n, colour) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: colour }), n); m.frustumCulled = false; scene.add(m); return m; };
-    this.water = bits(DROPS, '#8fe0ff'); this.dirt = bits(DIRT * COLOURS.length, '#ffffff');
+    this.water = bits(DROPS, '#8fe0ff'); this.dirt = bits(DIRT * TOGETHER, '#ffffff');
     for (let i = 0; i < this.dirt.count; i++) this.dirt.setColorAt(i, new THREE.Color(['#3a2418', '#5a3a26', '#5fae2e', '#ece6d8'][i % 4]));
     this.selves = new Map(); // characters by number, made when first needed
     this.matrix = new THREE.Matrix4(); this.spout = new THREE.Vector3(); this.arm = new THREE.Quaternion(); this.angle = new THREE.Euler();

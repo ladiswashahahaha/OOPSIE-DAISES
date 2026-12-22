@@ -7,8 +7,10 @@ import { Build, ALL } from './upgrades.js';
 import { START, weapon } from './guns.js';
 import { raycast } from './world.js';
 import { COLOURS, REVIVE } from './coop.js';
+import { traceable } from './retro.js';
 
 const NOTES = { down: 'down', out: 'back next wave', garden: 'in the Garden', late: 'joining' };
+const SPOT = 45; // metres: from closer than this you can read the name of someone on the other team, if you can see them
 const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
 const vec = (v) => new THREE.Vector3(v.x, v.y, v.z);
 const point = (v) => { if (![v?.x, v?.y, v?.z].every(Number.isFinite)) throw new Error('not a place'); return v; };
@@ -17,28 +19,30 @@ const point = (v) => { if (![v?.x, v?.y, v?.z].every(Number.isFinite)) throw new
 export const teamFigure = (sheet, n, style) => { const f = new PlayerFigure(sheet); f.dress(style, COLOURS[n]); return f; };
 
 export class Crew {
-  /** game: { sheet, effects, battle, gadgets, player(), solids(), floor(), guest(), ring(at, radius, look), nuke(at, left) } */
+  /** game: { sheet, effects, battle, gadgets, player(), solids(), floor(), guest(), ring(at, radius, look), nuke(at, left),
+   *   foes(friendly): what thrown things work on, look(id): { own, petal } for a team's colours, hostile(id) } */
   constructor(scene, game, $) {
     Object.assign(this, { scene, game, $ });
     this.seen = new Map(); // by number: { figure, outfit, label, row, fallen }
-    const nothing = () => {}, real = game.gadgets;
+    const nothing = () => {}, real = game.gadgets, ours = () => !game.guest() && game.hostile(-1) === null; // ours: with teams, whoever threw it sees to that
     // What they shoot flies here too, but only for show: their own computer decides what it hits.
     // Flowers, jars and mushrooms are the exception: those work on everybody.
-    this.arsenal = new Arsenal({
-      foes: () => game.battle, solids: game.solids, player: game.player, floor: game.floor, guest: game.guest,
+    const kit = (friendly) => new Arsenal({
+      foes: () => game.foes(friendly), solids: game.solids, player: game.player, floor: game.floor, guest: game.guest,
       strike: nothing, shove: nothing, nudge: nothing, landed: nothing,
       sound: (name, at) => game.battle.game.play(name, at),
       burst: (...a) => game.effects.burst(...a), boom: (...a) => game.ring(...a), nuke: (...a) => game.nuke(...a), scorch: () => true,
-      gadgets: { grace: 0, clear: (a, b) => real.clear(a, b), blast: nothing, ignite: nothing, chill: (e, n) => { if (!game.guest()) real.chill(e, n); }, mark: (e, n) => { if (!game.guest()) real.mark(e, n); } },
+      gadgets: { grace: 0, clear: (a, b) => real.clear(a, b), blast: nothing, ignite: nothing, chill: (e, n) => { if (ours()) real.chill(e, n); }, mark: (e, n) => { if (ours()) real.mark(e, n); } },
     });
-    this.arsenal.shrooms = 6;
+    this.arsenal = kit(false); this.friendly = kit(true); // the second one is for your own team in versus mode
+    this.arsenal.shrooms = this.friendly.shrooms = 6;
   }
   of(m) {
     let s = this.seen.get(m.id);
     if (s) return s;
-    const figure = teamFigure(this.game.sheet, m.id), label = el('span', '', m.name), row = el('li');
+    const { own } = this.game.look(m.id), figure = teamFigure(this.game.sheet, m.id), label = el('span', '', m.name), row = el('li');
     row.append(el('b', '', m.name), el('small'), el('i'));
-    label.style.setProperty('--own', COLOURS[m.id]); row.style.setProperty('--own', COLOURS[m.id]);
+    label.style.setProperty('--own', own); row.style.setProperty('--own', own); row.hidden = this.game.hostile(m.id);
     this.$('names').append(label); this.$('crew').append(row);
     this.scene.add(figure.root);
     s = { figure, outfit: new Outfit(figure), label, row, fallen: 0, build: new Build() };
@@ -57,16 +61,18 @@ export class Crew {
     build.swap(build.loadout[0]); // works out the numbers
     s.guns = build.stats.guns;
     s.outfit.set(build.levels, build.loadout);
-    s.figure.dress(m.style, COLOURS[m.id]);
+    const { own, petal } = this.game.look(m.id);
+    s.figure.dress(m.style, own, petal);
+    if (this.game.hostile(m.id)) traceable(s.figure); // for the Firefly Jar
   }
   /** The friends in the Garden, for garage.js. Whoever was there and went back to the arena is ready too. been: numbers of those seen on this visit. */
   inGarden(members, been) {
     const list = [];
     for (const m of members.values()) {
       if (m.state === 'garden') been.add(m.id); else if (!been.has(m.id)) continue;
-      list.push({ id: m.id, build: this.of(m).build, style: m.style, ready: m.ready || m.state !== 'garden' });
+      list.push({ id: m.id, build: this.of(m).build, style: m.style, ready: m.ready || m.state !== 'garden', ...this.game.look(m.id) });
     }
-    return list;
+    return list.slice(0, 3); // there is no room for more
   }
   remove(m) {
     const s = this.seen.get(m.id);
@@ -74,18 +80,21 @@ export class Crew {
     this.scene.remove(s.figure.root); s.label.remove(); s.row.remove();
     this.seen.delete(m.id);
   }
-  clear() { for (const id of [...this.seen.keys()]) this.remove({ id }); this.arsenal.reset(); }
+  clear() { for (const id of [...this.seen.keys()]) this.remove({ id }); this.arsenal.reset(); this.friendly.reset(); }
+  /** Only these are still here. */
+  keep(members) { for (const id of [...this.seen.keys()]) if (!members.has(id)) this.remove({ id }); this.arsenal.reset(); this.friendly.reset(); }
+  get kits() { return [this.arsenal, this.friendly]; }
 
   /** A friend fired. slot: which gun. ends: where bullets or lightning went. */
   fired(id, slot, from, dir, ends) {
-    const s = this.seen.get(id), g = s?.guns[slot], { effects, battle } = this.game;
+    const s = this.seen.get(id), g = s?.guns[slot], { effects, battle } = this.game, kit = this.game.hostile(id) !== false ? this.arsenal : this.friendly;
     if (!g) return;
     point(from); point(dir);
     battle.game.play(g.sound, from);
     const muzzle = vec(from).addScaledVector(vec(dir), 0.9); muzzle.y -= 0.25;
     if (g.use === 'blast') effects.airBlast(muzzle, vec(dir), g.air.range);
-    else if (g.use) { if (!['hook', 'dash'].includes(g.use)) this.arsenal.use(g, from, dir); }
-    else if (g.shot) this.arsenal.launch({ ...g, ride: 0 }, from, dir, 1);
+    else if (g.use) { if (!['hook', 'dash'].includes(g.use)) kit.use(g, from, dir); }
+    else if (g.shot) kit.launch({ ...g, ride: 0 }, from, dir, 1);
     else if (g.cone) { if (ends[0]) effects.flame(muzzle, vec(point(ends[0])), undefined, g.delay); }
     else if (g.chain) effects.lightning([muzzle, ...ends.slice(0, 8).map((p) => vec(point(p)))]);
     else for (const p of ends.slice(0, 16)) effects.tracer(muzzle, vec(point(p)), g.beam);
@@ -104,7 +113,7 @@ export class Crew {
       if (s.state === state) continue;
       s.state = state;
       s.row.dataset.state = m.state;
-      s.row.children[1].textContent = m.state === 'up' ? Math.ceil(m.health) : NOTES[m.state];
+      s.row.children[1].textContent = m.state === 'up' ? Math.ceil(m.health) : m.state === 'out' && this.game.versus() ? 'out' : NOTES[m.state];
       s.row.children[2].style.transform = `scaleX(${full})`;
     }
   }
@@ -120,11 +129,18 @@ export class Crew {
     at.applyMatrix4(camera.projectionMatrix);
     let { x, y } = at;
     if (behind) { x = -Math.sign(x || 1) * 0.9; y = -0.5; }
-    if (down) { x = Math.max(-0.9, Math.min(0.9, x)); y = Math.max(-0.6, Math.min(0.8, y)); } else if (behind || Math.abs(x) > 1.1 || Math.abs(y) > 1.1) { label.hidden = true; return; }
+    if (down) { x = Math.max(-0.9, Math.min(0.9, x)); y = Math.max(-0.6, Math.min(0.8, y)); } else if (behind || Math.abs(x) > 1.1 || Math.abs(y) > 1.1 || (this.game.hostile(m.id) && !this.spotted(m, s, far, camera))) { label.hidden = true; return; }
     const text = !down ? m.name : m.revive > 0 ? `${m.name} ${Math.round(m.revive * 100)}%` : `Help ${m.name}! ${Math.ceil(far)} m`;
     if (label.textContent !== text) label.textContent = text;
     label.classList.toggle('down', down);
     label.style.transform = `translate(${((x + 1) / 2) * innerWidth}px,${((1 - y) / 2) * innerHeight}px) translate(-50%,-100%)`;
+  }
+  /** Can you see them from here? Looks a few times a second. */
+  spotted(m, s, far, { position: eye }) {
+    if ((s.lookWait = (s.lookWait ?? 0) - 1) > 0) return s.spotted;
+    s.lookWait = 8;
+    const x = m.body.x - eye.x, y = m.body.y + 1.3 - eye.y, z = m.body.z - eye.z, d = Math.hypot(x, y, z) || 1;
+    return (s.spotted = far < SPOT && !raycast(this.game.solids(), eye, { x: x / d, y: y / d, z: z / d }, d));
   }
   /** Where to watch a friend from once you're out: over their shoulder, the way you look. */
   watch(m, yaw, pitch, camera) {

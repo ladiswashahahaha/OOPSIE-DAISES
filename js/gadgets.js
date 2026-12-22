@@ -123,7 +123,7 @@ export class Gadgets {
     this.passing = false;
   }
   /** Where the speech bubbles go: just over their heads. */
-  bubbles() { return [...this.chat.keys()].filter((e) => e.alive).map((e) => ({ x: e.body.x, y: e.body.y + KINDS[e.kind].tall + 1.1, z: e.body.z })); }
+  bubbles() { return [...this.chat.keys()].filter((e) => e.alive).map((e) => ({ x: e.body.x, y: e.body.y + (KINDS[e.kind]?.tall ?? 1.8) + 1.1, z: e.body.z })); }
   bossAt(from, dir, far, foes) {
     const wall = raycast(this.game.solids(), from, dir, far), hit = foes.hit(from, dir, wall?.t ?? far);
     if (!hit || foes.list.includes(hit.target)) return null;

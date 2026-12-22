@@ -5,7 +5,7 @@ const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LONG = 5; // nothing that loo
 const PREFIX = 'oopsie-daisies-';
 const SILENCE = 12, PING = 1; // seconds without a word before someone counts as gone; seconds between signs of life
 const FULL_PIPE = 200000;     // bytes still waiting to go out: skip a snapshot rather than pile up more
-export const SEATS = 4;
+export const SEATS = 8; // four against four; waves mode takes four, see TOGETHER in coop.js
 
 export const tidyCode = (text) => String(text).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, LONG);
 const randomCode = () => Array.from(crypto.getRandomValues(new Uint32Array(LONG)), (n) => LETTERS[n % LETTERS.length]).join('');
@@ -56,7 +56,7 @@ export class Room {
     });
     peer.on('connection', (c) => {
       if (!this.hosting) { c.close(); return; }
-      const id = [1, 2, 3].find((n) => n < SEATS && !this.links.has(n));
+      const id = Array.from({ length: SEATS - 1 }, (_, n) => n + 1).find((n) => !this.links.has(n));
       if (id) this.meet(c, id); else c.on('open', () => { c.send(JSON.stringify({ k: 'no', why: 'That room is full.' })); setTimeout(() => c.close(), 500); });
     });
     // Losing the matchmaker doesn't matter to those already in, but newcomers need it.

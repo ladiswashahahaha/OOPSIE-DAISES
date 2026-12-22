@@ -110,13 +110,13 @@ export class PlayerFigure {
       this.joints[name].add(piece); this.costume.push(piece);
     }
   }
-  /** Puts on what someone picked in the Wardrobe: see cosmetics.js. own: the colour of their scarf, for telling friends apart. */
-  dress(style, own = PLAYER.red) {
-    const { hat, scarf, paint, gun } = cleanStyle(style), key = [hat, scarf, paint, own].join();
+  /** Puts on what someone picked in the Wardrobe: see cosmetics.js. own: the colour of their scarf, for telling friends apart. petal: the colour of their petals, for telling teams apart. */
+  dress(style, own = PLAYER.red, petal) {
+    const { hat, scarf, paint, gun } = cleanStyle(style), key = [hat, scarf, paint, own, petal].join();
     this.rack?.paint(gun);
     if (this.dressed === key) return;
     this.dressed = key;
-    const { joints } = bodyOf(painted(paint))(this.material);
+    const { joints } = bodyOf({ ...painted(paint), ...(petal && { petal }) })(this.material);
     for (const [name, j] of Object.entries(joints)) if (j.isMesh) this.joints[name].geometry = j.geometry;
     for (const piece of this.costume) piece.removeFromParent();
     this.costume = []; this.spin = spinOf(hat);
