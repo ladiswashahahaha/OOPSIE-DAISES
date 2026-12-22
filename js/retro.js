@@ -1,17 +1,31 @@
 // The old-console look: draw small, limit the colours, then scale up with hard pixels.
 import * as THREE from 'three';
 
+// Enemies are also on this layer, so they can be drawn on their own to trace a line around them.
+const TRACED = 5;
+/** Marks a model (anything with a root) as something the Firefly Jar draws a line around. */
+export function traceable(model) { model.root.traverse((o) => o.layers.enable(TRACED)); return model; }
+
 export class RetroScreen {
   constructor(renderer) {
     this.renderer = renderer;
     this.target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
+    this.target.depthTexture = new THREE.DepthTexture(1, 1);
+    // Where the enemies are: red where you can see them, green wherever they are, also behind walls.
+    this.shapes = new THREE.WebGLRenderTarget(1, 1, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, depthBuffer: false });
+    this.flat = new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { depth: { value: this.target.depthTexture }, size: { value: new THREE.Vector2(1, 1) } },
+      vertexShader: '#include <common>\nvoid main(){\n#include <begin_vertex>\n#include <project_vertex>\n}',
+      fragmentShader: 'uniform sampler2D depth; uniform vec2 size; void main(){ gl_FragColor = vec4(step(gl_FragCoord.z, texture2D(depth, gl_FragCoord.xy / size).r + .00002), 1., 0., 1.); }',
+    });
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.scene = new THREE.Scene();
     this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false, fog: false,
-      uniforms: this.uniforms = { picture: { value: this.target.texture }, impact: { value: 0 }, sad: { value: 0 }, glitch: { value: 0 }, faint: { value: 0 }, clock: { value: 0 }, middle: { value: new THREE.Vector2(0.5, 0.5) }, shape: { value: 1 }, scope: { value: 0 }, size: { value: new THREE.Vector2(1, 1) } },
+      uniforms: this.uniforms = { picture: { value: this.target.texture }, shapes: { value: this.shapes.texture }, depth: { value: this.target.depthTexture }, trace: { value: 0 }, impact: { value: 0 }, sad: { value: 0 }, glitch: { value: 0 }, faint: { value: 0 }, clock: { value: 0 }, middle: { value: new THREE.Vector2(0.5, 0.5) }, shape: { value: 1 }, scope: { value: 0 }, size: { value: new THREE.Vector2(1, 1) } },
       vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: `uniform sampler2D picture; uniform float impact, shape, scope, sad, glitch, faint, clock; uniform vec2 middle, size; varying vec2 at;
+      fragmentShader: `uniform sampler2D picture, shapes, depth; uniform float trace, impact, shape, scope, sad, glitch, faint, clock; uniform vec2 middle, size; varying vec2 at;
         float hash(float n){ return fract(sin(n * 127.1) * 43758.5453); }
         float bayer2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
         float bayer4(vec2 a){ return bayer2(.5 * a) * .25 + bayer2(a); }
@@ -29,6 +43,13 @@ export class RetroScreen {
             float red = smoothstep(.16, .34, c.r - max(c.g, c.b)) * (1. - smoothstep(.1, .2, c.g - c.b));
             float gold = step(.68, c.g) * smoothstep(.2, .35, c.g - c.b), blue = step(.6, c.b) * smoothstep(.25, .4, c.b - c.r);
             c = mix(c, mix(grey * vec3(.9, .92, 1.04), c, max(red, max(gold, blue))), sad);
+          }
+          if (trace > 0. && texture2D(depth, from).r > .9999) {    // a thin line around every enemy, but not over your gun
+            vec2 dot1 = 1. / size, me = texture2D(shapes, from).rg;
+            vec2 near = max(max(texture2D(shapes, from + vec2(dot1.x, 0.)).rg, texture2D(shapes, from - vec2(dot1.x, 0.)).rg),
+              max(texture2D(shapes, from + vec2(0., dot1.y)).rg, texture2D(shapes, from - vec2(0., dot1.y)).rg));
+            float line = (1. - me.g) * max(near.r * .9, near.g * .6), hidden = (me.g - me.r) * .2;
+            c = mix(c, vec3(.8, 1., .4), trace * max(line, hidden));
           }
           c = mix(c, smoothstep(0., 1., c), .35);               // a bit more punch
           vec2 v = at - .5; c *= 1. - dot(v, v) * .55;           // darker corners
@@ -66,7 +87,7 @@ export class RetroScreen {
     const w = Math.max(2, Math.round(width / pixelSize)), h = Math.max(2, Math.round(height / pixelSize));
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(w, h, false);
-    this.target.setSize(w, h);
+    this.target.setSize(w, h); this.shapes.setSize(w, h); this.flat.uniforms.size.value.set(w, h);
     this.uniforms.size.value.set(w, h);
   }
   /** The parry's impact frame. look: 0 off, 1 black and white, 2 all white. x, y: where the spark is, 0 to 1. */
@@ -79,6 +100,19 @@ export class RetroScreen {
   setMood({ sad = 0, glitch = 0, faint = 0, clock = 0 } = {}) { this.uniforms.sad.value = sad; this.uniforms.glitch.value = glitch; this.uniforms.faint.value = faint; this.uniforms.clock.value = clock % 60; }
   /** Looking through a scope. on: 0 no, up to 1 yes; in between, the glass is still dark. */
   setScope(on) { this.uniforms.scope.value = on; }
+  /**
+   * Finds the enemies in the scene that was just drawn, so end() can trace a line around them.
+   * Call it before the gun is drawn: it wipes the depth, which leaves only the gun in it.
+   */
+  trace(scene, camera) {
+    const { renderer } = this, seen = camera.layers.mask, { autoUpdate } = renderer.shadowMap;
+    renderer.setRenderTarget(this.shapes); renderer.clear();
+    scene.overrideMaterial = this.flat; camera.layers.set(TRACED); renderer.shadowMap.autoUpdate = false;
+    renderer.render(scene, camera);
+    scene.overrideMaterial = null; camera.layers.mask = seen; renderer.shadowMap.autoUpdate = autoUpdate;
+    renderer.setRenderTarget(this.target); renderer.clearDepth();
+    this.uniforms.trace.value = 1;
+  }
   begin() { this.renderer.setRenderTarget(this.target); this.renderer.clear(); }
-  end() { this.renderer.setRenderTarget(null); this.renderer.render(this.scene, this.camera); }
+  end() { this.renderer.setRenderTarget(null); this.renderer.render(this.scene, this.camera); this.uniforms.trace.value = 0; }
 }

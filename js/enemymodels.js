@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { FUSE } from './enemies.js';
 import { WINDUP } from './gunners.js';
 import { Sculpt, SECTION, skin, bend } from './sculpt.js';
+import { traceable } from './retro.js';
 
 const IRON = '#8f8ba6', DARK = '#3b3749', FLESH = '#8e1622', BONE = '#d9cfbd';
 // Each kind has one loud colour, so you can tell them apart at a glance.
@@ -524,7 +525,7 @@ export class HordeView {
   }
   take(e) {
     const key = e.kind + e.lava;
-    const look = (this.spare[key] ??= []).pop() ?? buildEnemy(e.kind, e.lava);
+    const look = (this.spare[key] ??= []).pop() ?? traceable(buildEnemy(e.kind, e.lava));
     Object.assign(look, { key, stride: e.phase, lean: 0, air: 0, turn: 0, open: 0 });
     this.scene.add(look.root);
     this.used.set(e, look);
