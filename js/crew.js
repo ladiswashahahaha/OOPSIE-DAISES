@@ -1,0 +1,126 @@
+// Your friends in the fight: their characters, what they shoot, and the names and health on your display.
+import * as THREE from 'three';
+import { PlayerFigure, PLAYER } from './playermodel.js';
+import { Outfit } from './parts.js';
+import { Arsenal } from './arsenal.js';
+import { Build, ALL } from './upgrades.js';
+import { START, weapon } from './guns.js';
+import { raycast } from './world.js';
+import { COLOURS, REVIVE } from './coop.js';
+
+const LOOKS = COLOURS.map((red) => ({ ...PLAYER, red }));
+const NOTES = { down: 'down', out: 'back next wave', garden: 'in the Garden', late: 'joining' };
+const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
+const vec = (v) => new THREE.Vector3(v.x, v.y, v.z);
+const point = (v) => { if (![v?.x, v?.y, v?.z].every(Number.isFinite)) throw new Error('not a place'); return v; };
+
+/** Your character in the colours of player n. */
+export const teamFigure = (sheet, n) => new PlayerFigure(sheet, LOOKS[n]);
+
+export class Crew {
+  /** game: { sheet, effects, battle, gadgets, player(), solids(), floor(), guest(), ring(at, radius, look) } */
+  constructor(scene, game, $) {
+    Object.assign(this, { scene, game, $ });
+    this.seen = new Map(); // by number: { figure, outfit, label, row, fallen }
+    const nothing = () => {}, real = game.gadgets;
+    // What they shoot flies here too, but only for show: their own computer decides what it hits.
+    // Flowers, jars and mushrooms are the exception: those work on everybody.
+    this.arsenal = new Arsenal({
+      foes: () => game.battle, solids: game.solids, player: game.player, floor: game.floor, guest: game.guest,
+      strike: nothing, shove: nothing, landed: nothing,
+      sound: (name, at) => game.battle.game.play(name, at),
+      burst: (...a) => game.effects.burst(...a), boom: (...a) => game.ring(...a),
+      gadgets: { grace: 0, clear: (a, b) => real.clear(a, b), blast: nothing, ignite: nothing, chill: (e, n) => { if (!game.guest()) real.chill(e, n); }, mark: (e, n) => { if (!game.guest()) real.mark(e, n); } },
+    });
+    this.arsenal.shrooms = 6;
+  }
+  of(m) {
+    let s = this.seen.get(m.id);
+    if (s) return s;
+    const figure = teamFigure(this.game.sheet, m.id), label = el('span', '', m.name), row = el('li');
+    row.append(el('b', '', m.name), el('small'), el('i'));
+    label.style.setProperty('--own', COLOURS[m.id]); row.style.setProperty('--own', COLOURS[m.id]);
+    this.$('names').append(label); this.$('crew').append(row);
+    this.scene.add(figure.root);
+    s = { figure, outfit: new Outfit(figure), label, row, fallen: 0, guns: new Build().stats.guns };
+    this.seen.set(m.id, s);
+    this.dress(m);
+    return s;
+  }
+  /** Puts on what they have grown and carry. It comes from someone else's computer, so only take what exists. */
+  dress(m) {
+    const s = this.seen.get(m.id);
+    if (!s || !m.loadout) return;
+    const build = new Build();
+    for (const u of ALL) { const level = Math.floor(Object.hasOwn(m.levels, u.id) ? Number(m.levels[u.id]) : 0); if (level > 0) build.levels[u.id] = Math.min(level, u.max ?? level, 99); }
+    build.loadout = START.map((id, slot) => { const theirs = m.loadout[slot]; return Object.hasOwn(weapon, theirs) && weapon[theirs].slot === slot ? theirs : id; });
+    build.swap(build.loadout[0]); // works out the numbers
+    s.guns = build.stats.guns;
+    s.outfit.set(build.levels, build.loadout);
+  }
+  remove(m) {
+    const s = this.seen.get(m.id);
+    if (!s) return;
+    this.scene.remove(s.figure.root); s.label.remove(); s.row.remove();
+    this.seen.delete(m.id);
+  }
+  clear() { for (const id of [...this.seen.keys()]) this.remove({ id }); this.arsenal.reset(); }
+
+  /** A friend fired. slot: which gun. ends: where bullets or lightning went. */
+  fired(id, slot, from, dir, ends) {
+    const s = this.seen.get(id), g = s?.guns[slot], { effects, battle } = this.game;
+    if (!g) return;
+    point(from); point(dir);
+    battle.game.play(g.sound, from);
+    const muzzle = vec(from).addScaledVector(vec(dir), 0.9); muzzle.y -= 0.25;
+    if (g.use === 'blast') effects.airBlast(muzzle, vec(dir), g.air.range);
+    else if (g.use) { if (!['hook', 'dash'].includes(g.use)) this.arsenal.use(g, from, dir); }
+    else if (g.shot) this.arsenal.launch({ ...g, ride: 0 }, from, dir, 1);
+    else if (g.cone) effects.flame(muzzle, vec(dir), g.cone.range);
+    else if (g.chain) effects.lightning([muzzle, ...ends.slice(0, 8).map((p) => vec(point(p)))]);
+    else for (const p of ends.slice(0, 16)) effects.tracer(muzzle, vec(point(p)), g.beam);
+  }
+
+  /** Before drawing. members: from coop.js. camera: for putting the names in the right place. */
+  update(dt, time, members, camera) {
+    for (const m of members.values()) {
+      const s = this.of(m), here = !!m.now && (m.state === 'up' || m.state === 'down');
+      s.figure.root.visible = here;
+      s.fallen = m.state === 'down' ? Math.min(1, s.fallen + dt * 2.2) : 0;
+      if (here) s.figure.update(m.body, { yaw: m.yaw, pitch: s.fallen ? 0 : m.pitch, gun: m.gun, down: s.fallen ** 2 }, dt, time);
+      if (here && m.hook) { s.vine = (s.vine ?? 0) - dt; if (s.vine <= 0) { s.vine = 0.05; const [x, y, z] = m.hook; this.game.effects.tracer(new THREE.Vector3(m.body.x, m.body.y + 1.2, m.body.z), new THREE.Vector3(x, y, z), '#5fae2e'); } }
+      this.name(m, s, here, camera);
+      const full = Math.max(0, Math.min(1, m.state === 'down' ? m.bleed / REVIVE.bleed : m.state === 'up' ? m.health / m.maxHealth : 0)), state = `${m.name}|${m.state}|${full.toFixed(2)}`;
+      if (s.state === state) continue;
+      s.state = state;
+      s.row.dataset.state = m.state;
+      s.row.children[1].textContent = m.state === 'up' ? Math.ceil(m.health) : NOTES[m.state];
+      s.row.children[2].style.transform = `scaleX(${full})`;
+    }
+  }
+  /** Their name over their head. If they need help it stays on the edge of the screen. */
+  name(m, s, here, camera) {
+    const { label } = s, down = m.state === 'down', at = this.at ??= new THREE.Vector3();
+    label.hidden = !here;
+    if (!here) return;
+    at.set(m.body.x, m.body.y + (down ? 1.1 : 2.25), m.body.z);
+    const far = at.distanceTo(camera.position);
+    at.applyMatrix4(camera.matrixWorldInverse);
+    const behind = at.z > 0;
+    at.applyMatrix4(camera.projectionMatrix);
+    let { x, y } = at;
+    if (behind) { x = -Math.sign(x || 1) * 0.9; y = -0.5; }
+    if (down) { x = Math.max(-0.9, Math.min(0.9, x)); y = Math.max(-0.6, Math.min(0.8, y)); } else if (behind || Math.abs(x) > 1.1 || Math.abs(y) > 1.1) { label.hidden = true; return; }
+    const text = !down ? m.name : m.revive > 0 ? `${m.name} ${Math.round(m.revive * 100)}%` : `Help ${m.name}! ${Math.ceil(far)} m`;
+    if (label.textContent !== text) label.textContent = text;
+    label.classList.toggle('down', down);
+    label.style.transform = `translate(${((x + 1) / 2) * innerWidth}px,${((1 - y) / 2) * innerHeight}px) translate(-50%,-100%)`;
+  }
+  /** Where to watch a friend from once you're out: over their shoulder, the way you look. */
+  watch(m, yaw, pitch, camera) {
+    const chest = { x: m.body.x, y: m.body.y + 1.6, z: m.body.z }, c = Math.cos(pitch), back = { x: Math.sin(yaw) * c, y: -Math.sin(pitch), z: Math.cos(yaw) * c };
+    const room = Math.max(0.6, (raycast(this.game.solids(), chest, back, 5)?.t ?? 5) - 0.3);
+    camera.position.set(chest.x + back.x * room, chest.y + back.y * room, chest.z + back.z * room);
+    camera.rotation.set(pitch, yaw, 0);
+  }
+}

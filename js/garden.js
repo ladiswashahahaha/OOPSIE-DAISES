@@ -67,7 +67,9 @@ export class Garden {
     $('gardennote').textContent = '';
     this.garage.open(build.levels, build.loadout); this.showGuns(build.loadout, build.levels);
     this.fill();
+    const visit = this.visit = {};
     await this.shutter(false);
+    if (this.visit !== visit) return;
     this.inside = true; $('gardenmain').hidden = false; this.fit();
     this.play('gardenOpen');
     await this.shutter(true);
@@ -78,12 +80,16 @@ export class Garden {
     style.width = `${innerWidth / k}px`; style.height = `${innerHeight / k}px`; style.transform = `scale(${k})`;
   }
   async close(change) {
+    const { visit } = this;
     await this.shutter(false);
+    if (this.visit !== visit) return;
     this.inside = false; this.$('gardenmain').hidden = true;
     change();
     await this.shutter(true);
     if (!this.inside) this.$('garden').hidden = true;
   }
+  /** Out at once, whatever was going on: the run is over. */
+  quit() { this.visit = null; this.inside = false; this.$('garden').hidden = true; }
   async shutter(up) {
     const door = this.$('shutter'), quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!up) this.play('shutterDown'); else this.play('shutterUp');

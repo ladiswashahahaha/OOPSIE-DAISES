@@ -1,7 +1,7 @@
 // Playing with friends: who is in the room, how they are doing, and starting and ending a run together.
 // net.js carries the messages; lead.js and follow.js keep the fight the same for everyone.
 import { createPlayer } from './player.js';
-import { Room } from './net.js';
+import { Room, tidyCode } from './net.js';
 import { Lead } from './lead.js';
 import { Follow } from './follow.js';
 
@@ -43,12 +43,12 @@ export class Member {
 
 export class Coop {
   /**
-   * game: { version, battle, fights, gadgets, body(), footing(), state(), start(message), over(wave, kills), left(text), changed(), dressed(member) }
+   * game: { version, battle, fights, gadgets, body(), footing(), status(), state(), start(message), over(wave, kills), left(text), changed(), dressed(member) }
    * state(): how you are doing, as Member.take wants it. changed(): the list of players or the connection is different.
    */
   constructor(game) {
     this.game = game; this.members = new Map(); this.room = null; this.role = null; this.running = false; this.note = '';
-    this.you = { id: 0, way: 0, name: 'Daisy', get body() { return game.body(); }, get footing() { return game.footing(); }, get now() { return game.state(); }, get state() { return game.state().s; }, get up() { return game.state().s === 'up'; } };
+    this.you = { id: 0, way: 0, name: 'Daisy', get body() { return game.body(); }, get footing() { return game.footing(); }, get now() { return game.state(); }, get state() { return game.status(); }, get up() { return game.status() === 'up'; } };
   }
   clock() { return performance.now() / 1000; }
   get connected() { return !!this.role && (this.role === 'host' ? !!this.code : this.welcome); }
@@ -58,7 +58,7 @@ export class Coop {
   // ---------- The room ----------
   open(role, name, code) {
     this.close();
-    this.role = role; this.you.id = this.you.way = 0; this.you.name = cleanName(name); this.code = ''; this.welcome = false; this.note = role === 'host' ? 'Making a room…' : 'Knocking…';
+    this.role = role; this.you.id = this.you.way = 0; this.you.name = cleanName(name); this.code = role === 'guest' ? tidyCode(code) : ''; this.welcome = false; this.note = role === 'host' ? 'Making a room…' : 'Knocking…';
     const room = this.room = new Room({
       open: (c) => { this.code = c; this.note = ''; this.game.changed(); },
       join: (id) => { if (this.role === 'guest') room.send(0, { k: 'hi', v: this.game.version, name: this.you.name }); },
@@ -112,7 +112,7 @@ export class Coop {
       this.room.send(id, { k: 'welcome', id });
       this.roster(); this.dress();
       for (const o of this.members.values()) if (o.loadout) this.room.send(id, { k: 'look', id: o.id, levels: o.levels, loadout: o.loadout });
-      if (this.running) this.room.send(id, this.beginning());
+      if (this.running) { this.link.flush(); this.room.send(id, this.beginning()); } // the others first hear what led up to this
       return;
     }
     if (!member) return;

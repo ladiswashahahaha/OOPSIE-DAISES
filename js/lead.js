@@ -43,11 +43,12 @@ export class Lead {
     if (boss) for (const list of THROWN) if (boss[list]) boss[list] = boss[list].filter((s) => { if (s.id !== id) return true; if (s.to) effects.unwarn(s.to); return false; });
   }
 
+  flush() { if (this.news.length) this.coop.room.all({ k: 'news', t: this.coop.clock(), e: this.news }); this.news = []; }
   frame() {
     const now = this.coop.clock();
     if (now - this.sent < EVERY) return;
     this.sent = now;
-    if (this.news.length) { this.coop.room.all({ k: 'news', t: now, e: this.news }); this.news = []; }
+    this.flush();
     const { battle } = this, { boss } = battle;
     if (!battle.on) return;
     this.coop.room.all({
@@ -74,8 +75,9 @@ export class Lead {
       else if (m.k === 'mark' && e) this.gadgets.mark(e, number(m.n, 1));
       else if (m.k === 'air') battle.airBlast(vector(m.from, 1e4), vector(m.aim, 1));
       else if (m.k === '-') { this.drop(m.s); this.tell('-', [m.s], from); }
-      else if (m.k === 'show' && SHOWS.has(m.n) && Array.isArray(m.a)) { battle.each(() => battle.acts[m.n]?.(...m.a, from)); this.tell(m.n, m.a, from); }
-    } catch (error) { console.warn('Odd message from a friend', m, error); } finally { this.hand = null; }
+      else if (m.k === 'show' && SHOWS.has(m.n) && Array.isArray(m.a)) { const a = m.n === 'boom' ? m.a.slice(0, 2) : m.a; // only the host's explosions hurt
+        battle.by = from; battle.each(() => battle.acts[m.n](...a)); this.tell(m.n, a, from);  }
+    } catch (error) { console.warn('Odd message from a friend', m, error); } finally { this.hand = null; battle.by = 0; }
   }
 }
 /** plain(), for a boss: its lists of numbers get shorter but nothing is left out. */

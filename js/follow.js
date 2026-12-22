@@ -72,9 +72,9 @@ export class Follow {
       else if (name === 'crumble') { battle.acts.crumble(...args); const slab = battle.map.slabs[args[0]]; eatSlab(slab, !!args[1]); if (battle.boss) battle.boss.puddles = battle.boss.puddles.filter((p) => p.slab !== slab); }
       else {
         if (name === 'enter') { this.arena++; this.known.clear(); this.gone.clear(); }
-        battle.each(() => battle.acts[name]?.(...args, from));
+        battle.by = from; battle.each(() => battle.acts[name]?.(...args));
       }
-    } catch (error) { console.warn('Odd news from the host', name, args, error); }
+    } catch (error) { console.warn('Odd news from the host', name, args, error); } finally { battle.by = 0; }
   }
   drop(id) {
     const { horde, boss, effects } = this.battle;
@@ -86,7 +86,7 @@ export class Follow {
   /** Puts everything where it was, k of the way from one message to the next. */
   show(a, b, k) {
     const { battle, known } = this, now = this.coop.clock(), rows = new Map(b?.e.map((r) => [r[0], r]));
-    [battle.wave, battle.phase] = a.w; battle.queue = { length: a.w[2] };
+    [battle.wave, battle.phase, , battle.kills] = a.w; battle.queue = { length: a.w[2] };
     const here = new Set();
     for (const row of a.e) {
       const id = row[0];

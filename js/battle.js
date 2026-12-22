@@ -56,6 +56,7 @@ export class Battle {
     this.on = false; this.horde = null; this.boss = null; this.returned = new Returned();
     this.dream = new Nightmare(this, game); this.dreamView = new NightmareView(scene);
     this.link = null;    // to the other computers, when playing with friends
+    this.by = 0;         // whose doing it is, while showing something a friend did
     this.apart = false;  // true while doing something that every computer does for itself
     const you = this;
     this.solo = { id: 0, way: 0, get body() { return game.player(); }, get footing() { return you.footing; } };
@@ -137,6 +138,11 @@ export class Battle {
     this.on = true; this.kills = 0; this.wave = wave; this.startWave = wave; this.cleared = 0;
     this.arrive(map);
     this.calm(1.5);
+  }
+  /** A friend's computer runs this fight: just get everything ready to follow it. */
+  join(map, wave, startWave) {
+    this.on = true; this.kills = 0; this.wave = wave; this.startWave = startWave; this.cleared = 0; this.phase = 'calm'; this.timer = 0;
+    this.arrive(map);
   }
   stop() {
     this.on = false; this.phase = null; this.horde = null; this.boss = null; this.queue = [];
