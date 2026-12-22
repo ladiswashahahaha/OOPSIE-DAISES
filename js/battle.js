@@ -21,6 +21,8 @@ import { pushPlayer, boostPlayer } from './player.js';
 import { Nav } from './nav.js';
 import { Returned, PARRY } from './punch.js';
 import { traceable } from './retro.js';
+import { Cutscene } from './cutscene.js';
+import { Entrances } from './entrances.js';
 
 const CALM = 4;          // seconds between waves
 const FADE = 0.45;       // seconds to go dark before moving to another arena
@@ -55,6 +57,7 @@ export class Battle {
     for (const kind of ['demolisher', 'devourer']) traceable(this.bossViews[kind]); // not The Oopsie: he is meant to vanish
     this.on = false; this.horde = null; this.boss = null; this.returned = new Returned();
     this.dream = new Nightmare(this, game); this.dreamView = new NightmareView(scene);
+    this.scene = new Cutscene(); this.entrances = new Entrances(this, game, BOSSES);
     this.link = null;    // to the other computers, when playing with friends
     this.by = 0;         // whose doing it is, while showing something a friend did
     this.apart = false;  // true while doing something that every computer does for itself
@@ -105,7 +108,7 @@ export class Battle {
       say: (...a) => this.dream.say(...a),
       folded: () => this.link?.folded?.(),
       clearShots: () => this.clearShots(),
-      shake: (n) => { game.shake(n); if (!this.apart) this.link?.shake?.(n); },
+      shake: (n) => { if (this.entrances.hurried) return; game.shake(n); if (!this.apart) this.link?.shake?.(n); },
       announce: (text) => this.share('announce', text),
       sound: (name, at) => this.share('sound', name, at),
       warn: (...a) => this.share('warn', ...a),
@@ -133,6 +136,7 @@ export class Battle {
   }
 
   share(name, ...args) {
+    if (this.entrances.muffles(name, args[0])) return;
     if (!this.apart) this.link?.tell(name, args);
     this.acts[name](...args);
   }
@@ -156,7 +160,7 @@ export class Battle {
     this.on = false; this.phase = null; this.horde = null; this.boss = null; this.queue = [];
     this.view.clear(); for (const v of Object.values(this.bossViews)) v.update(null, 0, 0);
     this.returned.list = []; this.effects.showReturned([]);
-    this.dream.clear(); this.dreamView.clear();
+    this.dream.clear(); this.dreamView.clear(); this.scene.clear(); this.entrances.met = null;
     this.game.fade(false); this.game.blackout(false); this.game.white(false);
   }
   clearShots() { this.share('clear'); }
@@ -222,7 +226,8 @@ export class Battle {
   }
 
   step(dt, floor) {
-    const player = this.game.player(), yours = this.link?.out ? NOBODY() : player; // what can still hit you
+    this.entrances.meet(); this.scene.step(dt);
+    const player = this.game.player(), yours = this.link?.out || this.scene.holds ? NOBODY() : player; // what can still hit you
     if (player.grounded && !player.support?.hazard) Object.assign(this.footing, { x: player.x, y: player.y, z: player.z });
     if (this.link?.guest) {
       if (this.dream.phase) { this.dream.step(dt); if (this.dream.holds) return; }
