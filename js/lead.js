@@ -73,6 +73,7 @@ export class Lead {
       else if (m.k === 'hurt' && m.part !== undefined && battle.boss) { const p = battle.boss.part(String(m.part)); if (p) battle.damage(p, Math.max(0, number(m.n, 50000))); }
       else if (m.k === 'shove' && e) battle.shove(e, vector(m.d, 1.5), number(m.f, 100));
       else if (m.k === 'push' && e) battle.push(e, number(m.x, 60), number(m.y, 60), number(m.z, 60));
+      else if (m.k === 'warp' && e) battle.warp(e, vector(m.at, 1e4));
       else if (m.k === 'punt' && e) battle.punted(e, vector(m.d, 1));
       else if (m.k === 'chill' && e) this.gadgets.chill(e, number(m.n, 10));
       else if (m.k === 'mark' && e) this.gadgets.mark(e, number(m.n, 1));

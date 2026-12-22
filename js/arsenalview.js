@@ -43,12 +43,40 @@ const SHAPES = {
     ring(6, (a, i) => s.slab([[-0.06, 0], [0.06, 0], [0.16, 0.28], [0, 0.5], [-0.16, 0.28]], 0.04, { cell: 'bone', tint: i % 2 ? '#fff6e0' : '#e9e0d2', at: [Math.sin(a) * 0.14, 1.02, Math.cos(a) * 0.14], turn: [0, a, 0], tip: 0.3, peak: 0.02 }));
     s.limb([0, 1.08, 0], [0, 1.26, 0], [[0, 0.17, 0.17], [1, 0.11, 0.11]], { ...lit('#ff2a1a', 2), section: SECTION.round });
   },
+  banana(s) {
+    const bend = [[-0.5, 0.2], [-0.32, 0], [0, -0.1], [0.32, 0], [0.5, 0.2]];
+    for (let i = 0; i < 4; i++) s.limb([bend[i][0], 0, bend[i][1]], [bend[i + 1][0], 0, bend[i + 1][1]], [[0, i ? 0.24 : 0.1, i ? 0.24 : 0.1], [1, i < 3 ? 0.24 : 0.1, i < 3 ? 0.24 : 0.1]], { ...lit('#ffd92e', 0.6), section: SECTION.round });
+    for (const x of [-1, 1]) s.limb([x * 0.49, 0, 0.19], [x * 0.56, 0, 0.27], [[0, 0.1, 0.1], [1, 0.07, 0.07]], { cell: 'sinew', tint: '#5b3d18' });
+  },
+  arrow(s) {
+    s.limb([0, 0, -0.7], [0, 0, 0.6], [[0, 0.05, 0.05], [1, 0.05, 0.05]], { cell: 'bone', tint: '#cd9a5a' });
+    s.limb([0, 0, 0.55], [0, 0, 0.85], [[0, 0.16, 0.16], [1, 0.01, 0.01]], { cell: 'armour', tint: '#dfe6ee', section: SECTION.edge });
+    ring(3, (a) => s.slab([[0, -0.7], [0.15, -0.72], [0.15, -0.5], [0, -0.38]], 0.02, { ...lit('#7dff3a', 0.8), turn: [Math.PI / 2, 0, a] }));
+  },
+  burr(s) {
+    s.limb([0, -0.09, 0], [0, 0.09, 0], [[0, 0.1, 0.1], [0.5, 0.22, 0.22], [1, 0.1, 0.1]], { ...lit('#7dbf3a', 0.7), section: SECTION.round });
+    ring(6, (a, i) => { const y = (i % 3 - 1) * 0.6, d = [Math.sin(a), y, Math.cos(a)]; s.limb(d.map((v) => v * 0.08), d.map((v) => v * 0.21), [[0, 0.05, 0.05], [1, 0.005, 0.005]], { cell: 'bone', tint: '#cd7b56' }); });
+  },
+  melon(s) { // a ball round 0,0,0 in dark and light stripes
+    ring(12, (a, i) => { const x = Math.sin(a) * 0.3, z = Math.cos(a) * 0.3; s.limb([x, -0.5, z], [x, 0.5, z], [[0, 0.06, 0.06], [0.2, 0.36, 0.36], [0.5, 0.5, 0.5], [0.8, 0.36, 0.36], [1, 0.06, 0.06]], { cell: 'bone', tint: i % 2 ? '#1f5a2c' : '#74bd4a', glow: 0.15, section: SECTION.round }); });
+  },
+  gnome(s) {
+    s.loft([[0, 0.5, 0.44], [0.1, 0.56, 0.5], [0.42, 0.46, 0.42], [0.55, 0.34, 0.32]], { cell: 'bone', tint: '#4d62a4', section: SECTION.round });
+    s.loft([[0.17, 0.58, 0.52], [0.24, 0.57, 0.51]], { cell: 'sinew', tint: '#3a2014', section: SECTION.round });
+    s.loft([[0.52, 0.34, 0.34], [0.64, 0.4, 0.4], [0.8, 0.36, 0.36]], { cell: 'bone', tint: '#f0b48a', section: SECTION.round });
+    s.limb([0, 0.66, 0.16], [0, 0.32, 0.27], [[0, 0.36, 0.14], [0.5, 0.28, 0.14], [1, 0.02, 0.04]], { cell: 'bone', tint: '#f2eee4' });
+    s.limb([0, 0.68, 0.18], [0, 0.68, 0.29], [[0, 0.11, 0.11], [1, 0.08, 0.08]], { cell: 'bone', tint: '#dc7a62', section: SECTION.round });
+    for (const x of [-0.09, 0.09]) s.limb([x, 0.75, 0.15], [x, 0.75, 0.21], [[0, 0.06, 0.06], [1, 0.05, 0.05]], { ...lit('#ff3a1a', 1.6) });
+    s.loft([[0.76, 0.5, 0.5], [0.82, 0.44, 0.44], [1.1, 0.2, 0.2], [1.36, 0.02, 0.02]], { cell: 'bone', tint: '#dc3a34', glow: 0.15, section: SECTION.round });
+    s.limb([0.27, 0.4, 0.05], [0.27, 0.46, 0.55], [[0, 0.1, 0.1], [1, 0.08, 0.08]], { cell: 'armour', tint: '#77748a' });
+    s.limb([0.27, 0.46, 0.53], [0.27, 0.465, 0.6], [[0, 0.13, 0.13], [1, 0.13, 0.13]], { ...lit('#ffb13d', 1) });
+  },
   claw(s) {
     s.limb([0, 0, -0.15], [0, 0, 0.08], [[0, 0.08, 0.08], [1, 0.12, 0.12]], { cell: 'armour', tint: '#8f8ba6' });
     ring(3, (a) => s.limb([Math.sin(a) * 0.05, Math.cos(a) * 0.05, 0.05], [Math.sin(a) * 0.17, Math.cos(a) * 0.17, 0.26], [[0, 0.06, 0.06], [0.5, 0.05, 0.05], [1, 0.01, 0.01]], { cell: 'bone', tint: '#ece6d8', section: SECTION.edge }));
   },
 };
-const COUNT = { wasp: 32, saw: 8, pumpkin: 6, tulip: 8, shroom: 9, jar: 8, claw: 1, nuke: 5 };
+const COUNT = { wasp: 32, saw: 8, pumpkin: 6, tulip: 8, shroom: 9, jar: 8, claw: 1, nuke: 5, banana: 12, arrow: 16, burr: 90, melon: 8, gnome: 12 };
 const LINKS = 26; // leaves along the vine
 
 export class ArsenalView {
@@ -56,6 +84,7 @@ export class ArsenalView {
     this.scene = scene; this.kits = {}; this.time = 0;
     const cloud = new THREE.IcosahedronGeometry(1, 1);
     this.clouds = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(cloud, new THREE.MeshBasicMaterial({ color: '#e08a1a', transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; scene.add(m); return m; });
+    this.bubbles = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), new THREE.MeshPhongMaterial({ color: '#bfefff', emissive: '#5a4a90', specular: '#ffffff', shininess: 90, transparent: true, opacity: 0.26, depthWrite: false })); m.visible = false; scene.add(m); return m; });
     const hoop = new THREE.TorusGeometry(1, 0.03, 4, 24);
     this.hoops = Array.from({ length: 24 }, () => { const m = new THREE.Mesh(hoop, new THREE.MeshBasicMaterial({ color: '#c23cff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.visible = false; scene.add(m); return m; });
     this.vine = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.07, 1), new THREE.MeshLambertMaterial({ color: '#5fae2e', emissive: '#1c3a12' }), LINKS);
@@ -70,19 +99,26 @@ export class ArsenalView {
     return (this.kits[kind] = Array.from({ length: COUNT[kind] }, () => { const { root } = make(paint); root.visible = false; this.scene.add(root); return root; }));
   }
   /** Gets everything for these weapons ready, so the first shot doesn't stutter. */
-  prepare(guns) { for (const g of guns) { const kind = g.shot ?? { hook: 'claw', blast: null, dash: null }[g.use] ?? (g.air && !['hook', 'blast', 'dash'].includes(g.use) ? g.use : null); if (kind) this.kit(kind); } }
+  prepare(guns) { for (const g of guns) { const kind = g.shot ?? { hook: 'claw', blast: null, dash: null }[g.use] ?? (g.air && !['hook', 'blast', 'dash', 'swap', 'rewind', 'bubble'].includes(g.use) ? g.use : null); if (kind) this.kit(kind); } }
 
   /** muzzle: where the vine leaves the gun. */
   update(dt, arsenal, muzzle) {
     this.time += dt;
     const { time } = this, used = {};
     const next = (kind) => { const n = used[kind] = (used[kind] ?? -1) + 1, g = this.kit(kind)[n]; if (g) g.visible = true; return g; };
+    let bubbles = 0;
+    const blow = (at, r, k) => { const m = this.bubbles[bubbles++]; if (!m) return; const w = Math.sin(time * 5) * 0.05; m.visible = true; m.position.set(at.x, at.y, at.z); m.scale.set(r * (1 + w), r * (1 - w), r * (1 + w)); m.material.opacity = 0.26 * k; };
     for (const s of arsenal.shots) {
+      if (s.kind === 'bubble') { blow(s, 0.35 + s.age, 1); continue; }
       const g = next(s.kind);
       if (!g) continue;
       g.position.set(s.x, s.y, s.z); g.scale.setScalar(s.kind === 'shroom' ? 0.5 : 1);
       if (s.kind === 'saw') g.rotation.set(0, time * 40, 0.12);
-      else { g.lookAt(s.x + s.dir.x, s.y + s.dir.y, s.z + s.dir.z); if (s.kind !== 'wasp') g.rotateX(s.age * 7); }
+      else if (s.kind === 'banana') { g.rotation.set(0.25, -s.age * 24, 0.15); g.scale.setScalar(1.35); }
+      else {
+        g.lookAt(s.x + s.dir.x, s.y + s.dir.y, s.z + s.dir.z);
+        if (s.kind === 'melon') g.rotateX(s.roll ?? 0); else if (s.kind !== 'wasp' && s.kind !== 'arrow') g.rotateX(s.age * 7);
+      }
     }
     let clouds = 0, hoops = 0;
     for (const f of arsenal.fields) {
@@ -92,6 +128,18 @@ export class ArsenalView {
         if (!m) continue;
         m.visible = true; m.position.set(f.x, f.y, f.z); m.rotation.y = time * 0.4;
         m.scale.setScalar(f.radius * (0.2 + 0.8 * Math.sqrt(open)) * (0.97 + 0.03 * Math.sin(time * 4))); m.material.opacity = 0.26 * end;
+        continue;
+      }
+      if (f.kind === 'bubble') { blow(f, f.radius * (0.2 + 0.8 * open), Math.min(1, end + 0.3)); continue; }
+      if (f.kind === 'prickle') {
+        const g = next('burr'); if (!g) continue;
+        g.position.set(f.x, f.y, f.z); g.lookAt(f.x + f.dir.x, f.y + f.dir.y, f.z + f.dir.z);
+        g.scale.setScalar(1 + (f.on && f.left < 0.6 ? 0.35 * Math.abs(Math.sin(f.left * 16)) : 0)); // trembles just before it pops
+        continue;
+      }
+      if (f.kind === 'gnome') {
+        const g = next('gnome'); if (!g) continue;
+        g.position.set(f.x, f.y, f.z); g.rotation.set(-0.25 * (f.kick ?? 0), Math.atan2(f.look.x, f.look.z), Math.sin(time * 6 + f.x) * 0.05); g.scale.setScalar(1.25 * open * end);
         continue;
       }
       if (f.kind === 'nuke' && f.age >= NUKE.fuse) continue; // nuke.js has it from here
@@ -136,6 +184,7 @@ export class ArsenalView {
     }
     for (const [kind, list] of Object.entries(this.kits)) for (let i = (used[kind] ?? -1) + 1; i < list.length; i++) list[i].visible = false;
     for (let i = clouds; i < this.clouds.length; i++) this.clouds[i].visible = false;
+    for (let i = bubbles; i < this.bubbles.length; i++) this.bubbles[i].visible = false;
     for (let i = hoops; i < this.hoops.length; i++) this.hoops[i].visible = false;
   }
 }

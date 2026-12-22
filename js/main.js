@@ -187,6 +187,18 @@ const arsenal = new Arsenal({
   sound: (name, at) => battle.game.play(name, at),
   burst: (at, colours, count, speed, bits) => effects.burst(at, colours, count, speed, bits),
   boom(at, radius, look) { gadgetView.boom(at, radius, look); shake = Math.max(shake, 0.3); },
+  warp: (e, at) => foes.warp?.(e, at), health: () => health,
+  place(at, was = 0) { // you are suddenly somewhere else
+    Object.assign(player, { x: at.x, y: at.y, z: at.z, grounded: false, support: null, flight: null }); Object.assign(previous, { x: at.x, y: at.y, z: at.z });
+    stepSmooth = 0;
+    if (was) { player.vx = player.vy = player.vz = 0; health = Math.max(health, Math.min(was, build.stats.maxHealth)); burning = 0; }
+  },
+  caught(g) { // a banana is back
+    if (guns[g.slot].id !== g.id) return;
+    ammo[g.slot] = Math.min(guns[g.slot].clip, ammo[g.slot] + 1); play('catch');
+    if (gun === g.slot) reloadTime = 0;
+  },
+  streak: (a, b, colour) => effects.tracer(new THREE.Vector3(a.x, a.y, a.z), new THREE.Vector3(b.x, b.y, b.z), colour),
   nuke(at, left) { goNuclear(at, left); if (!left) earned(closet.add('nukes')); }, scorch(at) { if (foes !== battle) return false; battle.scorch(at); return true; },
   landed(g, at, hit) { if (g.pop && ++podCount % g.pop.every === 0) popPod(new THREE.Vector3(at.x, at.y, at.z), g.pop, hit); },
 });
@@ -211,7 +223,7 @@ function shapeBody() { if (player) Object.assign(player, { tuning: build.stats.t
 function loadGuns() {
   clearArsenal();
   guns.forEach((g, i) => { ammo[i] = !g.nuke ? g.clip : loaded[i] === g.id ? Math.min(g.clip, ammo[i]) : 0; loaded[i] = g.id; }); // a nuclear bomb has to earn it
-  reloadTime = 0; spun = 0;
+  reloadTime = 0; spun = drawn = 0;
 }
 /** Everything that was flying about is gone. A bomb that never went off goes back in the gun. */
 function clearArsenal() { if (arsenal.armed) ammo[2] = Math.min(guns[2].clip, ammo[2] + 1); arsenal.reset(); nukeView.clear(); }
@@ -278,7 +290,8 @@ const versus = coop.game.versus = new Versus({
   garden: (played) => { if (status === 'late') { versus.youAreBack(); return; } openGarden(`${played} rounds played`); },
   finish(score) { if (coop.running) coop.finishMatch(score); else matchOver(score); },
   suffer(what, args, by) {
-    if (what === 'shove') boostPlayer(player, args[0], args[1]); else if (what === 'push') pushPlayer(player, ...args); else hurtPlayer(args[0], by?.body ?? player);
+    if (what === 'warp') { const [x, y, z] = args; Object.assign(player, { x, y, z, grounded: false, support: null, flight: null }); Object.assign(previous, { x, y, z }); arsenal.hook = arsenal.dash = null; play('swap'); }
+    else if (what === 'shove') boostPlayer(player, args[0], args[1]); else if (what === 'push') pushPlayer(player, ...args); else hurtPlayer(args[0], by?.body ?? player);
   },
   fell(f, killer) {
     if (f !== versus.you) { effects.burst({ x: f.body.x, y: f.body.y + 1, z: f.body.z }, [...GORE, TEAMS[f.team].petal, TEAMS[f.team].petal], 46, 10, 1.8); battle.game.play('pop', f.body); }
@@ -315,7 +328,7 @@ function shareShot(ends = []) { coop.link?.tell('fired', [gun, from, aim, ends])
 function goDown(text) {
   if (status === 'down') return;
   status = 'down'; bleed = REVIVE.bleed; revive = 0; health = 0; burning = 0; oopsies++;
-  arsenal.hook = arsenal.dash = null; reloadTime = 0;
+  arsenal.hook = arsenal.dash = null; arsenal.trail = []; reloadTime = 0;
   if (player.y < fallLimit) backToFooting();
   play('oopsie'); announce(text);
 }
@@ -781,6 +794,7 @@ function swapGun(index) {
   play('reload');
 }
 function reload() {
+  if (guns[gun].stick && reloadTime <= 0) arsenal.popBurrs();
   if (guns[gun].air || reloadTime > 0 || ammo[gun] === guns[gun].clip) return;
   reloadTime = guns[gun].reload;
   reloadRounds = guns[gun].clip - ammo[gun];
@@ -793,6 +807,7 @@ function muzzlePoint() {
   const [side, down] = gunSide();
   return from.clone().addScaledVector(right, side).addScaledVector(up, -down).addScaledVector(aim, 0.7);
 }
+let drawn = 0, swing = 0;         // how far the bow is pulled, and how far the scythe still has to swing, both 0 to 1
 let spun = 0;                    // how fast the Sprinkler's barrels turn, 0 to 1
 let focused = null, focus = 0, focusTime = 0; // what the Sunlamp is burning, how hot it is by now, and when it last touched it
 
@@ -812,7 +827,16 @@ function updateGun(dt) {
   }
   const wants = g.auto ? firing || firePressed : firePressed;
   spun = Math.max(0, Math.min(1, spun + (g.spin && wants && reloadTime <= 0 ? dt / g.spin.time : -dt * 1.5)));
-  if (wants && fireWait[gun] <= 0 && reloadTime <= 0) {
+  const pulls = g.draw && ammo[gun] >= 1 && reloadTime <= 0 && swapTime <= 0;
+  if (!pulls) drawn = 0;
+  if (pulls && (drawn > 0 || (wants && fireWait[gun] <= 0))) { // a bow: hold to pull, let go to shoot
+    if (firing || !drawn) {
+      if (!drawn) play('bowPull');
+      const was = drawn; drawn = Math.min(1, drawn + dt / g.delay);
+      if (drawn >= 1 && was < 1) play('bowReady');
+    } else { fire(g); drawn = 0; }
+    firePressed = false;
+  } else if (wants && fireWait[gun] <= 0 && reloadTime <= 0) {
     if (ammo[gun] >= 1) fire(g); else if (g.air) { play('empty'); fireWait[gun] = 0.15; } else reload();
     firePressed = false;
   }
@@ -828,14 +852,15 @@ function fire(g) {
   from.copy(camera.position);
   if (g.use && g.use !== 'blast' && !arsenal.use(g, from, aim)) { play('empty'); fireWait[gun] = 0.15; return; } // nothing there to hook: keep the charge
   ammo[gun]--;
-  fireWait[gun] = g.spin ? 1 / (1 / g.spin.from + (1 / g.delay - 1 / g.spin.from) * spun) : g.delay;
+  fireWait[gun] = g.spin ? 1 / (1 / g.spin.from + (1 / g.delay - 1 / g.spin.from) * spun) : g.draw?.rest ?? g.delay;
   play(g.sound);
   const back = { x: -aim.x, y: -aim.y, z: -aim.z };
   if (g.air) shareShot();
   if (g.use === 'blast') { blastAir(g.air); boostPlayer(player, back, g.push); }
   else if (!g.air) {
     const power = gadgets.boost(Math.hypot(player.vx, player.vz));
-    if (g.shot) { arsenal.launch(g, from, g.spread ? scatter(g.spread) : aim, power); shareShot(); }
+    if (g.shot) { arsenal.launch(g, from, g.spread ? scatter(g.spread) : aim, power, g.draw ? drawn : 1); shareShot(); }
+    else if (g.reap) { swing = 1; ammo[gun] = Math.min(g.clip, ammo[gun] + arsenal.reap(g, from, aim, power)); effects.slash(from.clone().addScaledVector(up, -0.35), aim, g.reap.range); shareShot(); }
     else if (g.chain) { const path = arsenal.bolt(g, from, aim, power); effects.lightning([muzzlePoint(), ...path]); shareShot(path); }
     else if (g.cone) { const end = from.clone().addScaledVector(aim, arsenal.breathe(g, from, aim, power)); effects.flame(muzzlePoint(), end, player, g.delay); shareShot([end]); }
     else shootBullets(g, power);
@@ -844,7 +869,7 @@ function fire(g) {
   recoil = Math.min(1.6, recoil + (g.auto ? 0.35 : 1) * (g.kick ? 1 : 0.15));
   pitch = Math.min(1.55, pitch + g.kick);
   yaw += (Math.random() - 0.5) * g.kick * 0.6;
-  if (g.air && g.use !== 'blast') return; // no flash
+  if ((g.air && g.use !== 'blast') || g.reap || g.draw || g.shot === 'banana') return; // no flash
   muzzleFlash.visible = true;
   muzzleFlash.scale.setScalar(g.auto ? 1 : 1.9);
   muzzleFlash.rotation.z = Math.random() * 6;
@@ -1205,6 +1230,8 @@ function placeCamera(dt) {
   hand.position.set(0.15 + Math.cos(bob) * 0.008 * running, -0.13 + Math.abs(Math.sin(bob)) * 0.01 * running - swapTime * 1.4 + Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)), -0.62 + recoil * 0.08 + pump * 0.07);
   hand.position.x += lean * 0.055; hand.position.y -= lean * 0.045; hand.position.z += lean * 0.05; // the gun swings back as the fist goes forward
   hand.rotation.set(recoil * 0.13 - pump * 0.12 + lean * 0.05, 0.04 - lean * 0.1, (player.sliding ? 0.35 : 0) - lean * 0.12);
+  swing = Math.max(0, swing - dt * 2.8);
+  if (swing > 0) { const k = swing > 0.7 ? (1 - swing) / 0.3 : swing / 0.7; hand.position.x -= k * 0.26; hand.position.z -= k * 0.12; hand.rotation.y += k * 1.15; hand.rotation.z += k * 0.9; } // across in a blink, then back
   if (aiming.up > 0) { // up to your eye and dead straight, with only a little of all that movement left
     viewModel.sight(gun, sighted);
     sighted.z += recoil * 0.05 + pump * 0.04; sighted.y -= pump * 0.02 + swapTime * 1.4;
@@ -1213,7 +1240,7 @@ function placeCamera(dt) {
   }
   viewModel.update(dt, {
     gun, reload: reloadTime > 0 ? 1 - reloadTime / g.reload : null, rounds: reloadRounds, pump,
-    charges: ammo[2], full: guns[2].clip, punch, spin: Math.max(spun, flashTime > -0.15 ? 0.6 : 0), gone: gun === 2 && !!arsenal.hook,
+    charges: ammo[2], full: guns[2].clip, punch, spin: Math.max(spun, flashTime > -0.15 ? 0.6 : 0), gone: gun === 2 && !!arsenal.hook, drawn, empty: ammo[gun] < 1,
   });
   flashTime -= dt;
   muzzleFlash.visible = flashTime > 0;
@@ -1276,7 +1303,7 @@ function updateHud(dt) {
   sway.update(yaw, pitch, player.vy, dt);
   showGear();
   show('parrywait', Math.round(fist.ready * 23) / 23, (v) => { $('parrywait').firstElementChild.style.transform = `scaleX(${v})`; $('parrywait').classList.toggle('on', v < 1); });
-  show('gap', Math.round(4 + (guns[gun].spread ?? 0.05) * 260 * aiming.zoom + recoil * 7), (v) => $('crosshair').style.setProperty('--gap', `${v}px`));
+  show('gap', Math.round(4 + (guns[gun].spread ?? 0.05) * 260 * aiming.zoom + recoil * 7 + (guns[gun].draw ? (1 - drawn) * 16 : 0)), (v) => $('crosshair').style.setProperty('--gap', `${v}px`));
   show('aim', aiming.scoped ? 'scope' : aiming.up > 0.6 ? 'sight' : '', (v) => { $('hud').dataset.aim = v; });
   show('lines', Math.round(Math.max(0, Math.min(1, (speed - 13) / 18)) * 20) / 40, (v) => { $('speedlines').style.opacity = v; });
 }

@@ -1,7 +1,7 @@
 # OOPSIE DAISIES
 
 A fast retro-styled arena shooter that runs in a web browser: random arenas, movement with no
-speed limit and 19 weapons that throw you around, three at a time. Survive as many waves as you can,
+speed limit and 28 weapons that throw you around, three at a time. Survive as many waves as you can,
 with a boss every tenth wave and an upgrade garage every second wave, or practise on angry daisies.
 
 ## Play
@@ -20,7 +20,7 @@ JavaScript modules in files opened that way.
 | `js/sections.js` | The 16 handcrafted islands (centrepieces, sides, corners) and 4 kinds of bridge, with the one rule for adding more |
 | `js/mapgen.js` | The plan every map follows: landmark in the middle, matching halves, and how high each island hangs |
 | `js/player.js` | Movement. Speeds, jump height and slide are in `TUNING` at the top |
-| `js/guns.js` | All 19 weapons, six or seven for each slot: damage, fire rate, clip size, knockback and recharge times. `SPECIALS` are the ten guns only the shop has, with their price |
+| `js/guns.js` | All 28 weapons, about nine for each slot: damage, fire rate, clip size, knockback and recharge times. `SPECIALS` are the ten guns only the shop has, with their price |
 | `js/arsenal.js`, `js/arsenalview.js` | How the weapons that don't fire plain bullets work (wasps, saws, lightning, fire and the gadgets), and how they are drawn |
 | `js/nuke.js` | The mushroom cloud of the Atom Blossom, the nuclear bomb |
 | `js/fallout.js` | What that bomb does to a fight: the whole wave goes, also whoever was still on the way |

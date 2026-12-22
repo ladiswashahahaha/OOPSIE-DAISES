@@ -23,6 +23,12 @@ const PARTS = {
   lightning: box('mag', 33, 42, 14),
   saw: (x, y) => (within(x, y, 65.5, 9.5, 11) && x > 55 ? 'blade' : y >= 13 && within(x, y, 37.5, 18.5, 6.6, 5.6) ? 'mag' : null),
   dragon: box('mag', 32, 43, 14),
+  banana: (x, y) => (x >= 48 && y <= 11 ? 'fruit' : box('mag', 34, 43, 15)(x, y)),
+  bow: (x, y) => (y >= 7 && y <= 9 && x >= 44 ? 'string' : box('mag', 34, 43, 15)(x, y)),
+  burrs: box('mag', 33, 45, 15),
+  melon: (x, y) => (y >= 13 && within(x, y, 37.5, 18.5, 8, 7) ? 'mag' : null),
+  gnome: box('mag', 32, 43, 14),
+  scythe: box('mag', 33, 42, 14),
 };
 
 /** Cuts one gun out of the sheet: the shapes of its pieces, ready to be made into any number of models. */

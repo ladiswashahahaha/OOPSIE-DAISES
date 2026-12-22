@@ -86,6 +86,15 @@ export class Effects {
       this.bits[n].life *= 0.5;
     }
   }
+  /** A scythe goes by: a bright arc from left to right. */
+  slash(from, dir, range) {
+    const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize(), at = (a, r) => from.clone().addScaledVector(dir, Math.cos(a) * r).addScaledVector(side, Math.sin(a) * r).add(new THREE.Vector3(0, a * 0.35, 0));
+    for (let i = 0; i < 9; i++) {
+      const a = -1.15 + i * 0.255;
+      this.tracer(at(a, range * 0.8), at(a + 0.27, range * 0.8), i % 2 ? '#ffffff' : '#d8ff8a');
+      this.burst(at(a, range * 0.8), ['#ffffff', '#d8ff8a'], 1, 3, 0.6);
+    }
+  }
   /** One lick of a flamethrower, from the muzzle to where the fire ends. carry: the speed of whoever holds it. every: seconds between licks. */
   flame(from, end, carry = { vx: 0, vy: 0, vz: 0 }, every = 0.1) {
     for (let i = 0; i < 26; i++) {

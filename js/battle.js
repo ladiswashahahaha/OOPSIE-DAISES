@@ -393,6 +393,13 @@ export class Battle {
   }
 
   /** A plain push, for bullets. */
+  /** Puts an enemy somewhere else. */
+  warp(e, { x, y, z }) {
+    if (e.event) return; // a daisy stays in its patch
+    if (this.link?.guest) this.link.warp(e, { x, y, z });
+    e.leap = null;
+    Object.assign(e.body, { x, y, z, grounded: false, support: null, flight: null });
+  }
   push(e, x, y, z) { if (e.event) return; if (this.link?.guest) this.link.push(e, x, y, z); else pushPlayer(e.body, x, y, z); }
 
   // ---------- Punched and parried ----------

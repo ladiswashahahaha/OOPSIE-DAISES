@@ -170,7 +170,7 @@ export class Events {
   }
   target(i, [x, y, z], high, size) {
     const body = { x, y, z, vx: 0, vy: 0, vz: 0, height: 1.8, grounded: true };
-    return { event: true, i, kind: this.kind, body, size, alive: false, health: 1, weight: 1, facing: 0, flash: 0, centre: () => ({ x: body.x, y: body.y + high, z: body.z }) };
+    return { event: true, i, kind: this.kind, body, size, alive: false, health: 1, weight: 40, facing: 0, flash: 0, centre: () => ({ x: body.x, y: body.y + high, z: body.z }) };
   }
   /** Which targets are there to hit right now. */
   bloom() {
