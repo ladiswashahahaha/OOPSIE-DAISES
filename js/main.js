@@ -15,6 +15,10 @@ import { Targets } from './targets.js';
 import { Effects } from './effects.js';
 import { Battle, BOSSES } from './battle.js';
 import { checkForUpdate } from './update.js';
+import { Bestiary, ENTRIES, GOALS } from './bestiary.js';
+import { Progress } from './progress.js';
+import { Controls, makeTabs } from './menu.js';
+import { actionFor } from './keybinds.js';
 import { play, wakeAudio, setVolume } from './audio.js';
 
 checkForUpdate();
@@ -44,7 +48,7 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
 } catch (error) {
-  $('play').textContent = "Can't start";
+  $('play').firstElementChild.textContent = "Can't start";
   $('notice').textContent = '3D graphics are switched off in this browser. Try Chrome, Edge or Firefox with hardware acceleration on.';
   throw error;
 }
@@ -55,7 +59,7 @@ const screen = new RetroScreen(renderer);
 const camera = new THREE.PerspectiveCamera(95, 1, 0.08, 900);
 camera.rotation.order = 'YXZ';
 const art = await loadArt().catch((error) => {
-  $('play').textContent = "Can't start";
+  $('play').firstElementChild.textContent = "Can't start";
   $('notice').textContent = "The artwork didn't load. Refresh the page to try again.";
   throw error;
 });
@@ -71,6 +75,7 @@ const battle = new Battle(scene, art.tiles, effects, {
   announce: (text) => announce(text),
   title: showTitle,
   fade(on) { $('fade').classList.toggle('on', on); },
+  defeated,
   enter(next) { enterMap(next); placePlayer(); battle.arrive(next); },
 });
 
@@ -98,6 +103,18 @@ const portrait = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera
   portrait.scene.add(new THREE.HemisphereLight('#c9bcff', '#ff5a30', 2.4), light, portrait.figure.root);
   portrait.camera.position.set(0, 1.5, 2.05);
   portrait.camera.lookAt(0, 1.4, 0);
+}
+
+// ---------- The Index: what you've beaten ----------
+let storage = null;
+try { storage = localStorage; } catch { /* storage may be blocked */ }
+const progress = new Progress(GOALS, storage);
+const bestiary = new Bestiary(art.tiles, progress, drawPicture, $);
+function defeated(kind) {
+  if (!progress.add(kind)) return;
+  const toast = $('toast');
+  toast.replaceChildren('New in the Index: ', Object.assign(document.createElement('b'), { textContent: ENTRIES.find((e) => e.kind === kind).name }));
+  toast.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none', offset: 0.06 }, { opacity: 1, transform: 'none', offset: 0.92 }, { opacity: 0, transform: 'none' }], 4500);
 }
 
 let speedView = 0; // the view widens as you go faster
@@ -183,6 +200,7 @@ function endRun() {
   loadMap(map.boss ? randomSeedName() : map.seed);
   document.exitPointerLock?.();
   setPlaying(false);
+  tabs.open('play');
   $('result').hidden = false;
   $('result').replaceChildren(
     Object.assign(document.createElement('b'), { textContent: `You reached wave ${wave}` }),
@@ -191,6 +209,8 @@ function endRun() {
 }
 let best = 0;
 try { best = Number(localStorage.getItem('oopsie-best-wave')) || 0; } catch { /* fine */ }
+// Runs from before the Index existed: getting past wave 10 meant beating the Demolisher.
+if (best > BOSS_EVERY && !progress.unlocked('demolisher')) progress.add('demolisher');
 
 function spawn() {
   placePlayer();
@@ -237,26 +257,53 @@ function hurtPlayer(amount, from, { burn = false, shove = 0 } = {}) {
 }
 
 // ---------- Input ----------
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyR', 'KeyN', 'Digit1', 'Digit2', 'Digit3']);
+// Which key does what is up to the player: see keybinds.js for the list and menu.js for changing it.
+$('guns').append(...GUNS.map(() => document.createElement('li')));
+/** Shows the player's own keys on the in-game display. */
+function showKeys() {
+  // Runs once while `controls` is still being made, before there is anything to show.
+  queueMicrotask(() => {
+    GUNS.forEach((g, i) => { $('guns').children[i].textContent = `${controls.binds[`gun${i + 1}`].some(Boolean) ? controls.keyFor(`gun${i + 1}`) : ''}  ${g.name}`; });
+    $('newmapkey').textContent = controls.keyFor('newmap');
+  });
+}
+const controls = new Controls($('binds'), $('bindnote'), $('resetbinds'), showKeys);
+const held = (id) => controls.binds[id].some((code) => keys.has(code));
+/** A key, mouse button or wheel step went down. Returns whether the game uses it. */
+function press(code, again = false) {
+  const action = actionFor(controls.binds, code);
+  if (!action) return false;
+  keys.add(code);
+  if (again) return true;
+  if (action === 'fire') firing = firePressed = true;
+  if (action === 'reload') reload();
+  if (action === 'newmap' && mode === 'practice') { loadMap(randomSeedName()); started = true; }
+  if (/^gun\d$/.test(action)) swapGun(Number(action.slice(3)) - 1);
+  if (action === 'nextgun') swapGun((gun + 1) % GUNS.length);
+  if (action === 'lastgun') swapGun((gun + GUNS.length - 1) % GUNS.length);
+  return true;
+}
+function release(code) {
+  keys.delete(code);
+  if (!held('fire')) firing = false;
+}
 addEventListener('keydown', (e) => {
-  if (!playing || !GAME_KEYS.has(e.code) || e.metaKey || e.ctrlKey) return;
-  e.preventDefault();
-  keys.add(e.code);
-  if (e.repeat) return;
-  if (e.code === 'KeyR') reload();
-  if (e.code === 'KeyN' && mode === 'practice') { loadMap(randomSeedName()); started = true; }
-  if (e.code.startsWith('Digit')) swapGun(Number(e.code.slice(5)) - 1);
+  if (playing && !e.metaKey && !e.ctrlKey && press(e.code, e.repeat)) e.preventDefault();
 });
-addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('mousedown', (e) => { if (playing && e.button === 0) firing = firePressed = true; });
-addEventListener('mouseup', (e) => { if (e.button === 0) firing = false; });
+addEventListener('keyup', (e) => release(e.code));
+addEventListener('mousedown', (e) => { if (playing && press(`Mouse${e.button}`)) e.preventDefault(); });
+addEventListener('mouseup', (e) => { release(`Mouse${e.button}`); if (playing && e.button > 2) e.preventDefault(); }); // no going back a page
 addEventListener('mousemove', (e) => {
   // Browsers occasionally report one enormous jump, which would spin you around.
   if (!playing || Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return;
   yaw -= e.movementX * 0.0022 * settings.sensitivity;
   pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * 0.0022 * settings.sensitivity));
 });
-addEventListener('wheel', (e) => { if (playing && e.deltaY) swapGun((gun + Math.sign(e.deltaY) + GUNS.length) % GUNS.length); }, { passive: true });
+addEventListener('wheel', (e) => {
+  if (!playing || !e.deltaY) return;
+  const code = e.deltaY > 0 ? 'WheelDown' : 'WheelUp';
+  if (press(code)) setTimeout(() => release(code), 60); // the wheel has no "up", so hold it for a moment
+}, { passive: true });
 addEventListener('blur', () => { keys.clear(); firing = false; });
 addEventListener('contextmenu', (e) => { if (playing) e.preventDefault(); });
 
@@ -267,6 +314,7 @@ function setPlaying(on) {
   $('menu').hidden = on;
   $('hud').hidden = !on;
   showMenuButtons();
+  if (!on && tabs.current === 'index') bestiary.fill();
   if (on) { $('notice').textContent = ''; document.activeElement?.blur(); }
 }
 function showMenuButtons() {
@@ -295,6 +343,7 @@ document.addEventListener('pointerlockchange', () => {
   }
   setPlaying(locked);
 });
+const tabs = makeTabs((id) => { controls.cancel(); if (id === 'index') bestiary.fill(); });
 $('newmap').addEventListener('click', () => loadMap(randomSeedName()));
 $('seedform').addEventListener('submit', (e) => { e.preventDefault(); loadMap($('seed').value.trim() || randomSeedName()); });
 
@@ -430,12 +479,11 @@ function lostTarget(t) { // fell or was blown into the lava
 
 // ---------- Main loop ----------
 function readInput() {
-  const down = (...codes) => (codes.some((c) => keys.has(c)) ? 1 : 0);
   return {
-    forward: down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown'),
-    right: down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'),
-    jump: keys.has('Space'),
-    slide: !!down('ShiftLeft', 'ShiftRight', 'KeyC'),
+    forward: held('forward') - held('back'),
+    right: held('right') - held('left'),
+    jump: held('jump'),
+    slide: held('slide'),
     yaw,
   };
 }
@@ -550,7 +598,6 @@ function watchFall(dt) {
 
 const shown = {};
 function show(id, value, apply) { if (shown[id] !== value) { shown[id] = value; apply(value); } }
-$('guns').append(...GUNS.map((g, i) => { const li = document.createElement('li'); li.textContent = `${i + 1}  ${g.name}`; return li; }));
 function updateHud() {
   const speed = Math.hypot(player.vx, player.vz);
   if (mode === 'waves') showBattle();
@@ -611,7 +658,8 @@ function advance(dt) {
     camera.position.set(Math.sin(time * 0.08) * 78, 34, Math.cos(time * 0.08) * 78);
     camera.lookAt(0, 0, 0);
     figure.root.visible = false;
-    portrait.figure.update(portrait.body, { yaw: Math.PI + 0.25 + Math.sin(time * 0.5) * 0.5, gun }, dt, time);
+    if (tabs.current === 'play') portrait.figure.update(portrait.body, { yaw: Math.PI + 0.25 + Math.sin(time * 0.5) * 0.5, gun }, dt, time);
+    if (tabs.current === 'index') bestiary.update(dt, time);
     backdrop.sky.position.copy(camera.position);
     if (mode === 'practice') targets.update(dt, time, camera.position);
   }
@@ -619,20 +667,22 @@ function advance(dt) {
   if (arena.update(time)) backdrop.sun.shadow.needsUpdate = true;
   backdrop.update(time, camera.position);
 }
-/** Draws your character into the menu, with the same pixels as the game. */
-function drawPortrait() {
-  const { canvas } = portrait, w = canvas.width, h = canvas.height, size = renderer.getSize(new THREE.Vector2());
-  if (w > size.x || h > size.y) return;
-  portrait.camera.aspect = w / h; portrait.camera.updateProjectionMatrix();
+/** Draws a little scene onto a canvas in the menu, with the same pixels as the game. data-w and data-h: its size. */
+function drawPicture(what, eyes, canvas) {
+  const size = renderer.getSize(new THREE.Vector2());
+  const fit = Math.min(1, size.x / canvas.dataset.w, size.y / canvas.dataset.h); // it can't be bigger than the screen
+  const w = Math.floor(canvas.dataset.w * fit), h = Math.floor(canvas.dataset.h * fit);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  eyes.aspect = w / h; eyes.updateProjectionMatrix();
   screen.target.viewport.set(0, 0, w, h); screen.target.scissor.set(0, 0, w, h); screen.target.scissorTest = true;
   screen.begin();
-  renderer.render(portrait.scene, portrait.camera);
+  renderer.render(what, eyes);
   screen.end();
   screen.target.viewport.set(0, 0, size.x, size.y); screen.target.scissor.copy(screen.target.viewport); screen.target.scissorTest = false;
   canvas.getContext('2d').drawImage(renderer.domElement, 0, size.y - h, w, h, 0, 0, w, h);
 }
 function render() {
-  if (!playing) drawPortrait();
+  if (!playing && tabs.current === 'play') drawPicture(portrait.scene, portrait.camera, portrait.canvas);
   screen.begin();
   renderer.render(scene, camera);
   if (playing && outTime <= 0) { renderer.clearDepth(); renderer.render(handScene, handCamera); }
@@ -652,8 +702,8 @@ try { seed = decodeURIComponent(location.hash.slice(1)).slice(0, 40); } catch { 
 loadMap(seed || randomSeedName());
 addEventListener('hashchange', () => { let s = ''; try { s = decodeURIComponent(location.hash.slice(1)).slice(0, 40); } catch { /* ignore */ } if (s && s !== map.seed) loadMap(s); });
 $('version').textContent = `Version ${document.querySelector('meta[name="version"]').content}`;
-for (const b of document.querySelectorAll('#start button')) b.disabled = false;
-$('play').textContent = 'Survive the waves';
+for (const b of document.querySelectorAll('#modes button')) b.disabled = false;
+$('play').firstElementChild.textContent = 'Survive the waves';
 
 // Handy in the browser console while testing.
 window.oopsie = {
@@ -664,7 +714,7 @@ window.oopsie = {
   setHealth(v) { health = v; },
   hold(...codes) { keys.clear(); codes.forEach((c) => keys.add(c)); },
   trigger(on) { firing = firePressed = on; },
-  swapGun, reload,
+  swapGun, reload, press, release, defeated, progress, tabs,
   setAmmo(v) { ammo[gun] = v; },
   stopLoop() { renderer.setAnimationLoop(null); },
   advance, render,
