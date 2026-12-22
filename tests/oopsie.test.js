@@ -245,3 +245,74 @@ test('it has its own music, and none in the dark', () => {
   assert.equal(cueFor({ ...now, boss: { alive: true, state: 'mercy' } }).song, 'forgetmenot');
   assert.ok(cueFor({ ...now, hush: true }).dying);
 });
+
+/** Two computers in one room. What the host tells takes a trip over the wire; `up` is who can still stand. */
+function together() {
+  const host = setUp(), guest = setUp(), up = [true, true], told = [];
+  const pass = (what, ...args) => { told.push(what); guest.b.dream[what](...JSON.parse(JSON.stringify(args))); };
+  host.b.link = { players: 2, get hope() { return up.some(Boolean); }, tell: (name, args) => pass(...args) };
+  host.b.share = (name, what, ...args) => { host.b.dream[what](...args); pass(what, ...args); };
+  guest.b.link = { guest: true, touch: () => host.b.dream.touchedBy(guest.player) };
+  for (const g of [host, guest]) g.game.rise = () => g.log.push('rise');
+  const run = (seconds) => { for (let t = 0; t < seconds; t += DT) for (const g of [host, guest]) { g.b.dream.step(DT); if (g === host && !g.b.dream.holds) g.b.boss?.step(DT, g.player, g.b.footing); } };
+  const wakeIt = () => { host.b.dream.share('begin'); run(6); Object.assign(guest.player, guest.b.dream.shiny); assert.ok(guest.b.dream.touch()); };
+  const copy = () => { guest.b.boss = new Oopsie(5, guest.b.map, guest.b.nav, guest.b.api, guest.player); guest.b.boss.unpack(JSON.parse(JSON.stringify(host.b.boss.pack()))); };
+  return { host, guest, up, told, run, wakeIt, copy };
+}
+
+test('with friends you all fall asleep together, and any of you can wake him', () => {
+  const { host, guest, wakeIt, run } = together();
+  wakeIt();
+  assert.equal(guest.b.map.seed, host.b.map.seed);
+  assert.deepEqual([host.b.dream.phase, guest.b.dream.phase, guest.b.dream.shiny], ['duel', 'duel', null]);
+  assert.equal(guest.b.boss, null, 'only the host makes him');
+  const alone = new Oopsie(5, host.b.map, host.b.nav, host.b.api, host.player);
+  assert.ok(host.b.boss.maxHealth > alone.maxHealth * 1.5);
+  run(3.2); assert.equal(guest.b.dream.voice.text.split(' ')[0], host.b.dream.voice.text.split(' ')[0]);
+});
+
+test('with friends going down is not the end, but all of you going down is: 1 health, and on you go', () => {
+  const { host, guest, up, wakeIt, run, copy, told } = together();
+  wakeIt(); run(8);
+  assert.equal(host.b.dream.fall(), false); // you go down as usual
+  up[0] = false; run(4);
+  assert.equal(host.b.dream.phase, 'duel');
+  copy(); up[1] = false; run(2);
+  assert.deepEqual([host.b.dream.phase, guest.b.dream.phase], ['mercy', 'mercy']);
+  run(16);
+  for (const g of [host, guest]) { assert.equal(g.health, NIGHTMARE.wakeWith); assert.equal(g.b.dream.phase, null); assert.ok(!g.b.map.dream); }
+  assert.equal(host.log.filter((l) => l === 'next wave').length, 1);
+  assert.ok(!guest.log.includes('next wave'), 'only the host moves on');
+  assert.deepEqual(told.filter((w) => w !== 'speak'), ['begin', 'sleep', 'shine', 'rouse', 'lost', 'wake']);
+});
+
+test('beating him together rewards everyone', () => {
+  const { host, guest, wakeIt, run } = together();
+  wakeIt(); run(8);
+  for (const g of [host, guest]) g.b.dream.beaten();
+  run(8);
+  for (const g of [host, guest]) assert.equal(g.log.at(-1), 'reward');
+});
+
+test('a friend who comes in halfway ends up in the same dream', () => {
+  for (const [when, phase] of [[1, 'before'], [3, 'slip'], [6, 'quiet'], [null, 'duel']]) {
+    const { host, wakeIt, run } = together(), late = setUp();
+    late.b.link = { guest: true };
+    if (when) { host.b.dream.share('begin'); run(when); } else wakeIt();
+    late.b.dream.join(JSON.parse(JSON.stringify(host.b.dream.pack())));
+    assert.equal(late.b.dream.phase, phase);
+    assert.equal(!!late.b.map.dream, !!host.b.map.dream);
+    if (phase === 'quiet') assert.ok(late.b.dream.shiny);
+  }
+});
+
+test('a cut hits each player once, also on a copy, and a parry holds until the host has heard', () => {
+  const g = setUp(), at = { x: 0, y: 0, z: 0 }, copy = new Oopsie(5, g.b.map, g.b.nav, g.b.api, g.player, at), p = createPlayer(at), row = { state: 'cuts', clock: 0.55, did: 2, x: 0, y: 0, z: 1, vx: 0, vy: 0, vz: 0, yaw: 0, up: 1, glitch: 0, enraged: false, loose: 0, live: true, slashing: true, swing: 1, blinks: 1, health: 100, maxHealth: 100, hot: false, trail: [] };
+  copy.unpack(row); copy.harm(DT, p); copy.unpack(row); copy.harm(DT, p);
+  assert.equal(g.hits.length, 1);
+  copy.unpack({ ...row, swing: 2, slashing: false });
+  assert.ok(copy.parried({ x: 0, y: 1.6, z: -1.5 }, { x: 0, y: 0, z: 1 }));
+  copy.unpack({ ...row, swing: 2 }); copy.harm(DT, p);
+  assert.equal(copy.state, 'reel'); assert.equal(g.hits.length, 1);
+  copy.unpack({ ...row, x: 9, blinks: 1.5 }); assert.equal(copy.x, 0, 'never half way through a blink');
+});

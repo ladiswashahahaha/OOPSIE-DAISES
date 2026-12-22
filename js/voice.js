@@ -22,17 +22,22 @@ const TAUNTS = [8, 14];             // seconds of silence before it says somethi
 
 export class Voice {
   /** speak(loud): makes one syllable. */
-  constructor(speak, random = Math.random) { this.speak = speak; this.random = random; this.last = {}; this.clear(); }
+  constructor(speak, random = Math.random) { this.speak = speak; this.random = random; this.started = null; /* called with every line it starts */ this.last = {}; this.clear(); }
   clear() { this.words = []; this.said = 0; this.clock = 0; this.left = 0; this.wait = TAUNTS[0]; }
   /** Says a line for this moment. It never interrupts itself, unless `now` is set. */
   say(moment, now = false) {
     if (this.left > 0 && !now) return false;
     const all = LINES[moment], open = all.filter((l) => l !== this.last[moment]), line = (open.length ? open : all)[Math.floor(this.random() * (open.length || 1))];
     this.last[moment] = line;
+    this.recite(line);
+    this.started?.(line);
+    return true;
+  }
+  /** Says exactly this. */
+  recite(line) {
     this.words = line.split(' '); this.said = 0; this.clock = 0;
     this.left = this.words.length * PER_WORD + STAYS;
     this.wait = TAUNTS[0] + this.random() * (TAUNTS[1] - TAUNTS[0]);
-    return true;
   }
   /** What has been said of the line so far. */
   get text() { return this.left > 0 ? this.words.slice(0, this.said).join(' ') : ''; }

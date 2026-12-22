@@ -7,6 +7,7 @@ import { Nav } from '../js/nav.js';
 import { Horde } from '../js/enemies.js';
 import { Demolisher } from '../js/demolisher.js';
 import { Devourer } from '../js/devourer.js';
+import { Oopsie } from '../js/oopsie.js';
 import { createPlayer } from '../js/player.js';
 import { waveSpec, waveEnemies } from '../js/waves.js';
 import { blend, kindOf, packEnemy, packShot, plain, unpackEnemy, unpackShot } from '../js/wire.js';
@@ -60,16 +61,16 @@ test('a bullet flies the same on both computers', () => {
   }
 });
 
-for (const [name, Fight, arena] of [['Demolisher', Demolisher, buildLavaPit], ['Devourer', Devourer, buildAcidWell]]) {
+for (const [name, Fight, arena] of [['Demolisher', Demolisher, buildLavaPit], ['Devourer', Devourer, buildAcidWell], ['The Oopsie', Oopsie, buildLavaPit]]) {
   test(`${name}: a friend's copy keeps up with the real one`, () => {
     const map = arena(), map2 = arena(), p = createPlayer(map.spawns[0]), real = new Fight(1, map, new Nav(map), quiet({ minionsLeft: () => 0 }), p), copy = new Fight(1, map2, new Nav(map2), quiet({ minionsLeft: () => 0 }), p);
     const states = new Set();
     let last = sent(real.pack());
     for (let t = 0; t < 40; t += DT) {
-      real.think(DT, p, p); real.carry(DT, p); real.harm(DT, p, p);
+      real.think(DT, p, p); real.carry?.(DT, p); real.harm(DT, p, p);
       if (Math.round(t / DT) % 6) continue;
       const now = sent(real.pack());
-      copy.unpack(blend(last, now, 1)); copy.unpack(now); copy.carry(DT, p); copy.harm(DT, p, p); copy.bump(DT, p);
+      copy.unpack(blend(last, now, 1)); copy.unpack(now); copy.carry?.(DT, p); copy.harm(DT, p, p); copy.bump(DT, p);
       last = now; states.add(real.state);
       assert.equal(copy.state, real.state);
       assert.ok(Math.abs(copy.health - real.health) < 1);

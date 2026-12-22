@@ -43,7 +43,7 @@ export class Member {
 
 export class Coop {
   /**
-   * game: { version, battle, fights, gadgets, body(), footing(), status(), state(), start(message), over(wave, kills), left(text), changed(), dressed(member) }
+   * game: { version, battle, fights, gadgets, body(), footing(), status(), state(), start(message), over(wave, kills, won), left(text), changed(), dressed(member) }
    * state(): how you are doing, as Member.take wants it. changed(): the list of players or the connection is different.
    */
   constructor(game) {
@@ -100,7 +100,7 @@ export class Coop {
     }
     if (m.k === 'look') { this.wear(m.id, m); return; }
     if (m.k === 'begin') { this.end(); this.launch(new Follow(this.game.battle, this, this.game.fights)); this.link.arena = m.a; this.game.start(m); return; }
-    if (m.k === 'over') { if (this.running) { this.end(); this.game.over(number(m.wave), number(m.kills)); } return; }
+    if (m.k === 'over') { if (this.running) { this.end(); this.game.over(number(m.wave), number(m.kills), m.won); } return; }
     if (this.running && (m.k === 'news' || m.k === 'snap')) this.link.receive(m);
   }
   hearGuest(id, m) {
@@ -137,10 +137,10 @@ export class Coop {
   launch(link) { this.link = link; this.game.battle.link = link; this.running = true; for (const m of this.members.values()) { m.state = 'late'; m.now = null; } }
   /** The host starts. what: the message everyone gets. */
   begin() { this.end(); this.launch(new Lead(this.game.battle, this, this.game.gadgets)); }
-  announce() { this.room.all(this.beginning()); this.dress(); }
+  announce() { this.link.news = []; /* all of it is in here */ this.room.all(this.beginning()); this.dress(); }
   beginning() {
-    const { battle } = this.game;
-    return { k: 'begin', a: this.link.arena, boss: battle.map.boss ?? null, seed: battle.map.seed, wave: battle.wave, start: battle.startWave, gone: (battle.map.slabs ?? []).flatMap((s, i) => (s.gone ? [[i, s.forever]] : [])) };
+    const { battle } = this.game, { dream } = battle, map = battle.map.dream ? dream.home : battle.map;
+    return { k: 'begin', a: this.link.arena, boss: map.boss ?? null, seed: map.seed, dream: dream.pack(), wave: battle.wave, start: battle.startWave, gone: (map.slabs ?? []).flatMap((s, i) => (s.gone ? [[i, s.forever]] : [])) };
   }
   end() { this.running = false; this.link = null; this.game.battle.link = null; this.fallen = 0; }
 
@@ -156,14 +156,15 @@ export class Coop {
       if (now - (this.told ?? 0) >= REPORT) { this.told = now; this.room.send(0, { k: 'me', s: this.you.now }, true); }
       return;
     }
-    // Everyone is down: that's it. Someone in the Garden will be back, so then there is still hope.
-    const hope = this.everyone.some((m) => m.state === 'up' || m.state === 'garden');
-    this.fallen = hope ? 0 : this.fallen + dt;
-    if (this.fallen > 1.8) {
-      const { wave, kills } = this.game.battle;
-      this.room.all({ k: 'over', wave, kills });
-      this.end();
-      this.game.over(wave, kills);
-    }
+    // Everyone is down: that's it. Unless it was only a dream.
+    this.fallen = this.link.hope || this.game.battle.dream.saves ? 0 : this.fallen + dt;
+    if (this.fallen > 1.8) this.finish();
+  }
+  /** The host ends the run for everyone. won: only after a rematch with The Oopsie. */
+  finish(won) {
+    const { wave, kills } = this.game.battle;
+    this.room.all({ k: 'over', wave, kills, won });
+    this.end();
+    this.game.over(wave, kills, won);
   }
 }

@@ -1,6 +1,7 @@
 // A friend's side of a fight: acts out what the host's lead.js tells, a tenth of a second behind so it can
 // slide smoothly from one message to the next. What you shoot is decided here and reported to the host.
 import { eatSlab } from './acidwell.js';
+import { moves } from './nightmare.js';
 import { blend, kindOf, plain, unpackEnemy, unpackShot, THROWN } from './wire.js';
 
 const BEHIND = 0.1, MOST_BEHIND = 0.35; // seconds
@@ -24,6 +25,11 @@ export class Follow {
   push(e, x, y, z) { this.send({ k: 'push', id: e.id, x: r3(x), y: r3(y), z: r3(z) }); }
   punt(e, dir) { this.send({ k: 'punt', id: e.id, d: plain3(dir) }); }
   airBlast(from, aim) { this.send({ k: 'air', from: plain(from), aim: plain3(aim) }); }
+  touch() { this.send({ k: 'touch' }); }
+  /** You parried the boss's own blade. */
+  blade() { this.send({ k: 'blade' }); }
+  /** You shot at folded arms. */
+  folded() { const now = this.coop.clock(); if (now < (this.foldWait ?? 0)) return; this.foldWait = now + 0.1; this.send({ k: 'folded' }); }
   afflict(e, what, n) { this.send({ k: what, id: e.id, n }); }
   /** Returns whether that finished it off, as far as you can tell. */
   damage(t, amount) {
@@ -71,7 +77,7 @@ export class Follow {
       else if (name === 'fell') { if (!this.gone.has(args[0])) battle.acts.fell(...args); else { battle.kills++; battle.game.defeated(args[1], args[4] === this.me); } this.remove(args[0]); }
       else if (name === 'crumble') { battle.acts.crumble(...args); const slab = battle.map.slabs[args[0]]; eatSlab(slab, !!args[1]); if (battle.boss) battle.boss.puddles = battle.boss.puddles.filter((p) => p.slab !== slab); }
       else {
-        if (name === 'enter') { this.arena++; this.known.clear(); this.gone.clear(); }
+        if (moves(name, args)) { this.arena++; this.known.clear(); this.gone.clear(); }
         battle.by = from; battle.each(() => battle.acts[name]?.(...args));
       }
     } catch (error) { console.warn('Odd news from the host', name, args, error); } finally { battle.by = 0; }
@@ -109,6 +115,7 @@ export class Follow {
     for (const id of [...known.keys()]) if (!here.has(id)) this.remove(id);
     for (const id of [...this.gone.keys()]) if (!here.has(id) && now > this.gone.get(id)) this.gone.delete(id);
     battle.horde.list = [...known.values()].filter((e) => e.alive);
+    if (battle.dream.holds) return; // in the scene he is where your own computer puts him
     if (!a.b) { battle.boss = null; return; }
     if (!battle.boss) {
       battle.boss = new this.fights[a.b.kind].Fight(a.b.level, battle.map, battle.nav, battle.api, battle.game.player());

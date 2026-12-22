@@ -3,7 +3,8 @@
 // Every attack: a wind-up you can see and hear, then the hit. Its blade can be parried like a shot.
 // It reaches the rest of the game through `api`:
 //   hurt, sound, shake, announce, warn(at, radius, seconds), explosion, burst(at, count, speed, size),
-//   fire(look, from, dir, damage), clash(boss), say(moment, now), clearShots(), bossDone
+//   fire(look, from, dir, damage), clash(boss), say(moment, now), clearShots(), bossDone, folded()
+// With friends only the host's thinks. On the others' computers it is a copy that unpack() keeps up to date.
 import { raycast, raySphere } from './world.js';
 
 const TAU = Math.PI * 2;
@@ -18,6 +19,7 @@ export const THORNS = { count: 6, wind: 0.75, every: 0.2 };
 export const GUARD = { wind: 0.3, time: 1.9, every: 0.11, most: 14 };
 const FLOWER = { wind: 0.6, volleys: 3, every: 0.5, petals: 5, count: 25, spread: 0.3 };
 const MIMIC = { wind: 0.5, shots: 3, every: 0.5, pellets: 11, spread: 0.15 };
+const GHOSTS = 7, LINGER = 0.07, SPARED = 0.7; // for copies: ghosts passed on, seconds a cut goes on counting, and seconds your parry holds before the host agrees
 const REEL = 1.5;                   // seconds it is wide open after you parry its blade
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -48,6 +50,8 @@ export class Oopsie {
     this.trail = [];                 // places it just left, for the ghosts: { x, y, z, yaw, age }
     this.loose = 0;                  // thorns that have left the ring on its back
     this.lastMove = ''; this.moves = 0; this.wait = 0.8;
+    this.swing = this.felt = 0;      // the number of its last cut, and of the last one you felt
+    this.blinks = 0; this.linger = 0; this.spared = 0;
     this.enter('intro');
   }
   get tempo() { return this.tempoBase * (this.enraged ? 1.25 : 1); }
@@ -55,7 +59,7 @@ export class Oopsie {
   centre() { return { x: this.x, y: this.y + TALL * 0.55, z: this.z }; }
   hand() { return { x: this.x + Math.sin(this.yaw) * 0.7, y: this.y + 1.5, z: this.z + Math.cos(this.yaw) * 0.7 }; }
 
-  enter(state) { this.state = state; this.clock = 0; this.did = 0; this.live = false; }
+  enter(state) { this.state = state; this.clock = 0; this.did = 0; this.live = this.slashing = false; }
   /** True once, when the clock passes a moment. Moments must be asked for in order. */
   at(n, moment) { if (this.did > n || this.clock < moment) return false; this.did = n + 1; return true; }
   turn(to, dt, rate) {
@@ -63,8 +67,10 @@ export class Oopsie {
     this.yaw += clamp(gap, -rate * dt, rate * dt);
   }
 
-  think(dt, player, footing) { this.step(dt, player, footing); } // it only ever duels one player, so there is nothing to divide
-  step(dt, player, footing) {
+  /** All of it, for one player. */
+  step(dt, player, footing) { this.think(dt, player, footing); this.harm(dt, player); }
+  /** player: the one it is after. */
+  think(dt, player, footing) {
     this.time += dt;
     this.clock += dt * (['intro', 'snap', 'dying', 'mercy'].includes(this.state) ? 1 : this.tempo);
     this.flash = Math.max(0, this.flash - dt); this.glitch = Math.max(0, this.glitch - dt * 1.6);
@@ -108,6 +114,7 @@ export class Oopsie {
   /** Gone here, back there. Leaves ghosts along the way. */
   blink(to) {
     for (let i = 0; i < 3; i++) this.trail.push({ x: mix(this.x, to.x, i / 3), y: mix(this.y, to.y, i / 3), z: mix(this.z, to.z, i / 3), yaw: this.yaw, age: 0.12 * (2 - i) / 2 });
+    this.blinks++;
     this.api.burst(this.centre(), 14, 9, 0.9);
     Object.assign(this, { x: to.x, y: to.y, z: to.z, vx: 0, vy: 0, vz: 0 });
     this.glitch = Math.max(this.glitch, 0.35);
@@ -189,25 +196,29 @@ export class Oopsie {
     } else if (this.clock < wind) { this.vx = this.vy = this.vz = 0; }
     this.live = this.clock > wind - 0.2 && this.clock < wind + CUT.lunge; // when a punch meets the blade
     if (this.at(1, wind)) {
-      this.api.sound('slice', this); this.missed = true;
+      this.api.sound('slice', this); this.swing++;
       if (this.enraged) { // the cut goes on without it
         const dir = this.lunge, plane = across(dir), from = this.hand();
         for (let i = -3; i <= 3; i++) this.shoot('petal', from, spread(dir, plane, i * 0.13, i * (n % 2 ? 0.07 : -0.07)));
       }
     }
-    if (this.did >= 2 && this.clock < wind + CUT.lunge) {
+    this.slashing = this.did >= 2 && this.clock < wind + CUT.lunge;
+    if (this.slashing) {
       const v = CUT.pace;
       this.vx = this.lunge.x * v; this.vy = this.lunge.y * v; this.vz = this.lunge.z * v;
       this.trail.push({ x: this.x, y: this.y, z: this.z, yaw: this.yaw, age: 0.15 });
       this.move(dt);
-      if (this.missed && far(this.centre(), chest(player)) < CUT.reach) {
-        this.missed = false;
-        this.api.hurt(DAMAGE.cut * this.power, this, { shove: 9 });
-        this.api.sound('sliced');
-      }
     }
     if (this.clock < wind + CUT.lunge + CUT.rest) return;
     if (++this.cut >= all) { this.cut = 0; this.rest(); } else this.enter('cuts');
+  }
+  /** Its blade, against your own player. Each cut hits you once. */
+  harm(dt, player) {
+    this.linger -= dt; this.spared -= dt;
+    if (!(this.slashing || this.linger > 0) || this.spared > 0 || this.felt === this.swing || far(this.centre(), chest(player)) >= CUT.reach) return;
+    this.felt = this.swing;
+    this.api.hurt(DAMAGE.cut * this.power, this, { shove: 9 });
+    this.api.sound('sliced');
   }
   /** Goes straight up, marks the ground you stand on and comes down on it. */
   dive(dt, player, footing) {
@@ -333,7 +344,7 @@ export class Oopsie {
       const t = raySphere(o, d, { x: this.x, y: this.y + y, z: this.z }, r);
       if (t !== null && t < (best?.t ?? reach)) best = { t, target: this, crit, blocked: false };
     }
-    if (best && this.guarding) { this.owes++; Object.assign(best, { blocked: true, crit: false }); }
+    if (best && this.guarding) { this.owes++; this.api.folded?.(); Object.assign(best, { blocked: true, crit: false }); }
     return best;
   }
   damage(amount) {
@@ -354,12 +365,14 @@ export class Oopsie {
     if (this.state !== 'cuts' || !this.live) return null;
     const c = this.centre(), to = unit(c.x - eye.x, c.y - eye.y, c.z - eye.z);
     if (far(c, eye) > 5.6 || to.x * aim.x + to.y * aim.y + to.z * aim.z < 0.3) return null;
-    this.cut = 0; this.enter('reel');
-    this.glitch = 1;
+    this.stopped();
+    this.spared = SPARED;
     this.api.clash(this);
-    this.api.say('parried');
     return { x: mix(eye.x, c.x, 0.5), y: mix(eye.y, c.y, 0.5), z: mix(eye.z, c.z, 0.5) };
   }
+  stopped() { this.cut = 0; this.enter('reel'); this.glitch = 1; this.api.say('parried'); }
+  /** A friend says they parried it. That took a moment to get here, so it may have moved on a little. */
+  stoppedByFriend() { if (this.alive && ['cuts', 'idle'].includes(this.state)) this.stopped(); }
   /** The air blaster throws it back, and spoils a cut. */
   airBlast(from, aim) {
     const c = this.centre(), to = unit(c.x - from.x, c.y - from.y, c.z - from.z);
@@ -368,4 +381,20 @@ export class Oopsie {
     if (this.state === 'cuts' && this.did < 2) { this.cut = 0; this.rest(); this.wait = 0.8; }
   }
   bump() {}
+
+  // ---------- For friends' computers ----------
+  pack() {
+    const { state, clock, did, x, y, z, vx, vy, vz, yaw, up, glitch, enraged, loose, live, slashing, swing, blinks, health, maxHealth } = this;
+    return { state, clock, did, x, y, z, vx, vy, vz, yaw, up: up ?? 0, glitch, enraged, loose, live, slashing, swing, blinks, health, maxHealth, hot: this.flash > 0, trail: this.trail.slice(-GHOSTS).map((t) => [t.x, t.y, t.z, t.yaw, t.age]) };
+  }
+  /** s may lie between two moments, so its numbers may too. */
+  unpack({ hot, trail, blinks, swing, did, ...s }) {
+    if (s.state === 'dying') { this.alive = false; this.spared = 0; }
+    if (this.spared > 0 && s.state === 'cuts') { delete s.state; delete s.clock; did = this.did; s.live = s.slashing = false; } // the host hasn't heard of your parry yet
+    if (blinks % 1) { delete s.x; delete s.y; delete s.z; } // it is never in between two places it blinks to
+    Object.assign(this, s, { did: Math.floor(did), swing: Math.floor(swing), flash: hot ? 0.1 : 0, trail: trail.map(([x, y, z, yaw, age]) => ({ x, y, z, yaw, age })) });
+    if (this.slashing) this.linger = LINGER;
+  }
+  nameOf() { return ''; }
+  part() { return this; }
 }

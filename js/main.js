@@ -111,11 +111,12 @@ const battle = new Battle(scene, art.tiles, effects, {
   // The rest is for the nightmare (see nightmare.js).
   blackout(on) { if (on) pageCard.clear(); $('fade').classList.add('slow'); $('fade').classList.toggle('blackout', on); },
   white(on) { $('white').classList.toggle('on', on); },
-  eyes: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw, pitch }),
+  eyes: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: camera.rotation.y, pitch: camera.rotation.x }),
+  rise() { if (status !== 'down' && status !== 'out') return; status = 'up'; health = Math.max(1, build.stats.maxHealth * REVIVE.wakeWith); revive = 0; },
   ready() { health = build.stats.maxHealth; burning = 0; loadGuns(); },
   wake(left) { health = left; burning = 0; sinceHurt = 0; loadGuns(); },
   reward: takeScarf,
-  rematchOver(won) { leaveRun(won ? 'You beat The Oopsie' : 'The Oopsie won', won ? 'It gets to rest now. Until you wake it up again.' : 'It says you can try again whenever you like.'); },
+  rematchOver(won) { if (coop.running) coop.finish(won); else rematchEnd(won); },
 });
 
 // Your gun is drawn on top in its own little scene, so it never pokes into walls.
@@ -208,7 +209,7 @@ const coop = new Coop({
   body: () => player, footing: () => battle.footing, status: () => status, state: report,
   look: () => ({ levels: build.levels, loadout: build.loadout }),
   start(m) { startWaves(m.wave, false, m); },
-  over(wave, kills) { leaveRun(`You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed together. ${coop.role === 'host' ? 'Press Start for another go.' : 'The host can start another go.'}`); },
+  over(wave, kills, won) { if (typeof won === 'boolean') rematchEnd(won); else leaveRun(`You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed together. ${coop.role === 'host' ? 'Press Start for another go.' : 'The host can start another go.'}`); },
   left(text, ran) { if (ran) leaveRun('The run is over', text); },
   changed() { lobby?.fill(); showMenuButtons(); },
   dressed: (m) => crew.dress(m),
@@ -235,6 +236,7 @@ function report() {
 /** Tells friends you fired. ends: where the bullets went. */
 function shareShot(ends = []) { coop.link?.tell('fired', [gun, from, aim, ends]); }
 function goDown(text) {
+  if (status === 'down') return;
   status = 'down'; bleed = REVIVE.bleed; revive = 0; health = 0; burning = 0; oopsies++;
   arsenal.hook = arsenal.dash = null; reloadTime = 0;
   if (player.y < fallLimit) backToFooting();
@@ -292,7 +294,7 @@ let storage = null;
 try { storage = localStorage; } catch { /* storage may be blocked */ }
 const progress = new Progress(GOALS, storage);
 const bestiary = new Bestiary(art.tiles, progress, drawPicture, (wave) => {
-  if (coop.role && (coop.role === 'guest' || wave === 'oopsie')) { $('notice').textContent = coop.role === 'guest' ? 'Only the host can start a fight. Ask nicely.' : 'The Oopsie only fights one at a time. Leave the room first.'; return; }
+  if (coop.role === 'guest') { $('notice').textContent = 'Only the host can start a fight. Ask nicely.'; return; }
   launch(wave === 'oopsie' ? begin.oopsie : () => startWaves(wave));
 }, $);
 /** yours: false when a friend got it. */
@@ -456,7 +458,7 @@ function startWaves(wave, nightmare = false, invite = null) {
   battle.stop();
   crew.clear();
   status = invite && !playing ? 'late' : 'up'; revive = bleed = 0;
-  if (invite) battle.join(map, wave, invite.start);
+  if (invite) { battle.join(map, wave, invite.start); if (invite.dream) battle.dream.join(invite.dream); }
   else {
     if (coop.role === 'host') coop.begin();
     if (nightmare) battle.startNightmare(map); else battle.start(wave, map);
@@ -481,6 +483,7 @@ function endRun() {
   if (full && wave > best) { best = wave; showBest(); try { localStorage.setItem('oopsie-best-wave', best); } catch { /* fine */ } }
   leaveRun(`You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed. ${!full ? 'Runs that start at the boss don\'t count for your best.' : wave > old ? 'New best!' : `Your best is wave ${old}.`}`);
 }
+function rematchEnd(won) { leaveRun(won ? `${coop.role ? 'Together you' : 'You'} beat The Oopsie` : 'The Oopsie won', won ? 'It gets to rest now. Until you wake it up again.' : 'It says you can try again whenever you like.'); }
 function leaveRun(title, text) {
   if (gardening) { garden.quit(); gardening = false; }
   $('fade').classList.remove('on');
@@ -977,7 +980,7 @@ function simulate(dt) {
       announce('OOPSIE!'); play('oopsie');
       oopsies++;
       placePlayer();
-    } else if (dream.inside) health = 0; // sorted out below
+    } else if (dream.inside && !coop.running) health = 0; // sorted out below
     else if (!springBack(true)) { health = 0; knockOut('OOPSIE!'); }
   }
   if (health <= 0 && dream.fall()) { health = 1; burning = 0; return; } // The Oopsie has other plans
@@ -1127,7 +1130,7 @@ function showCrew() {
   const near = status === 'up' ? mates.find((m) => m.state === 'down' && Math.hypot(m.body.x - player.x, m.body.y - player.y, m.body.z - player.z) < REVIVE.reach) : null;
   const away = coop.running && battle.phase === 'calm' ? mates.filter((m) => m.state === 'garden').length : 0;
   const text = !coop.running ? '' : status === 'down' ? (revive > 0 ? 'Hold on, help is here' : `You're down! A friend has to stand next to you. ${Math.ceil(bleed)}`)
-    : status === 'out' ? "You're out until the next wave" : near ? `Stay close to get ${near.name} up` : away ? `Waiting for ${away === 1 ? mates.find((m) => m.state === 'garden').name : `${away} friends`} in the Garden` : '';
+    : status === 'out' ? (battle.dream.phase ? "You're out until this is over" : "You're out until the next wave") : near ? `Stay close to get ${near.name} up` : away ? `Waiting for ${away === 1 ? mates.find((m) => m.state === 'garden').name : `${away} friends`} in the Garden` : '';
   show('help', text, (v) => { $('help').hidden = !v; $('helptext').textContent = v; });
   show('helped', Math.round((status === 'down' ? revive : near?.revive ?? 0) * 40) / 40, (v) => { $('helpbar').hidden = !v; $('helpbar').firstElementChild.style.transform = `scaleX(${v})`; });
 }
