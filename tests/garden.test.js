@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL, BODY, EQUIPMENT, MODS, Build, offer } from '../js/upgrades.js';
-import { Gadgets } from '../js/gadgets.js';
+import { Gadgets, petalFade } from '../js/gadgets.js';
 import { GUNS } from '../js/guns.js';
 import { waveSpec, BOSS_EVERY, GARDEN_EVERY } from '../js/waves.js';
 import { TUNING, createPlayer, stepPlayer } from '../js/player.js';
@@ -84,6 +84,12 @@ test('random picks fall slowly behind the enemies, and never run away from them'
 });
 
 test('the Garden follows every boss', () => assert.equal(BOSS_EVERY % GARDEN_EVERY, 0));
+
+test('the petal ring fades when you look down, and only then', () => {
+  assert.equal(petalFade(0), 1); assert.equal(petalFade(1), 1);
+  assert.ok(petalFade(-0.25) < 0.7 && petalFade(-0.25) > 0.4);
+  for (const pitch of [-0.5, -1, -1.55]) assert.ok(petalFade(pitch) > 0.1 && petalFade(pitch) < 0.25);
+});
 
 test('Leaf Wings: a fresh press flaps once per level, holding the key does not', () => {
   const flaps = (airJumps, press) => {

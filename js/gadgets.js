@@ -20,6 +20,9 @@ export function floatSpot(kind, n, time, p, yaw, near = 1) {
   return { x: p.x - Math.sin(a) * out, y: p.y + high + Math.sin(time * 2.1 * quick + n) * 0.07, z: p.z - Math.cos(a) * out };
 }
 
+/** How solid the petals under you are. They fade as you look down, so they never hide where you land. */
+export const petalFade = (pitch) => 1 - 0.8 * Math.min(1, Math.max(0, (-pitch - 0.1) / 0.3));
+
 export class Gadgets {
   /**
    * game: { foes(), solids(), player(), yaw(), eye(), aim(), strike(target, damage, at, quiet), sound(name, at), burst, boom(at, radius, look), beam(from, to), heal(amount) }
