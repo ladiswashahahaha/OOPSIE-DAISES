@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { generateMap } from '../js/mapgen.js';
 import { Nav } from '../js/nav.js';
 import { createPlayer } from '../js/player.js';
-import { EVENTS, Events, onStall, RULES, STALL } from '../js/events.js';
+import { EVENTS, Events, findStage, onStall, RULES, STALL, swing } from '../js/events.js';
 import { BOOSTS } from '../js/boosts.js';
 import { SPECIALS, START, weapon, WEAPONS } from '../js/guns.js';
 import { Build } from '../js/upgrades.js';
@@ -58,6 +58,17 @@ test('every event finds room on every map, and leaves the map as it was', () => 
     }
     assert.equal(s.log.over, 5);
     assert.deepEqual(s.log.boosts, [], 'doing nothing wins nothing');
+  }
+});
+
+test('stalls stand flat and the piñata never swings through a wall, wherever you are', () => {
+  for (const name of ['m0', 'm2', 'm5', 'm6']) {
+    const map = generateMap(name), nav = new Nav(map);
+    for (let k = 0; k < 6; k++) {
+      const from = nav.nodes[Math.floor((nav.nodes.length * (k + 0.5)) / 6)], at = findStage(map, nav, from), high = findStage(map, nav, from, { sky: 16, swings: true });
+      for (const place of [STALL.morel, STALL.bell, ...STALL.guns]) { const p = onStall(at, place); assert.ok(Math.abs(nav.ground(p.x, p.z, at[1]) - at[1]) < 0.1, `${name} ${k}`); }
+      for (let t = 0; t < 22; t += 0.5) { const c = swing(high, t, 1); assert.ok(!map.solids.some((o) => c.x > o.x0 - 1 && c.x < o.x1 + 1 && c.y > o.y0 - 1 && c.y < o.y1 + 1 && c.z > o.z0 - 1 && c.z < o.z1 + 1), `${name} ${k}`); }
+    }
   }
 });
 
