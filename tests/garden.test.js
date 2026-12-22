@@ -152,6 +152,30 @@ test('Sonic Perfume waits for someone to come close, then has to refill', () => 
   f.run(6); assert.equal(f.log.hits.length, 1);
   f.run(2); assert.equal(f.log.hits.length, 2);
 });
+test('WhatsApp Perfume: hurting one member of the chat hurts the others, once', () => {
+  const f = fight('whatsapp'), one = f.add('shieldy', 0, -9);
+  f.run(1); assert.equal(f.g.chat.size, 0, 'nobody to talk to yet');
+  const two = f.add('shieldy', 3, -9), three = f.add('shieldy', -3, -9), late = f.add('shieldy', 0, -20);
+  f.run(0.1);
+  assert.deepEqual(new Set(f.g.chat.keys()), new Set([one, two, three]), 'the nearest three');
+  assert.equal(f.g.bubbles().length, 3);
+  // strike() in main.js reports every hit, also the ones that were passed on
+  const strike = f.g.game.strike; f.g.game.strike = (t, n) => { f.g.heard(t, n); strike(t, n); };
+  f.g.heard(one, 40); f.g.heard(one, 10); f.g.heard(late, 100);
+  f.run(1);
+  assert.deepEqual(f.log.hits.map(([t]) => t).sort(), [two, three].sort());
+  for (const [, n] of f.log.hits) assert.ok(Math.abs(n - 15) < 1e-6, `passed on ${n}`);
+  f.run(7); assert.equal(f.g.chat.size, 0, 'everyone leaves in the end');
+  f.g.heard(one, 40); f.run(0.5); assert.equal(f.log.hits.length, 2);
+  f.run(6); assert.equal(f.g.chat.size, 3, 'and the next one starts once it has refilled');
+});
+test('the group chat never pops an Explody next to you, and forgets the dead', () => {
+  const f = fight('whatsapp'), far = f.add('shieldy', 0, -9), close = f.add('explody', 0, -3);
+  f.run(0.1); assert.equal(f.g.chat.size, 2);
+  f.g.heard(far, 100); f.run(1);
+  assert.equal(f.log.hits.length, 0); assert.ok(close.alive);
+  far.alive = false; f.run(0.1); assert.equal(f.g.chat.size, 1);
+});
 test('gadgets launch an Explody that is next to you instead of popping it in your face', () => {
   for (const id of ['perfume', 'stomp', 'cactus', 'mower']) {
     const f = fight(id), e = f.add('explody', 0, -1.5);
