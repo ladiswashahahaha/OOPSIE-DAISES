@@ -1,0 +1,189 @@
+"""Draws the swappable weapons into assets/guns.png, under the three hand-made ones.
+
+Run `python3 tools/draw-weapons.py` (needs Pillow). Every gun gets a row of 77 by 32 pixels. The first
+three rows are never touched. See-through-ish pixels (alpha 250) light up in the game.
+Places matter: js/guns.js says where the hands go and js/gunmodels.js which pixels move.
+"""
+import math, random
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+W, H, GLOW = 77, 32, 250
+SHEET = Path(__file__).resolve().parent.parent / 'assets' / 'guns.png'
+
+def ramp(*colours): return [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in colours]
+STEEL = ramp('#b9b7c8', '#8d8aa0', '#6a677c', '#4b485b', '#35323f')
+DARK = ramp('#77748a', '#57546a', '#454255', '#343142', '#25222e')
+WOOD = ramp('#cd7b56', '#a85e40', '#8a4a31', '#6e3a27', '#4c271b')
+PALE = ramp('#f2eee4', '#d9d3c6', '#b9b2ab', '#918a92', '#6a6478')
+ORANGE = ramp('#ffb45a', '#f28a2a', '#cf6a1c', '#a04a18', '#6b3014')
+GREEN = ramp('#a9d86a', '#6fae3c', '#4d8a30', '#366a2a', '#234a20')
+RED = ramp('#ff7a62', '#dc3a34', '#b3222a', '#861a26', '#58131f')
+TEAL = ramp('#8df0dc', '#36c4b4', '#1f9a96', '#1a7278', '#154c57')
+GOLD = ramp('#ffe58a', '#f0b833', '#c98d20', '#976418', '#643f14')
+PURPLE = ramp('#b18be0', '#7d55b8', '#5c3a93', '#432a6e', '#2c1c4a')
+PINK = ramp('#ffa3d2', '#f0609f', '#c63c80', '#932b64', '#5f1e47')
+NAVY = ramp('#7f93cc', '#4d62a4', '#384a84', '#2a3766', '#1d2545')
+PAPER = ramp('#efd9a4', '#d3b374', '#b08e55', '#86683f', '#5b452c')
+INK = (11, 10, 16)
+
+class Gun:
+    def __init__(self, seed):
+        self.im = Image.new('RGBA', (W, H)); self.rng = random.Random(seed)
+    def fill(self, inside, r, box, tilt=0):
+        x0, y0, x1, y1 = box
+        for x in range(max(1, x0), min(W - 1, x1 + 1)):
+            column = [y for y in range(max(1, y0), min(H - 1, y1 + 1)) if inside(x + .5, y + .5)]
+            for y in column:
+                k = (y - column[0]) / max(1, column[-1] - column[0]) if len(column) > 1 else .3
+                n = min(4, max(0, int(k * 3.4 + .55 + self.rng.random() * .4) if y > column[0] else 0))
+                self.im.putpixel((x, y), (*r[n], 255))
+    def box(self, x0, y0, x1, y1, r): self.fill(lambda x, y: True, r, (x0, y0, x1, y1)); return self
+    def poly(self, points, r):
+        mask = Image.new('1', (W, H)); ImageDraw.Draw(mask).polygon(points, fill=1, outline=1)
+        xs, ys = [p[0] for p in points], [p[1] for p in points]
+        self.fill(lambda x, y: mask.getpixel((int(x), int(y))), r, (min(xs), min(ys), max(xs), max(ys))); return self
+    def disc(self, cx, cy, rad, r, ry=None):
+        ry = ry or rad
+        self.fill(lambda x, y: ((x - cx - .5) / rad) ** 2 + ((y - cy - .5) / ry) ** 2 <= 1, r, (int(cx - rad), int(cy - ry), int(cx + rad + 1), int(cy + ry + 1))); return self
+    def line(self, points, colour=INK, alpha=255):
+        layer = Image.new('L', (W, H)); ImageDraw.Draw(layer).line(points, fill=255)
+        for x in range(W):
+            for y in range(H):
+                if layer.getpixel((x, y)): self.im.putpixel((x, y), (*(ramp(colour)[0] if isinstance(colour, str) else colour), alpha))
+        return self
+    def glow(self, x0, y0, x1, y1, bright, deep):
+        """A light with a dark frame round it."""
+        a, b = ramp(bright, deep)
+        for x in range(x0 - 1, x1 + 2):
+            for y in range(y0 - 1, y1 + 2):
+                if x < x0 or x > x1 or y < y0 or y > y1: self.im.putpixel((x, y), (*[int(v * .35) for v in b], 255))
+                else: self.im.putpixel((x, y), (*(a if (y - y0) <= (y1 - y0) / 2 else b), GLOW))
+        return self
+    def dots(self, places, colour, alpha=255):
+        for x, y in places: self.im.putpixel((x, y), (*ramp(colour)[0], alpha))
+        return self
+    def cells(self, bright, deep):
+        """The three charge lights every gadget has, always in the same place."""
+        self.box(17, 6, 32, 13, DARK)
+        for i in range(3): self.glow(19 + i * 4, 8, 21 + i * 4, 11, bright, deep)
+        return self
+    def done(self):
+        solid = lambda x, y: 0 <= x < W and 0 <= y < H and self.im.getpixel((x, y))[3] > 0
+        edge = [(x, y) for x in range(W) for y in range(H) if not solid(x, y) and any(solid(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        for p in edge: self.im.putpixel(p, (*INK, 255))
+        return self.im
+
+def grip(g, r, x=22, y=15):  # leans back like the rifle's
+    return g.poly([(x, y), (x + 5, y), (x + 3, y + 9), (x - 2, y + 9)], r)
+def trigger(g, x=28, y=15): return g.box(x, y, x + 5, y + 3, DARK).box(x + 1, y, x + 3, y + 1, [INK] * 5)
+def wood_stock(g, r=WOOD): return g.poly([(2, 10), (16, 8), (28, 5), (28, 11), (21, 15), (14, 13), (4, 21), (2, 21)], r).box(2, 10, 3, 21, DARK)
+def gadget_grip(g, r, dark=DARK): return g.poly([(17, 14), (25, 14), (20, 27), (12, 27), (11, 25)], r).poly([(21, 15), (25, 15), (20, 24), (17, 24)], dark).box(24, 14, 29, 17, DARK)
+def gadget_stock(g, r): return g.poly([(2, 7), (8, 6), (13, 9), (13, 13), (7, 14), (5, 18), (2, 18)], r)
+
+# ---------- Primaries: grip at 23,20, hand at 50,17, magazine from 34,17 ----------
+def whacker():
+    g = Gun(1); g.line([(3, 8), (20, 8)], '#8d8aa0').line([(3, 8), (3, 17), (6, 17), (20, 12)], '#6a677c')
+    g.box(19, 6, 45, 14, ORANGE).box(24, 4, 36, 5, DARK).box(38, 8, 44, 10, DARK); grip(g, DARK); trigger(g)
+    g.box(37, 17, 42, 29, GREEN); [g.line([(37, y), (42, y)], '#234a20') for y in (20, 23, 26)]
+    g.box(46, 8, 57, 11, STEEL).box(47, 12, 52, 19, DARK)
+    g.poly([(58, 3), (60, 3), (61, 10), (61, 17), (57, 17), (57, 10)], ORANGE)
+    g.glow(63, 3, 64, 16, '#e2ff9a', '#7dff3a'); return g.box(62, 9, 62, 10, STEEL).line([(21, 12), (35, 12)], '#6b3014')
+def thorn():
+    g = Gun(2); g.poly([(2, 9), (14, 9), (21, 8), (21, 13), (12, 14), (6, 20), (2, 20)], WOOD).box(20, 7, 45, 14, DARK)
+    g.box(26, 2, 43, 5, STEEL).box(24, 1, 26, 6, DARK).box(43, 1, 46, 6, DARK).glow(45, 3, 46, 4, '#ff9a8a', '#ff2e2e').box(33, 6, 36, 6, DARK)
+    grip(g, WOOD); trigger(g); g.poly([(36, 17), (43, 17), (44, 24), (37, 24)], STEEL).box(44, 9, 60, 14, WOOD).line([(46, 12), (58, 12)], '#4c271b')
+    g.box(60, 10, 70, 11, STEEL).poly([(66, 8), (75, 10), (75, 11), (66, 13)], PAPER)
+    for x in (49, 55, 62): g.poly([(x, 8), (x + 3, 8), (x + 4, 4)], PAPER)
+    return g
+def sprinkler():
+    g = Gun(3); g.box(3, 9, 18, 13, DARK).box(2, 7, 4, 18, TEAL).box(18, 5, 45, 15, TEAL).line([(22, 4), (24, 1), (38, 1), (40, 4)], '#57546a').box(24, 1, 38, 2, DARK)
+    g.glow(24, 8, 35, 10, '#c4f6ff', '#2a9cf2'); grip(g, DARK); trigger(g); g.disc(40, 23, 6.6, NAVY).disc(40, 23, 2.4, GOLD)
+    g.box(42, 4, 46, 17, DARK)
+    for y in (5, 9, 13): g.box(47, y, 72, y + 2, STEEL)
+    g.box(55, 4, 57, 16, GOLD).box(69, 4, 71, 16, GOLD)
+    for y in (8, 12): g.line([(47, y), (54, y)], '#25222e').line([(58, y), (68, y)], '#25222e')
+    return g.box(48, 17, 53, 21, DARK)
+def sunlamp():
+    g = Gun(4); g.poly([(2, 10), (9, 7), (19, 8), (19, 13), (9, 14), (6, 19), (2, 19)], PALE).box(18, 6, 46, 14, GOLD)
+    for x in (24, 28, 32): g.glow(x, 8, x + 1, 11, '#fff3a0', '#ff9a1f')
+    g.disc(30, 4, 5, STEEL, 2.6); grip(g, DARK); trigger(g); g.box(36, 17, 43, 18, DARK).glow(37, 20, 42, 26, '#fff3a0', '#ffb01f').box(36, 28, 43, 29, DARK)
+    g.box(46, 8, 59, 12, PALE).box(46, 13, 55, 16, DARK)
+    for x in (48, 52, 56): g.box(x, 7, x + 1, 13, GOLD)
+    return g.poly([(59, 9), (68, 2), (70, 2), (70, 18), (68, 18), (59, 12)], GOLD).glow(70, 4, 71, 16, '#ffffff', '#ffd23f')
+def wasps():
+    g = Gun(5); g.poly([(2, 9), (18, 8), (18, 13), (8, 14), (5, 19), (2, 19)], DARK).box(18, 6, 47, 14, GOLD)
+    for x in (22, 28, 34, 40): g.poly([(x, 6), (x + 2, 6), (x, 14), (x - 2, 14)], [INK] * 5)
+    grip(g, DARK); trigger(g, 28); g.disc(40, 23, 6, PAPER, 7)
+    for y in (19, 22, 25): g.line([(35, y), (45, y)], '#86683f')
+    g.box(39, 26, 41, 27, [INK] * 5).box(47, 12, 56, 16, DARK).box(48, 4, 65, 14, PAPER).line([(48, 7), (65, 7)], '#86683f').line([(48, 11), (65, 11)], '#86683f')
+    for y in (5, 9, 13): g.glow(66, y, 67, y, '#fff3a0', '#ffc21a')
+    g.poly([(26, 5), (38, 2), (40, 5)], ramp('#eaffff', '#bfefff', '#8fc6d8', '#6a98ac', '#4b6e80')); return g
+# ---------- Secondaries: grip at 22,13, hand at 55,13 ----------
+def double():
+    g = Gun(6); wood_stock(g); g.box(27, 4, 38, 12, GOLD).line([(29, 8), (36, 8)], '#976418').poly([(26, 4), (29, 0), (31, 1), (30, 4)], DARK); trigger(g, 27, 13)
+    g.box(39, 4, 74, 7, STEEL).box(39, 8, 74, 11, STEEL).line([(39, 8), (74, 8)], '#25222e').box(70, 3, 74, 12, DARK).poly([(43, 12), (63, 12), (60, 16), (43, 15)], WOOD)
+    return g.line([(46, 14), (58, 14)], '#4c271b')
+def pumpkin():
+    g = Gun(7); wood_stock(g, DARK); g.box(27, 4, 44, 12, GREEN); trigger(g, 27, 13); g.box(45, 2, 70, 12, GREEN).box(44, 1, 47, 13, DARK).box(67, 1, 72, 13, DARK)
+    g.line([(50, 5), (64, 5)], '#a9d86a').box(47, 13, 63, 16, WOOD).line([(50, 15), (61, 15)], '#4c271b')
+    g.disc(37, 18, 6.6, ORANGE, 5.6)
+    for x in (33, 37, 41): g.line([(x, 14), (x, 22)], '#a04a18')
+    return g.box(36, 11, 38, 13, GREEN).box(52, 0, 55, 1, DARK)
+def lightning():
+    g = Gun(8); wood_stock(g, NAVY); g.box(26, 4, 47, 12, NAVY); trigger(g, 27, 13); g.glow(30, 7, 41, 8, '#ffffff', '#b06aff')
+    for x in (47, 51, 55): g.box(x, 3, x + 1, 13, ORANGE)
+    g.box(48, 6, 60, 10, DARK).box(49, 14, 60, 17, DARK).glow(35, 16, 40, 21, '#e2c8ff', '#8a3cff').box(34, 14, 41, 14, DARK)
+    g.poly([(60, 4), (66, 1), (75, 3), (75, 4), (66, 4), (60, 7)], ORANGE).poly([(60, 10), (66, 13), (75, 12), (75, 11), (66, 10), (60, 9)], ORANGE)
+    return g.glow(63, 7, 67, 7, '#ffffff', '#b06aff').disc(75, 3, 1, GOLD).disc(75, 11, 1, GOLD)
+def saw():
+    g = Gun(9); wood_stock(g, RED); g.box(26, 3, 48, 12, RED); trigger(g, 27, 13)
+    for x in range(30, 44, 4): g.poly([(x, 10), (x + 2, 10), (x, 12), (x - 2, 12)], GOLD)
+    g.box(48, 8, 62, 12, DARK).box(46, 13, 60, 16, DARK).disc(37, 18, 5, STEEL, 4).disc(37, 18, 1.4, DARK)
+    for i in range(12):
+        a = i / 12 * math.tau; x, y = 65 + math.cos(a) * 8.4, 9 + math.sin(a) * 8.4
+        g.poly([(round(x), round(y)), (round(65 + math.cos(a + .5) * 7), round(9 + math.sin(a + .5) * 7)), (round(65 + math.cos(a) * 6), round(9 + math.sin(a) * 6))], STEEL)
+    g.disc(65, 9, 7.2, STEEL).disc(65, 9, 4.6, PALE).disc(65, 9, 2.2, RED); return g
+def dragon():
+    g = Gun(10); wood_stock(g, GREEN); g.box(26, 4, 48, 12, GREEN); trigger(g, 27, 13); g.glow(31, 6, 42, 8, '#ffe08a', '#ff6a1a')
+    g.box(34, 14, 41, 15, DARK).box(33, 16, 42, 22, ORANGE).line([(33, 19), (42, 19)], '#6b3014').box(48, 6, 58, 11, GREEN).box(48, 13, 60, 16, DARK)
+    g.poly([(56, 5), (62, 1), (72, 0), (75, 3), (70, 5), (62, 7)], PINK).poly([(56, 12), (62, 16), (70, 17), (73, 14), (68, 12), (62, 10)], PINK).poly([(54, 4), (57, 0), (60, 3), (58, 7)], PINK)
+    g.glow(63, 8, 68, 9, '#fff3a0', '#ff7a1a').dots([(66, 6), (69, 5), (72, 4), (65, 11), (68, 12)], '#fff6e0'); return g.dots([(63, 3), (64, 3)], '#ffe14a', GLOW)
+# ---------- Gadgets: grip at 18,22, hand at 49,21, charge lights at 19 to 30, front end from 57 ----------
+def vine():
+    g = Gun(11); gadget_stock(g, GREEN); g.box(13, 5, 40, 14, GREEN).cells('#d8ff8a', '#5fd21f'); gadget_grip(g, WOOD); g.box(40, 7, 56, 13, DARK)
+    g.disc(45, 11, 8.4, GREEN)
+    for r in (6.4, 4.2): g.line([(round(45 + math.cos(a / 9 * math.tau) * r), round(11 + math.sin(a / 9 * math.tau) * r)) for a in range(10)], '#234a20')
+    g.disc(45, 11, 2, GOLD).box(43, 19, 53, 21, DARK).box(57, 8, 63, 12, STEEL)
+    g.poly([(62, 8), (66, 3), (73, 4), (68, 6), (65, 10)], STEEL).poly([(62, 12), (66, 17), (73, 16), (68, 14), (65, 10)], STEEL); return g.box(63, 9, 74, 10, STEEL)
+def hummingbird():
+    g = Gun(12); g.poly([(2, 5), (14, 8), (14, 12), (2, 16), (6, 11)], PINK).poly([(12, 6), (34, 5), (48, 8), (50, 13), (36, 17), (14, 14)], TEAL).cells('#ffffff', '#ff5fb0'); gadget_grip(g, DARK)
+    g.poly([(33, 7), (18, 1), (40, 1), (45, 8)], PINK).poly([(36, 15), (50, 15), (44, 21), (36, 20)], PINK)
+    g.disc(52, 10, 6, TEAL).poly([(47, 14), (57, 14), (54, 17), (48, 17)], RED).glow(53, 8, 54, 9, '#ffffff', '#ffd23f'); return g.poly([(58, 9), (74, 10), (74, 11), (58, 12)], DARK)
+def tulip():
+    g = Gun(13); gadget_stock(g, PURPLE); g.box(13, 5, 42, 14, PURPLE).cells('#ffd0ff', '#c23cff'); gadget_grip(g, DARK); g.box(42, 7, 58, 13, GREEN).poly([(44, 14), (56, 14), (52, 21), (46, 20)], GREEN)
+    g.poly([(56, 10), (59, 4), (66, 1), (72, 3), (67, 6), (72, 10), (67, 14), (72, 17), (66, 19), (59, 16)], ramp('#6f5a8c', '#463660', '#322648', '#241a36', '#171024'))
+    return g.glow(65, 8, 68, 11, '#ffd0ff', '#c23cff').line([(59, 6), (66, 4)], '#7d55b8').line([(59, 14), (66, 16)], '#7d55b8')
+def shroom():
+    g = Gun(14); gadget_stock(g, PALE); g.box(13, 5, 42, 14, PALE).cells('#fff0a0', '#ff9a2a'); gadget_grip(g, WOOD); g.box(42, 5, 58, 15, DARK).box(44, 4, 46, 16, GOLD).box(53, 4, 55, 16, GOLD).box(44, 17, 54, 20, DARK)
+    g.box(57, 7, 60, 13, PALE).poly([(60, 1), (66, 2), (70, 6), (71, 10), (70, 14), (66, 18), (60, 19)], RED)
+    for x, y in ((63, 5), (67, 9), (63, 14)): g.disc(x, y, 1.4, [ramp('#fff6e0')[0]] * 5)
+    return g
+def molasses():
+    g = Gun(15); gadget_stock(g, WOOD); g.box(13, 6, 44, 14, GOLD).cells('#ffe9a0', '#ff9a1f'); gadget_grip(g, WOOD)
+    g.box(38, 1, 50, 3, STEEL).box(36, 4, 52, 17, PAPER).glow(38, 6, 50, 15, '#ffc24a', '#b85a0c').line([(39, 5), (39, 14)], '#fff0c0', GLOW).box(43, 18, 53, 21, DARK)
+    return g.box(53, 8, 58, 13, DARK).poly([(58, 7), (66, 4), (70, 4), (70, 17), (66, 17), (58, 14)], GOLD).box(69, 6, 70, 15, [INK] * 5)
+def nuke():
+    g = Gun(16); gadget_stock(g, GREEN); g.box(13, 5, 42, 14, GREEN).cells('#fff3a0', '#ff5a1f'); gadget_grip(g, DARK)
+    for x in (34, 38): g.poly([(x, 5), (x + 2, 5), (x, 14), (x - 2, 14)], GOLD)
+    g.box(42, 3, 47, 16, DARK).box(43, 17, 53, 20, DARK).box(47, 5, 52, 14, STEEL)
+    g.poly([(51, 9), (54, 3), (61, 1), (68, 3), (73, 8), (73, 11), (68, 16), (61, 18), (54, 16), (51, 10)], GREEN).box(60, 1, 62, 18, GOLD)
+    for x, y in ((49, 1), (51, 17)): g.poly([(x, y), (x + 5, y - 1), (x + 7, y + 2), (x + 2, y + 3)], PALE)
+    return g.glow(66, 7, 69, 11, '#fff3a0', '#ff3a1a')
+
+GUNS = [whacker, thorn, sprinkler, sunlamp, wasps, double, pumpkin, lightning, saw, dragon, vine, hummingbird, tulip, shroom, molasses, nuke]
+old = Image.open(SHEET).convert('RGBA').crop((0, 0, W, H * 3))
+sheet = Image.new('RGBA', (W, H * (3 + len(GUNS))))
+sheet.paste(old, (0, 0))
+for i, draw in enumerate(GUNS): sheet.paste(draw().done(), (0, H * (3 + i)))
+sheet.save(SHEET)

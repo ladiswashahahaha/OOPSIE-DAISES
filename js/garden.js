@@ -1,0 +1,300 @@
+// The Garden's menu: your character in a big window, the armory beside it and the special items
+// along the bottom. You press one thing in each and confirm it. garage.js draws the 3D part.
+import * as THREE from 'three';
+import { Garage } from './garage.js';
+import { Bolts, buildGear } from './parts.js';
+import { Rack, buildGun, PIXEL } from './gunmodels.js';
+import { SLOTS, START, weapon } from './guns.js';
+import { Gardener } from './gardener.js';
+import { GardenerFigure } from './gardenermodel.js';
+import { offer, offerWeapons, offerMods, BODY, ALL } from './upgrades.js';
+
+const AREAS = { body: 'gardenbody', weapon: 'gardenguns', equipment: 'gardenitems', swap: 'gardenswap' };
+const PICKS = 3; // body, weapon and equipment; swapping a weapon is up to you
+// How far down the window each name sits.
+const ROWS = { head: 0.12, shoulders: 0.12, torso: 0.33, back: 0.28, arms: 0.54, legs: 0.44, feet: 0.66, compost: 0.12 };
+const byId = { ...Object.fromEntries(ALL.map((u) => [u.id, u])), ...weapon };
+const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+export class Garden {
+  /** draw: draws a scene on a small canvas. leave: called when the player wants to go back. picked: called after every pick. company: { you: your number, mates: the friends in here, see Garage.setMates, style: what you have on, own: the colour your scarf has to be } */
+  constructor({ tiles, sheet, play, draw, leave, picked, company, $ }) {
+    Object.assign(this, { play, draw, leave, pickedOne: picked, company, $ });
+    this.garage = new Garage(tiles, sheet, play);
+    this.needsMouse = true; // tests can go back without it
+    this.been = new Set(); // friends seen on this visit
+    this.marks = [0, 1, 2].map(() => { const m = el('span', 'tape ready', 'Ready!'); m.hidden = true; $('gardenbody').append(m); return m; });
+    this.inside = false; // is the garage what's on screen?
+    this.stage = () => {
+      const scene = new THREE.Scene(), light = new THREE.DirectionalLight('#ffe2c4', 3.4), camera = new THREE.PerspectiveCamera(26, 1, 0.01, 20);
+      light.position.set(-2, 3, 3);
+      scene.background = new THREE.Color('#1c1626');
+      scene.add(new THREE.HemisphereLight('#c9bcff', '#ff8a60', 2.4), light);
+      return { scene, camera };
+    };
+    // The gardener from Tel Aviv, in his corner of the window. He is drawn on top of the garage, so he stays put when the camera moves.
+    this.gardener = new Gardener(() => play('mutter'));
+    this.corner = this.stage(); this.corner.scene.background = null;
+    this.corner.him = new GardenerFigure(); this.corner.scene.add(this.corner.him.root);
+    this.corner.camera.position.set(0, 0.72, 2.9); this.corner.camera.lookAt(0, 0.5, 0);
+    $('gardener').addEventListener('click', () => { if (this.inside) { this.gardener.poke(); this.jump = 1; } });
+    // One small picture per gun.
+    const turntable = () => {
+      const s = this.stage();
+      s.turn = new THREE.Group(); s.scene.add(s.turn);
+      s.camera.position.set(-1.12, 0.13, 0); s.camera.lookAt(0, 0, 0);
+      return s;
+    };
+    this.gunStages = START.map(turntable);
+    this.rack = new Rack(sheet, new THREE.Group());
+    this.rack.equip(START);
+    this.bolts = new Bolts(this.rack.guns);
+    this.newStages = START.map(turntable); // the three on offer
+    this.sheet = sheet;
+    this.gearStages = {};
+    this.next = 0;
+    // Turning the character, and pressing a body part right on it.
+    const view = $('gardenbody');
+    let from = null;
+    view.addEventListener('pointerdown', (e) => { if (e.target === view) { from = { x: e.clientX, moved: 0 }; view.setPointerCapture(e.pointerId); } });
+    view.addEventListener('pointermove', (e) => { if (!from) return; const dx = e.clientX - from.x; from.x = e.clientX; from.moved += Math.abs(dx); if (from.moved > 4) this.garage.drag(dx); });
+    view.addEventListener('pointerup', (e) => {
+      if (from && from.moved <= 4) { const id = this.garage.pick(e.clientX / innerWidth, e.clientY / innerHeight); if (id && this.offers.body.includes(byId[id])) this.choose('body', id); }
+      from = null;
+    });
+    $('gardengo').addEventListener('click', () => { if (this.ready) this.leave(); });
+    addEventListener('keydown', (e) => { if (this.inside && e.code === 'Escape') this.choose(null); });
+  }
+  get ready() { return this.picked === PICKS && !this.garage.job; }
+
+  /** The shutter comes down over the fight and goes up on the garage. wave: the one you survived, or a few words about what you did instead. */
+  async open(build, wave) {
+    const { $ } = this;
+    this.been.clear();
+    this.build = build; this.offers = { ...offer(build), swap: offerWeapons(build) }; this.picked = 0; this.chosen = null; this.done = {};
+    $('garden').hidden = false; $('gardenmain').hidden = true;
+    $('gardenwave').textContent = `${typeof wave === 'string' ? wave : `Wave ${wave} survived`}. Pick a body part, a weapon mod and an item. New weapons are optional.`;
+    $('gardennote').textContent = '';
+    const { you, style, own } = this.company();
+    this.rack.paint(style.gun);
+    this.garage.open(build.levels, build.loadout, you, style, own); this.showGuns(build.loadout, build.levels);
+    this.fill();
+    this.gardener.hush(); this.jump = 0;
+    const visit = this.visit = {};
+    await this.shutter(false);
+    if (this.visit !== visit) return;
+    this.inside = true; $('gardenmain').hidden = false; this.fit();
+    this.play('gardenOpen');
+    await this.shutter(true);
+    if (this.visit === visit && this.inside) this.gardener.say('hello');
+  }
+  /** Drawn for a 1280 by 720 window and scaled to fit any other, so nothing ever falls off the screen. */
+  fit() {
+    const k = this.scale = Math.max(0.4, Math.min(2.5, innerWidth / 1280, innerHeight / 720)), { style } = this.$('gardenmain');
+    style.width = `${innerWidth / k}px`; style.height = `${innerHeight / k}px`; style.transform = `scale(${k})`;
+  }
+  async close(change) {
+    const { visit } = this;
+    await this.shutter(false);
+    if (this.visit !== visit) return;
+    this.inside = false; this.$('gardenmain').hidden = true;
+    change();
+    await this.shutter(true);
+    if (!this.inside) this.$('garden').hidden = true;
+  }
+  /** Out at once, whatever was going on: the run is over. */
+  quit() { this.visit = null; this.inside = false; this.$('garden').hidden = true; }
+  async shutter(up) {
+    const door = this.$('shutter'), quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!up) this.play('shutterDown'); else this.play('shutterUp');
+    const time = quick ? 120 : up ? 620 : 300;
+    const [a, b] = up ? ['translateY(0)', 'translateY(-101%)'] : ['translateY(-101%)', 'translateY(0)'];
+    door.animate(quick ? [{ transform: 'none', opacity: +up }, { transform: 'none', opacity: +!up }] : [{ transform: a }, { transform: b }], { duration: time, easing: up ? 'cubic-bezier(.6,0,.3,1)' : 'cubic-bezier(.5,0,1,.8)', fill: 'forwards' });
+    await wait(time);
+    if (!up) await wait(110);
+  }
+
+  // ---------- What there is to press ----------
+  /** Puts these guns with these mods in the armory's small pictures. */
+  showGuns(loadout, levels) {
+    this.rack.equip(loadout); this.bolts.set(levels);
+    this.rack.guns.forEach((g, slot) => { g.model.visible = true; g.model.position.z = (-g.right * PIXEL) / 2; this.gunStages[slot].turn.clear(); this.gunStages[slot].turn.add(g.model); });
+  }
+  fill() {
+    const { $, offers } = this;
+    this.buttons = {};
+    const option = (kind, u, b) => { (this.buttons[kind] ??= {})[u.id] = b; b.addEventListener('click', () => this.choose(kind, u.id)); b.addEventListener('pointerenter', () => { if (!b.disabled) this.play('hover'); }); return b; };
+    const pips = (u) => { const p = el('span', 'pips'), have = this.build.level(u.id); if (u.max !== Infinity) for (let i = 0; i < u.max; i++) p.append(el('i', i < have ? 'on' : '')); p.setAttribute('aria-label', u.max === Infinity ? '' : `level ${have} of ${u.max}`); return p; };
+
+    $('spots').replaceChildren(...BODY.filter((u) => !u.spare || offers.body.includes(u)).map((u) => {
+      const b = option('body', u, el('button', 'spot'));
+      b.append(el('i'), el('span', '', u.part), pips(u));
+      if (!offers.body.includes(u)) { b.disabled = true; b.classList.add('full'); }
+      return b;
+    }));
+
+    Object.assign(this, { option, pips });
+    this.fillMods();
+
+    $('swaplist').replaceChildren(...offers.swap.map((w) => {
+      const b = option('swap', w, el('button', 'crate')), canvas = el('canvas'), words = el('span'), s = this.newStages[w.slot];
+      canvas.dataset.w = 84; canvas.dataset.h = 34;
+      words.append(el('small', '', SLOTS[w.slot]), el('b', '', w.name));
+      b.append(canvas, words);
+      const g = buildGun(this.sheet, w.id);
+      g.model.position.z = (-g.right * PIXEL) / 2; s.turn.clear(); s.turn.add(g.model); s.canvas = canvas;
+      return b;
+    }));
+
+    $('itemlist').replaceChildren(...offers.equipment.map((u) => {
+      const b = option('equipment', u, el('button', 'item')), canvas = el('canvas');
+      canvas.dataset.w = 44; canvas.dataset.h = 40;
+      const words = el('span'), name = el('b', '', u.name);
+      words.append(name, el('small', '', u.text));
+      b.append(canvas, words, pips(u));
+      const s = this.gearStages[u.id] ??= Object.assign(this.stage(), { gear: buildGear(u.id) });
+      s.scene.add(s.gear); s.camera.position.set(0, 0.13, 1.05); s.camera.lookAt(0, 0, 0);
+      s.canvas = canvas;
+      return b;
+    }));
+    this.pictures = [...this.gunStages, ...this.newStages, ...offers.equipment.map((u) => this.gearStages[u.id])];
+    for (const kind of Object.keys(AREAS)) { $(AREAS[kind]).classList.remove('done'); this.explain(kind, null); }
+    this.showGo();
+  }
+  /** The three guns you carry, each with its mods. */
+  fillMods() {
+    const { offers, build, done } = this;
+    this.buttons.weapon = {};
+    this.$('gunlist').replaceChildren(...build.loadout.map((id, gun) => {
+      const row = el('div', 'gunrow'), canvas = el('canvas');
+      canvas.dataset.w = 84; canvas.dataset.h = 34;
+      const mods = offers.weapon.filter((m) => m.gun === gun);
+      canvas.addEventListener('click', () => this.choose('weapon', mods[0].id));
+      const list = el('div', 'mods');
+      list.append(el('b', '', weapon[id].name), ...mods.map((m) => {
+        const b = this.option('weapon', m, el('button'));
+        b.append(m.name, this.pips(m));
+        if (done.weapon) { b.disabled = true; b.classList.toggle('taken', m.id === done.weapon); }
+        return b;
+      }));
+      row.append(canvas, list);
+      this.gunStages[gun].canvas = canvas;
+      return row;
+    }));
+  }
+  /** Presses something, or nothing: kind null lets go of it. */
+  choose(kind, id) {
+    if (this.garage.job || !this.inside || this.done[kind]) return;
+    const old = this.chosen;
+    this.chosen = kind && !(old?.id === id) ? { kind, id } : null; // pressing it again lets go
+    if (this.chosen || old) this.play(this.chosen ? 'select' : 'hover');
+    for (const k of Object.keys(AREAS)) if (!this.done[k]) {
+      for (const [key, b] of Object.entries(this.buttons[k])) b.setAttribute('aria-pressed', this.chosen?.id === key);
+      this.explain(k, this.chosen?.kind === k ? id : null);
+    }
+    this.garage.choose(this.chosen);
+    const swap = this.chosen?.kind === 'swap', levels = this.chosen && !swap ? { ...this.build.levels, [id]: this.build.level(id) + 1 } : this.build.levels;
+    this.showGuns(this.build.loadout, levels);
+  }
+  /** The box with the words, the numbers and the Confirm button. */
+  explain(kind, id) {
+    const box = this.$(AREAS[kind]).querySelector('.explain'), u = byId[id ?? this.done[kind]];
+    box.classList.toggle('empty', !u);
+    if (!u) { box.replaceChildren(el('p', '', { body: 'Press a part of your body.', weapon: 'Press a mod for one of your guns.', equipment: 'Press an item.', swap: 'Trade one in, or keep what you have.' }[kind])); return; }
+    const facts = el('dl');
+    for (const f of this.done[kind] ? this.fitted[kind] : kind === 'swap' ? this.build.compareSwap(u.id) : this.build.compare(u.id)) {
+      const change = el('dd');
+      change.append(`${f.now}`, el('i', '', ' \u25b8 '), el('b', '', f.next));
+      facts.append(el('dt', '', f.name), change);
+    }
+    const parts = [el('h3', '', u.name), ...(kind === 'equipment' ? [] : [el('p', '', u.text)]), facts];
+    const swap = kind === 'swap', asleep = swap ? this.build.asleep(u.id) : [];
+    if (asleep.length) parts.push(el('p', 'asleep', `No use here: ${asleep.join(', ')}`));
+    if (this.done[kind]) parts.push(el('strong', 'installed', swap ? 'Yours' : 'Installed'));
+    else { const b = el('button', 'confirm', swap ? `Replace ${weapon[this.build.loadout[u.slot]].name}` : 'Confirm'); b.addEventListener('click', () => this.confirm()); parts.push(b); }
+    box.replaceChildren(...parts);
+  }
+  confirm() {
+    const { chosen, garage, $ } = this;
+    if (!chosen || garage.job) return;
+    const { kind, id } = chosen, swap = kind === 'swap';
+    (this.fitted ??= {})[kind] = swap ? this.build.compareSwap(id) : this.build.compare(id);
+    this.done[kind] = id; this.chosen = null;
+    if (swap) this.build.swap(id); else { this.build.take(id); this.picked++; }
+    this.pickedOne();
+    for (const [key, b] of Object.entries(this.buttons[kind])) { b.disabled = true; b.classList.toggle('taken', key === id); }
+    this.buttons[kind][id].querySelectorAll('.pips i')[this.build.level(id) - 1]?.classList.add('on');
+    if (swap) { // a mod that does nothing on the new weapon makes room for one that does
+      const { slot } = weapon[id], { offers, done } = this, old = offers.weapon.filter((m) => m.gun === slot);
+      if (!done.weapon) offers.weapon = [0, 1, 2].flatMap((gun) => (gun === slot ? offerMods(this.build, gun, Math.random, old) : offers.weapon.filter((m) => m.gun === gun)));
+      this.fillMods();
+    }
+    $(AREAS[kind]).classList.add('done');
+    this.explain(kind, id);
+    this.play('confirm');
+    this.gardener.say(kind);
+    $('garden').classList.add('working');
+    garage.install(() => { $('garden').classList.remove('working'); this.showGo(); if (this.ready) { this.play('allDone'); this.gardener.say('ready'); $('gardengo').focus(); } });
+    this.showGuns(this.build.loadout, this.build.levels);
+    this.showGo();
+  }
+  showGo() {
+    const b = this.$('gardengo'), left = PICKS - this.picked;
+    b.disabled = !this.ready;
+    b.textContent = this.ready ? 'Back to the fight' : left ? `${left} ${left === 1 ? 'pick' : 'picks'} left` : 'Fitting…';
+  }
+
+  // ---------- Every frame ----------
+  stepGardener(dt) {
+    const { gardener, corner: { camera, him }, $ } = this, box = $('gardener').getBoundingClientRect(), says = $('gardensays');
+    gardener.step(dt, true);
+    this.jump = Math.max(0, this.jump - dt * 2.6);
+    this.talk = (this.talk ?? 0) + (gardener.talking - (this.talk ?? 0)) * (1 - Math.exp(-12 * dt));
+    him.root.rotation.y = -0.38 + Math.sin(this.garage.time * 0.6) * 0.1; // half turned towards you
+    him.pose(this.garage.time, { talk: this.talk, hop: Math.sin(this.jump * Math.PI), wave: this.jump > 0 ? Math.sin(this.jump * Math.PI) : 0 });
+    camera.aspect = box.width / box.height;
+    camera.setViewOffset(box.width, box.height, -box.left, -box.top, innerWidth, innerHeight);
+    const { text } = gardener;
+    if (says.textContent !== text) says.textContent = text;
+    says.hidden = !text;
+  }
+  update(dt) {
+    if (!this.inside) return;
+    this.fit();
+    const { garage, $, scale } = this, box = $('gardenbody').getBoundingClientRect();
+    garage.aspect = innerWidth / innerHeight;
+    garage.window = { x: box.left / innerWidth, y: box.top / innerHeight, w: box.width / innerWidth, h: box.height / innerHeight };
+    garage.setMates(this.company().mates);
+    garage.update(dt);
+    this.stepGardener(dt);
+    this.marks.forEach((mark, i) => {
+      const m = garage.mates[i], at = m?.ready && !m.jobs.length ? garage.above(m) : null, x = at && at.x * innerWidth - box.left, y = at && at.y * innerHeight - box.top;
+      const shown = !!at && x > 40 && x < box.width - 40 && y > 30 && y < box.height;
+      if (shown && mark.hidden) { this.play('select'); mark.animate([{ scale: 0 }, { scale: 1.2, offset: 0.6 }, { scale: 1 }], 260); }
+      mark.hidden = !shown;
+      if (shown) mark.style.transform = `translate(${x / scale}px, ${y / scale}px) translate(-50%, -100%) rotate(-3deg)`;
+    });
+    const busy = !!garage.job, spots = Object.entries(this.buttons.body).map(([id, b]) => ({ b, ...garage.marker(id) }));
+    // Names go to the side their part is on, spread out so they never sit on top of each other.
+    const middle = box.left + box.width / 2, reach = Math.min(box.width * 0.29, box.height * 0.6), order = Object.keys(this.buttons.body);
+    spots.forEach((s, i) => {
+      const side = ['head', 'torso', 'arms', 'feet', 'compost'].includes(order[i]) ? 1 : -1, x = s.x * innerWidth, y = s.y * innerHeight;
+      // With friends beside you the names move all the way out, so you can see who is standing there.
+      const at = garage.mates.length ? middle + side * (box.width / 2 - 12 * scale - s.b.children[1].offsetWidth * scale) : middle + side * reach, clamp = Math.max(box.left + 6, Math.min(box.right - 6, at));
+      s.b.classList.toggle('left', side < 0); s.b.classList.toggle('behind', !s.front);
+      s.b.style.transform = `translate(${(clamp - box.left) / scale}px, ${(ROWS[order[i]] * box.height) / scale}px)`;
+      // The thin line from the name to the part.
+      const lx = x - clamp, ly = y - box.top - ROWS[order[i]] * box.height, line = s.b.firstElementChild;
+      line.style.width = `${Math.hypot(lx, ly) / scale}px`; line.style.transform = `rotate(${Math.atan2(ly, lx)}rad)`;
+    });
+    $('spots').classList.toggle('quiet', busy || !!this.chosen);
+    // Two of the small pictures each frame is plenty.
+    for (let i = 0; i < 2; i++) {
+      const s = this.pictures[this.next++ % this.pictures.length], t = garage.time;
+      if (s.turn) s.turn.rotation.y = Math.sin(t * 0.8 + this.next) * 0.02 + Math.sin(t * 0.7) * 0.35;
+      else s.gear.rotation.y = t * 1.1;
+      this.draw(s.scene, s.camera, s.canvas);
+    }
+  }
+}

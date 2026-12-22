@@ -1,58 +1,352 @@
+/* One font per job, picked by the person who made the game. */
+@font-face { font-family: "VCR OSD Mono"; src: url("assets/vcr-osd-mono.woff2") format("woff2"); }
+@font-face { font-family: "Oxanium"; font-weight: 700; src: url("assets/oxanium-700.woff2") format("woff2"); }
+@font-face { font-family: "Share Tech Mono"; src: url("assets/share-tech-mono.woff2") format("woff2"); }
+@font-face { font-family: "Rajdhani"; font-weight: 500; src: url("assets/rajdhani-500.woff2") format("woff2"); }
+@font-face { font-family: "Rajdhani"; font-weight: 700; src: url("assets/rajdhani-700.woff2") format("woff2"); }
 @font-face { font-family: "VT323"; src: url("assets/vt323.woff2") format("woff2"); }
-:root { --panel: #0b0a10; --text: #f1edf7; --quiet: #a9a4b8; --line: #5b586e; --red: #ff2e2e; --blue: #4fd0ff; --font: "VT323", "Courier New", monospace; }
+:root {
+  /* fortress steel, petals, yolk and the red scarf */
+  --ink: #110c16; --panel: #211a2a; --text: #f4efe4; --quiet: #b3aac2; --line: #565069;
+  --yolk: #ffc21a; --red: #ff4a4a; --scarf: #e2323c; --blue: #4fd0ff; --leaf: #86dd36; --paper: #f4ead0; --pencil: #2a2130;
+  --titles: "VCR OSD Mono", "Share Tech Mono", monospace; --boss: "Oxanium", sans-serif; --hud: "Share Tech Mono", monospace;
+  --menu: "Rajdhani", sans-serif; --funny: "VT323", monospace;
+  --see: 1;
+  --ui: 1; /* everything is drawn for a 1280 by 720 window; main.js sets this to fit any other */
+  --daisy: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'><path fill='%2314060a' d='M4 0h3v1h-3zM2 1h2v1h-2zM7 1h2v1h-2zM1 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM1 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM10 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1zM1 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM2 9h2v1h-2zM7 9h2v1h-2zM4 10h3v1h-3z'/><path fill='%23f4efe4' d='M4 1h3v1h-3zM2 2h2v1h-2zM5 2h1v1h-1zM7 2h2v1h-2zM2 3h3v1h-3zM6 3h3v1h-3zM1 4h1v1h-1zM3 4h1v1h-1zM7 4h1v1h-1zM9 4h1v1h-1zM1 5h2v1h-2zM8 5h2v1h-2zM1 6h1v1h-1zM3 6h1v1h-1zM7 6h1v1h-1zM9 6h1v1h-1zM2 7h3v1h-3zM6 7h3v1h-3zM2 8h2v1h-2zM5 8h1v1h-1zM7 8h2v1h-2zM4 9h3v1h-3z'/><path fill='%23b9a9c4' d='M5 3h1v1h-1zM3 5h1v1h-1zM7 5h1v1h-1zM5 7h1v1h-1z'/><path fill='%23ffc21a' d='M4 4h3v1h-3zM4 5h3v1h-3zM4 6h3v1h-3z'/></svg>");
+}
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-html, body { height: 100%; overflow: hidden; background: #1a070c; color: var(--text); font: 20px/1.15 var(--font); }
+html, body { height: 100%; overflow: hidden; background: #1a070c; color: var(--text); font: 500 19px/1.2 var(--menu); }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
-kbd { display: inline-block; min-width: 1.6em; padding: 0 .35em; margin-right: 3px; text-align: center; font: inherit; background: #24212f; border: 2px solid var(--line); color: var(--text); }
 
-/* Menu */
-#menu { position: fixed; inset: 0; overflow: auto; display: flex; background: rgb(0 0 0 / .35); }
-#menu main { margin: auto; width: min(1000px, 94vw); padding: 22px 32px 26px; text-align: center; background: rgb(11 10 16 / .93); border: 3px solid var(--text); }
-h1 { font-size: clamp(60px, 9vw, 104px); line-height: .72; font-weight: 400; color: var(--red); text-shadow: 4px 4px 0 #5a0610; padding-top: 8px; }
-h2 { font-size: 26px; font-weight: 400; margin-bottom: 8px; color: var(--red); }
-#notice { min-height: 1.2em; margin: 12px 0 8px; color: #ffd23f; }
-button { font: inherit; color: var(--text); background: #24212f; border: 2px solid var(--line); padding: 5px 14px; cursor: pointer; }
-button:hover { background: var(--text); color: var(--panel); border-color: var(--text); }
+/* ---------- Materials: the pixel frames everything is built from (assets/ui-*.png, three screen pixels per dot) ---------- */
+/* Steel plate, screwed down in the corners */
+.plate, #gardenbody, #gardenguns, #gardenswap, #gardenitems { border: 15px solid transparent; border-image: url("assets/ui-plate.png") 10 fill / 30px stretch; image-rendering: pixelated; }
+.plate { padding: 4px 8px 6px; }
+/* A hole in the plate, for pictures and things you type in */
+.cards canvas, #minimap, #seed, #entrypicture, .gunrow canvas, .crate canvas, .item canvas { border: 6px solid transparent; border-image: url("assets/ui-slot.png") 3 fill / 9px stretch; background: #17111e content-box; }
+/* Keys: everything you can press */
+button, kbd { --key: url("assets/ui-key-steel.png"); font: inherit; color: var(--text); background: none; border: 6px solid transparent; border-bottom-width: 12px; border-image: var(--key) 4 4 6 4 fill / 12px 12px 18px stretch; image-rendering: pixelated; }
+button { padding: 1px 10px; cursor: pointer; }
+button:hover { --key: url("assets/ui-key-petal.png"); color: var(--ink); }
+button:active:not(:disabled) { translate: 0 3px; }
 button:disabled { opacity: .6; cursor: default; }
+kbd { display: inline-block; min-width: 2.2em; border-width: 3px 6px 9px; text-align: center; }
+.go, #resume, #play, .cards .fight, #tabs [aria-selected="true"], .waiting { --key: url("assets/ui-key-yolk.png"); color: var(--ink); }
+/* Masking tape and paper: what the children stuck on */
+.tape, #toast span { width: fit-content; padding: 2px 16px 4px; font: 21px/1.05 var(--funny); color: var(--pencil); border-image: url("assets/ui-tape.png") 0 4 fill / 0 12px stretch; image-rendering: pixelated; }
+.explain:not(.empty) { color: var(--pencil); border-image: url("assets/ui-paper.png") 1 3 5 1 fill / 3px 9px 15px 3px round stretch; image-rendering: pixelated; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
-#play { font-size: 40px; line-height: 1; padding: 10px 70px 12px; background: var(--red); border-color: var(--red); color: #14060a; }
-#play:hover { background: var(--text); border-color: var(--text); }
-.columns { display: grid; grid-template-columns: 1.25fr 1fr .9fr; gap: 30px; margin-top: 20px; text-align: left; }
-dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; align-items: center; }
-dt { white-space: nowrap; }
-.tip { margin-top: 14px; color: var(--quiet); }
-#minimap { width: 100%; aspect-ratio: 1; display: block; border: 2px solid var(--line); background: #4a0f12; }
-#seedform { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-#seed { flex: 1 1 100%; min-width: 0; font: inherit; color: var(--text); padding: 5px 8px; border: 2px solid var(--line); background: var(--panel); }
-label { display: block; margin-bottom: 14px; }
-input[type=range] { display: block; width: 100%; margin-top: 4px; accent-color: var(--red); }
-@media (max-width: 760px) { .columns { grid-template-columns: 1fr; } }
+h1, h2, h3 { font-weight: 700; }
+h2 { font-size: 24px; line-height: 1; margin-bottom: 8px; color: var(--yolk); }
 
-/* In-game display */
-#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 2px 2px 0 #000; user-select: none; font-size: 24px; }
+/* ---------- Menu ---------- */
+#menu { position: fixed; inset: 0; overflow: auto; background: linear-gradient(90deg, rgb(17 12 22 / .82), rgb(17 12 22 / .15) 46%, rgb(17 12 22 / .15) 66%, rgb(17 12 22 / .6)); }
+#menu[data-tab]:not([data-tab="play"]) { background: rgb(17 12 22 / .72); }
+#menu main { zoom: var(--ui); position: relative; min-height: calc(100vh / var(--ui)); padding: 0 40px 34px; }
+#menu header { position: relative; display: flex; justify-content: space-between; align-items: flex-end; height: 142px; margin: 0 -40px 24px; padding: 0 40px 0 34px; }
+/* the girder the menu hangs from */
+#menu header::before { content: ""; position: absolute; left: -30px; right: -30px; top: 62px; height: 66px; border: 15px solid transparent; border-image: url("assets/ui-plate.png") 10 fill / 30px stretch; image-rendering: pixelated; }
+h1 { position: relative; font: 400 74px/64px var(--titles); color: var(--text); letter-spacing: -.02em; text-shadow: 3px 0 #110c16, -3px 0 #110c16, 0 -3px #110c16, 0 3px #e2323c, 0 6px #96141f, 3px 9px #110c16, -3px 9px #110c16, 0 12px #110c16; }
+h1 span { display: block; white-space: nowrap; } h1 span + span { margin-left: 34px; }
+h1 i { display: inline-block; font-style: normal; }
+h1 .daisy { width: 66px; height: 66px; margin: -8px -2px 0 -20px; vertical-align: -12px; background: var(--daisy) center / 100%; image-rendering: pixelated; }
+/* the last letter has come off one of its screws */
+h1 .loose { transform-origin: 14% 12%; transform: rotate(24deg); animation: loose 3.2s ease-in-out infinite; } @keyframes loose { 0%, 100% { transform: rotate(20deg); } 50% { transform: rotate(29deg); } }
+#tabs { position: relative; display: flex; gap: 6px; padding-bottom: 21px; }
+#tabs button { min-width: 128px; font-size: 25px; font-weight: 700; line-height: 1.15; padding: 1px 16px; }
+#notice { position: relative; color: var(--yolk); text-align: center; } #notice:not(:empty) { margin-bottom: 12px; padding: 6px; background: var(--ink); }
+#version { position: absolute; right: 40px; bottom: 10px; font: 15px/1 var(--hud); color: var(--quiet); }
+.split { display: grid; grid-template-columns: 1.7fr 1fr; gap: 18px; max-width: 1240px; margin: 0 auto; align-items: start; }
+
+/* Play: your character stands in the middle (drawn by main.js, in the arena itself) */
+#tab-play { display: flex; justify-content: space-between; align-items: flex-start; }
+#modes { width: 440px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #modes > :not(#practice, #friends) { grid-column: 1 / -1; }
+#modes button { position: relative; text-align: left; padding: 4px 12px; overflow: hidden; }
+#modes b { display: block; font-size: 27px; line-height: 1; } #modes button span { font-size: 18px; line-height: 1.1; }
+#modes canvas { display: block; width: calc(100% + 16px); margin: 7px -8px 0; image-rendering: pixelated; }
+#poster { aspect-ratio: 172 / 45; object-fit: cover; object-position: 50% 78%; } #modes #versus { padding-bottom: 6px; } #modes :is(#practice, #friends) { display: flex; flex-direction: column; } #modes :is(#postcard, #groupphoto) { margin-top: auto; aspect-ratio: 86 / 40; } #modes :is(#practice, #friends) span { margin-bottom: 7px; }
+#modes #play b { font: 400 32px/1.1 var(--titles); letter-spacing: -.02em; text-transform: uppercase; }
+#best { position: absolute; right: 14px; bottom: 12px; padding: 3px 10px; font: 20px/1.1 var(--hud); color: var(--text); background: var(--ink); } #best:empty { display: none; }
+#modes #resume { text-align: center; font: 400 34px/1.2 var(--titles); padding: 6px; } #modes:has(#resume:not([hidden])) #play:not(:hover) { --key: url("assets/ui-key-steel.png"); color: var(--text); }
+#modes:has(:is(#resume, #result):not([hidden])) :is(#postcard, #groupphoto, .tape) { display: none; } #modes:has(:is(#resume, #result):not([hidden])) #poster { aspect-ratio: 172 / 36; } /* make room */
+#modes .tape { rotate: -1deg; margin-left: 6px; }
+#result { padding: 10px 16px 14px; font: 23px/1.1 var(--funny); color: var(--pencil); border-image: url("assets/ui-paper.png") 1 3 5 1 fill / 3px 9px 15px 3px round stretch; image-rendering: pixelated; } #result b { font: 400 30px/1.15 var(--titles); color: #a5121c; }
+#mapplate { width: 296px; }
+#versusplate { width: 296px; } #versusplate > * + * { margin-top: 7px; } #versusplate button { font-weight: 700; } #versusplate > button { display: block; width: 100%; } #startversus { font-size: 25px; } #versusplate label { display: block; }
+#versusrules { font-size: 17px; line-height: 1.1; color: var(--quiet); }
+.choice { display: flex; gap: 4px; } .choice button { flex: 1; padding: 1px 0; } .choice [aria-pressed="true"] { --key: url("assets/ui-key-yolk.png"); color: var(--ink); }
+#teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #teams ul { list-style: none; padding: 0 0 0 9px; border-left: 6px solid var(--own); } #teams li { line-height: 1.25; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #teams .bot { font-weight: 500; color: var(--quiet); } #teams .team { color: var(--own); filter: brightness(1.25); }
+#minimap { width: 100%; aspect-ratio: 1; display: block; }
+#seedform { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; } #seedform button { flex: 1; font-weight: 700; }
+#seed { flex: 1 1 100%; min-width: 0; font: 19px/1.2 var(--hud); color: var(--text); padding: 2px 4px; }
+
+/* Playing with friends: takes the map's place */
+#friendsplate { width: 296px; } #outside, #inside, #joinform { display: flex; flex-direction: column; gap: 8px; } #joinform { margin: 8px 0; }
+#people:has(li:nth-child(5)) { display: grid; grid-template-columns: 1fr 1fr; } #friendsplate button { font-weight: 700; } #inside { gap: 6px; } #startroom, #versusroom { padding-block: 1px; } #hostroom { font-size: 25px; } #startroom, #versusroom { font-size: 21px; }
+#friendsplate input { display: block; width: 100%; font: 22px/1.2 var(--hud); color: var(--text); padding: 2px 4px; border: 6px solid transparent; border-image: url("assets/ui-slot.png") 3 fill / 9px stretch; background: none; image-rendering: pixelated; }
+#friendsplate input::placeholder { color: #6d647e; } #roomcode { text-transform: uppercase; letter-spacing: .3em; }
+#thecode { display: block; padding: 4px 0 8px .22em; text-align: center; font: 400 48px/1 var(--titles); letter-spacing: .22em; color: var(--yolk); border-image: url("assets/ui-slot.png") 3 fill / 9px stretch; user-select: text; image-rendering: pixelated; }
+#codehelp { font-size: 17px; line-height: 1.05; color: var(--quiet); }
+#people { list-style: none; padding: 0; } #people li { display: flex; align-items: center; gap: 9px; height: 31px; font-weight: 700; } #people li::before { content: ""; width: 15px; height: 15px; background: var(--own); box-shadow: 0 0 0 3px var(--ink); margin-left: 3px; }
+#people small { font: 16px/1 var(--hud); color: var(--quiet); } #people .free { font-weight: 500; color: #7d7490; } #people .free::before { background: #3b3547; }
+#friendsnote { margin-top: 8px; line-height: 1.1; color: var(--yolk); } #friendsnote:empty { display: none; }
+
+/* Sliders: a bar of blocks with a daisy to drag. --at (0 to 1) is set by main.js. */
+.slider { display: grid; grid-template-columns: 1fr auto; align-items: end; margin-bottom: 9px; }
+.slider output { font: 19px/1.2 var(--hud); color: var(--yolk); }
+input[type=range] {
+  --thumb: 33px; --daisy: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'><path fill='%2314060a' d='M4 0h3v1h-3zM2 1h2v1h-2zM7 1h2v1h-2zM1 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM1 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM10 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1zM1 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM2 9h2v1h-2zM7 9h2v1h-2zM4 10h3v1h-3z'/><path fill='%23f4efe4' d='M4 1h3v1h-3zM2 2h2v1h-2zM5 2h1v1h-1zM7 2h2v1h-2zM2 3h3v1h-3zM6 3h3v1h-3zM1 4h1v1h-1zM3 4h1v1h-1zM7 4h1v1h-1zM9 4h1v1h-1zM1 5h2v1h-2zM8 5h2v1h-2zM1 6h1v1h-1zM3 6h1v1h-1zM7 6h1v1h-1zM9 6h1v1h-1zM2 7h3v1h-3zM6 7h3v1h-3zM2 8h2v1h-2zM5 8h1v1h-1zM7 8h2v1h-2zM4 9h3v1h-3z'/><path fill='%23b9a9c4' d='M5 3h1v1h-1zM3 5h1v1h-1zM7 5h1v1h-1zM5 7h1v1h-1z'/><path fill='%23ffc21a' d='M4 4h3v1h-3zM4 5h3v1h-3zM4 6h3v1h-3z'/></svg>");
+  -webkit-appearance: none; appearance: none; grid-column: 1 / -1; width: 100%; height: var(--thumb); margin: 3px 0 0; cursor: grab;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 8px, var(--ink) 8px 10px) 2px 50% / calc(100% - 4px) 12px no-repeat,
+    linear-gradient(#ffe27a 0 3px, var(--yolk) 3px 9px, #d08a0c 9px) 2px 50% / calc((100% - var(--thumb)) * var(--at, .5) + var(--thumb) / 2) 12px no-repeat,
+    linear-gradient(#17111e, #17111e) 50% / calc(100% - 4px) 12px no-repeat,
+    linear-gradient(var(--line), var(--line)) 50% / 100% 16px no-repeat;
+}
+input[type=range]:active { cursor: grabbing; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: var(--thumb); background: var(--daisy) center / 100%; }
+input[type=range]::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; border-radius: 0; background: var(--daisy) center / 100%; }
+input[type=range]::-moz-range-track { background: none; }
+input[type=range]:is(:hover, :focus-visible) { --daisy: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'><path fill='%2314060a' d='M4 0h3v1h-3zM2 1h2v1h-2zM7 1h2v1h-2zM1 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM1 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM10 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1zM1 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM2 9h2v1h-2zM7 9h2v1h-2zM4 10h3v1h-3z'/><path fill='%23ffffff' d='M4 1h3v1h-3zM2 2h2v1h-2zM5 2h1v1h-1zM7 2h2v1h-2zM2 3h3v1h-3zM6 3h3v1h-3zM1 4h1v1h-1zM3 4h1v1h-1zM7 4h1v1h-1zM9 4h1v1h-1zM1 5h2v1h-2zM8 5h2v1h-2zM1 6h1v1h-1zM3 6h1v1h-1zM7 6h1v1h-1zM9 6h1v1h-1zM2 7h3v1h-3zM6 7h3v1h-3zM2 8h2v1h-2zM5 8h1v1h-1zM7 8h2v1h-2zM4 9h3v1h-3z'/><path fill='%23b9a9c4' d='M5 3h1v1h-1zM3 5h1v1h-1zM7 5h1v1h-1zM5 7h1v1h-1z'/><path fill='%23ff2e2e' d='M4 4h3v1h-3zM4 5h3v1h-3zM4 6h3v1h-3z'/></svg>"); }
+/* A switch: a hole in the plate with a daisy in it when it's on */
+.switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 9px; line-height: 1.05; cursor: pointer; }
+.switch small { display: block; font-size: 15px; line-height: 1; color: var(--quiet); }
+input[type=checkbox] { -webkit-appearance: none; appearance: none; flex: none; box-sizing: border-box; width: 39px; height: 39px; margin: 0; cursor: pointer; border: 6px solid transparent; border-image: url("assets/ui-slot.png") 3 fill / 9px stretch; image-rendering: pixelated; }
+input[type=checkbox]:checked::before { content: ""; display: block; width: 27px; height: 27px; background: var(--daisy) center / 100%; }
+.switch:hover input { filter: brightness(1.35); }
+
+/* Controls */
+#tab-options .split { grid-template-columns: 1.9fr 1fr; }
+#tab-options .slider { margin-bottom: 4px; } #tab-options input[type=range] { --thumb: 27px; margin-top: 0; } #tab-options .switch { margin: 5px 0 6px; }
+#binds { columns: 2; column-gap: 26px; }
+.bind { break-inside: avoid; display: grid; grid-template-columns: 1fr 112px 74px; gap: 5px; align-items: center; margin-bottom: 5px; line-height: 1.05; }
+.bind small { display: block; font-size: 15px; line-height: 1; color: var(--quiet); }
+.bind button { padding: 0 2px; font: 16px/1.3 var(--hud); white-space: nowrap; overflow: hidden; }
+.bind .empty { opacity: .55; } .bind .missing { --key: url("assets/ui-key-red.png"); }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 24px; } .foot button { flex: none; }
+#bindnote { min-height: 1.3em; margin: 6px 0; color: var(--yolk); }
+
+/* The Index. The children named the enemies, so those are on tape. Nobody dared to name the bosses. */
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .cards + h2 { margin-top: 10px; }
+#bosscards { grid-template-columns: 1fr 1fr; } #bosscards > div { display: grid; grid-template-columns: 1fr auto; gap: 6px; } #bosscards .fight { white-space: normal; width: 84px; }
+.cards button { width: 100%; padding: 0; } .cards canvas { width: 100%; display: block; aspect-ratio: 130 / 62; image-rendering: pixelated; }
+#bosscards canvas { aspect-ratio: 130 / 46; }
+.cards b, .cards small { display: block; } .cards b { line-height: 1.15; } .cards small { font: 16px/1.1 var(--hud); color: var(--quiet); }
+#enemycards b { width: fit-content; max-width: 108%; margin: -13px auto 1px; padding: 0 12px 1px; position: relative; font: 19px/1.05 var(--funny); color: var(--pencil); white-space: nowrap; border-image: url("assets/ui-tape.png") 0 4 fill / 0 9px stretch; }
+#enemycards > :nth-child(odd) b { rotate: -2deg; } #enemycards > :nth-child(3n) b { rotate: 1.5deg; }
+#bosscards b { font: 700 17px/1.3 var(--boss); }
+.cards button:hover small, .cards [aria-pressed="true"] small { color: inherit; } .cards button[aria-pressed="true"]:not(:hover) { --key: url("assets/ui-key-yolk.png"); color: var(--ink); }
+.cards .locked canvas { filter: brightness(.8); }
+.cards .fight { width: auto; font-weight: 700; padding: 3px 10px; line-height: 1; } .cards .fight:not(:hover, :disabled) { --key: url("assets/ui-key-red.png"); color: #fff; } .cards .fight:disabled { --key: url("assets/ui-key-steel.png"); color: var(--quiet); }
+#entry > :not(canvas) { margin-top: 9px; }
+#entrypicture { width: 100%; display: block; aspect-ratio: 190 / 106; image-rendering: pixelated; }
+#entry h3 { width: fit-content; padding: 1px 18px 3px; font: 30px/1 var(--funny); color: var(--pencil); rotate: -1.5deg; margin: -22px 0 0 -4px; position: relative; border-image: url("assets/ui-tape.png") 0 4 fill / 0 12px stretch; }
+#entry[data-kind="boss"] h3 { rotate: none; margin: 10px 0 0; padding: 0; border-image: none; font: 700 27px/1 var(--boss); letter-spacing: .04em; color: var(--text); }
+#entryline { font: 22px/1 var(--funny); color: var(--yolk); }
+#entryfacts { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 1px 12px; } #entryfacts dt { color: var(--quiet); } #entryfacts dd { margin: 0; font-family: var(--hud); }
+#entrytext { font-size: 18px; line-height: 1.12; } #entrytext p + p { margin-top: 6px; }
+
+/* The Wardrobe */
+#t-wardrobe small { margin-left: 8px; padding: 0 7px; font: 17px/1.2 var(--funny); background: var(--scarf); color: #fff; vertical-align: middle; }
+#racks { display: flex; gap: 6px; margin-bottom: 8px; } #racks button { flex: 1; white-space: nowrap; padding: 1px 4px; font-size: 22px; font-weight: 700; line-height: 1.15; } #racks small { margin-left: 8px; font: 17px/1 var(--hud); opacity: .75; }
+#racks [aria-pressed="true"] { --key: url("assets/ui-key-yolk.png"); color: var(--ink); } #racks .new::after { content: "new"; margin-left: 8px; padding: 0 6px; font: 17px/1.2 var(--funny); background: var(--scarf); color: #fff; }
+#outfits { gap: 6px; } #outfits canvas { aspect-ratio: 100 / 46; border-width: 4px; } #outfits b { white-space: nowrap; overflow: hidden; }
+#outfits .locked canvas { filter: grayscale(.7) brightness(.8); } #outfits .secret canvas, .secret #outfitpicture { filter: brightness(0); }
+#outfits button.on:not(:hover) { --key: url("assets/ui-key-leaf.png"); color: var(--ink); } #outfits button.on small { color: inherit; } #outfits button[aria-pressed="true"] { outline: 3px solid var(--yolk); outline-offset: -2px; }
+#outfits button[aria-pressed="true"]:not(.on, :hover) { --key: url("assets/ui-key-steel.png"); color: var(--text); } #outfits button[aria-pressed="true"]:not(.on, :hover) small { color: var(--quiet); }
+#outfit > :not(canvas) { margin-top: 8px; } #outfitpicture { width: 100%; display: block; aspect-ratio: 190 / 142; border: 6px solid transparent; border-image: url("assets/ui-slot.png") 3 fill / 9px stretch; background: #17111e content-box; image-rendering: pixelated; cursor: grab; touch-action: none; } #outfitpicture:active { cursor: grabbing; }
+#outfit h3 { position: relative; width: fit-content; margin: -22px 0 0 -4px; padding: 1px 18px 3px; font: 30px/1 var(--funny); color: var(--pencil); rotate: -1.5deg; border-image: url("assets/ui-tape.png") 0 4 fill / 0 12px stretch; }
+#outfitline { font: 22px/1 var(--funny); color: var(--yolk); } #outfitstate { margin-right: 6px; } #outfitstate::after { content: ":"; } #outfitnote { font-size: 17px; line-height: 1.1; color: var(--quiet); }
+#outfitbar { height: 16px; background: var(--ink); box-shadow: 0 0 0 3px var(--line); margin: 10px 3px 0; } #outfitbar i { display: block; height: 100%; background: var(--leaf); transform-origin: left; }
+
+/* ---------- In-game display ---------- */
+#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 2px 2px 0 #000; user-select: none; font: 19px/1.2 var(--hud); perspective: 900px; }
+.corner, #boss, #speedo, #speedwarning, #toast, #subtitle, #prompt { zoom: var(--ui); }
+/* The player's own setting (--see, 0 to 1). The crosshair, hit marks and the warnings of where you're hit from always stay clear. */
+.corner, #boss, #speedo { opacity: var(--see); } #speedwarning, #toast { filter: opacity(var(--see)); }
 .corner { position: absolute; }
-.label { display: block; color: #d6d1e2; }
-.top-left { top: 16px; left: 22px; } .top-left b { font-weight: 400; font-size: 46px; line-height: .8; display: block; margin-bottom: 6px; }
-.top-right { top: 16px; right: 22px; text-align: right; } .top-right small { display: block; margin-top: 8px; font-size: 20px; } .top-right kbd { text-shadow: none; }
-.bottom-left { bottom: 18px; left: 22px; padding: 10px 14px; background: rgb(0 0 0 / .55); border: 2px solid var(--text); }
-.bottom-right { bottom: 18px; right: 22px; text-align: right; padding: 10px 14px; background: rgb(0 0 0 / .55); border: 2px solid var(--text); }
-#speed { font-size: 40px; line-height: .9; color: var(--blue); }
-#health { position: relative; width: 250px; height: 32px; margin: 2px 0 8px; background: #3a0b10; overflow: hidden; }
-#health i { position: absolute; inset: 0; background: var(--red); transform-origin: left; }
-#health.low { animation: blink .4s steps(2) infinite; } @keyframes blink { 50% { opacity: .5; } }
-#health b { position: relative; font-weight: 400; font-size: 32px; line-height: 32px; padding-left: 8px; }
-#ammo { font-size: 58px; line-height: .8; } #ammo small { font-size: 28px; }
-#guns { list-style: none; padding: 0; margin-top: 8px; } #guns li { color: #b9b4c8; } #guns li.on { color: var(--blue); }
+/* the wave, and how far it is to the next Garden (leaf) and boss (red) */
+.top-left { top: 14px; left: 22px; } #wave { display: block; font: 400 62px/.95 var(--titles); text-shadow: 0 3px #e2323c, 0 5px #96141f, 3px 8px 0 #110c16; }
+#track { list-style: none; display: flex; gap: 3px; padding: 0; margin: 10px 0 5px; }
+#track li { width: 12px; height: 12px; background: #4b455a; box-shadow: 0 0 0 2px var(--ink); } #track .garden { background: #3f6a22; } #track .boss { width: 18px; background: #7a1a22; }
+#track .past { background: var(--text); } #track .garden.past { background: var(--leaf); } #track .now { background: var(--yolk); }
+#left { display: block; min-height: 1.2em; color: var(--yolk); font-size: 21px; } .count { display: block; } .count b { font-weight: 400; font-size: 24px; }
+.top-right { top: 16px; right: 22px; text-align: right; } .top-right small { display: block; margin-top: 6px; font-size: 16px; } .top-right kbd { text-shadow: none; }
+/* health and guns hang in the corners like a visor, and lag behind when you turn (--sx and --sy, set by main.js) */
+.bottom-left { bottom: 20px; left: 26px; transform-origin: 0 100%; transform: rotateY(17deg) rotateZ(-1.5deg); translate: var(--sx, 0) var(--sy, 0); }
+.bottom-right { bottom: 20px; right: 26px; width: 326px; transform-origin: 100% 100%; transform: rotateY(-17deg) rotateZ(1.5deg) scale(.9); translate: var(--sx, 0) var(--sy, 0); }
+#health { position: relative; display: flex; align-items: center; height: 92px; width: 306px; margin-top: 38px; padding-left: 146px; border-image: url("assets/ui-plate.png") 10 fill / 30px stretch; image-rendering: pixelated; }
+#daisy, #dial { display: block; image-rendering: pixelated; } #daisy { position: absolute; left: -6px; bottom: -8px; width: 144px; height: 144px; }
+#healthnow { font: 400 60px/1 var(--hud); } #healthmax { margin-left: 5px; color: var(--quiet); }
+#healthnote { position: absolute; left: 148px; bottom: 100%; margin-bottom: 4px; font-size: 22px; color: var(--red); }
+#health[data-state="hurt"] #healthnow { color: var(--yolk); } #health[data-state="low"] #healthnow { color: var(--red); } #health.burning #healthnote { color: #ff9a3d; }
+#health[data-state="low"] #healthnow { animation: blink .8s steps(2) infinite; } @keyframes blink { 50% { opacity: .5; } }
+/* the gun in your hands, its rounds, and everything you carry */
+.bottom-right { padding: 14px 20px 18px; border-image: url("assets/ui-plate.png") 10 fill / 30px stretch; image-rendering: pixelated; }
+#ammo { display: flex; justify-content: space-between; align-items: center; height: 66px; } #gunpicture { image-rendering: pixelated; }
+#rounds { font-size: 54px; line-height: 1; text-align: right; white-space: nowrap; } #rounds small { font-size: 21px; color: var(--quiet); } #rounds.busy { font-size: 24px; color: var(--quiet); } #rounds.low { color: var(--red); }
+#gunname { display: block; font-weight: 400; font-size: 17px; line-height: 1; }
+/* one mark per round. --all: how many fit, --now: how many are left */
+#clip { --one: min(26px, calc(286px / var(--all, 1))); position: relative; height: 15px; width: calc(var(--one) * var(--all, 1)); margin: 5px 0 9px auto; background: repeating-linear-gradient(90deg, #110c16 0 calc(var(--one) - 2px), transparent 0 var(--one)); }
+#clip i { position: absolute; right: 0; top: 0; bottom: 0; width: calc(100% * var(--now, 1)); background: repeating-linear-gradient(270deg, transparent 0 2px, var(--yolk) 0 var(--one)); } #clip.air i { background: repeating-linear-gradient(270deg, transparent 0 2px, var(--blue) 0 var(--one)); } #clip.busy i { background: var(--quiet); }
+#guns { list-style: none; padding: 0; display: flex; gap: 5px; } #guns li { flex: 1; min-width: 0; padding: 3px 5px 4px; background: #110c16; color: var(--quiet); font-size: 15px; line-height: 1.1; white-space: nowrap; overflow: hidden; } #guns canvas { display: block; width: 100%; height: 25px; object-fit: contain; image-rendering: pixelated; opacity: .55; }
+#guns li.on { background: var(--yolk); color: var(--ink); text-shadow: none; } #guns li.on canvas { filter: brightness(0); opacity: 1; }
+/* the speedometer */
+#speedo { position: absolute; left: 50%; bottom: 14px; width: 160px; height: 144px; margin-left: -80px; } #speedo::before { content: ""; position: absolute; left: 0; top: 0; width: 160px; height: 160px; border-radius: 50%; background: rgb(17 12 22 / .85); clip-path: inset(0 0 16px); }
+#dial { position: relative; width: 160px; height: 144px; } #speedo div { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; }
+#speed { display: block; font-weight: 400; font-size: 34px; line-height: .9; } #speedo span { font-size: 16px; line-height: 1; color: var(--quiet); }
+#speedo.toofast #speed { color: var(--red); } #speedo.lit::before { background: rgb(190 10 20 / .6); } #speedo.lit #speed { color: #fff; }
+#speedwarning { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%); padding: 0 14px 3px; white-space: nowrap; background: rgb(0 0 0 / .65); font: 52px/1 var(--funny); color: var(--red); text-shadow: 3px 3px 0 #000; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #health[data-state="low"] #healthnow, h1 .loose { animation: none; } #bosslost { transition: none; } }
 #crosshair { --gap: 6px; position: absolute; left: 50%; top: 50%; }
 #crosshair i { position: absolute; width: 3px; height: 9px; margin: -4.5px -1.5px; background: #fff; box-shadow: 0 0 0 1px #000; }
 #crosshair i:nth-child(1) { transform: translateY(calc(-1 * var(--gap) - 4px)); }
 #crosshair i:nth-child(2) { transform: translateY(calc(var(--gap) + 4px)); }
 #crosshair i:nth-child(3) { transform: translateX(calc(-1 * var(--gap) - 4px)) rotate(90deg); }
 #crosshair i:nth-child(4) { transform: translateX(calc(var(--gap) + 4px)) rotate(90deg); }
+/* Aiming: just a dot over the sights. A scope has its own, drawn in js/retro.js. */
+#hud[data-aim="sight"] #crosshair i { width: 5px; height: 5px; margin: -2.5px; background: var(--red); transform: none; } #hud[data-aim="scope"] :is(#crosshair, #speedlines) { visibility: hidden; }
 #hitmark { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; opacity: 0; background: linear-gradient(45deg, transparent 47%, var(--red) 47% 53%, transparent 53%), linear-gradient(-45deg, transparent 47%, var(--red) 47% 53%, transparent 53%); }
-#numbers span { position: absolute; left: 0; top: 0; font-size: 30px; will-change: transform; } #numbers span.crit { color: #ffd23f; font-size: 40px; }
+#numbers span { position: absolute; left: 0; top: 0; font-size: 24px; will-change: transform; } #numbers span.crit { color: #ffd23f; font-size: 32px; }
 #hurt { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 140px 40px #ff2020; }
 #speedlines { position: absolute; inset: 0; opacity: 0; background: repeating-conic-gradient(from 0deg, transparent 0 5deg, rgb(255 255 255 / .55) 5.3deg 5.6deg, transparent 5.9deg 9deg); -webkit-mask: radial-gradient(circle, transparent 55%, #000 100%); mask: radial-gradient(circle, transparent 55%, #000 100%); }
-#banner { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font-size: clamp(80px, 14vw, 180px); line-height: 1; color: var(--red); text-shadow: 6px 6px 0 #000; opacity: 0; }
-#version { margin-top: 14px; color: var(--quiet); }
+#banner { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font: clamp(80px, 14vw, 180px)/1 var(--funny); color: var(--yolk); text-shadow: 0 5px #d0540c, 0 10px #96141f, 6px 16px 0 #110c16; opacity: 0; }
+#toast { position: absolute; left: 0; right: 0; bottom: 232px; text-align: center; opacity: 0; } #toast span { display: inline-block; font-size: 26px; text-shadow: none; rotate: -1deg; } #toast b { font-weight: 400; color: #a5121c; }
+
+/* Waves mode */
+#hud[data-mode="practice"] :is(.waves-only, #boss, #marks), #hud:not([data-mode="practice"]) .practice-only, #hud[data-mode="versus"] :is(.waves-only, #boss), #hud:not([data-mode="versus"]) :is(#match, #feed) { display: none; }
+/* Versus: the score across the top, one flower for everyone still standing, and who got whom */
+#match { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); zoom: var(--ui); opacity: var(--see); display: grid; grid-template-columns: 62px 112px 150px 112px 62px; align-items: center; height: 64px; padding: 0 8px; text-align: center; border-image: url("assets/ui-plate.png") 10 fill / 30px stretch; image-rendering: pixelated; }
+#match b { font: 400 44px/1 var(--titles); } #score0, #pips0 { color: #ff4458; --own: #ff4458; } #score1, #pips1 { color: #7f98ff; --own: #5f7dff; } #matchround { font: 23px/1 var(--funny); color: var(--yolk); }
+#match span { display: flex; gap: 6px; } #pips0 { justify-content: flex-end; } #match span i { width: 20px; height: 20px; background: var(--own); box-shadow: 0 0 0 3px var(--ink); } #match span .gone { background: #3b3547; }
+#feed { position: absolute; right: 22px; top: 92px; list-style: none; padding: 0; text-align: right; zoom: var(--ui); opacity: var(--see); } #feed li { width: fit-content; margin: 0 0 4px auto; padding: 1px 9px 3px; background: rgb(17 12 22 / .85); } #feed b { font-weight: 400; color: var(--own); }
+#title { position: absolute; left: 0; right: 0; top: 20%; text-align: center; opacity: 0; } #title b { display: block; font: 400 clamp(44px, 7.5vw, 160px)/1.1 var(--titles); text-shadow: 0 5px #e2323c, 0 10px #96141f, 5px 16px 0 #110c16; } #title span { display: inline-block; margin-top: 18px; font: 34px/1.1 var(--funny); letter-spacing: 0; color: var(--yolk); }
+/* a boss: heavy steel across the top, with a pale stretch showing what your last hits took off */
+#boss { --hot: #ff7a2a; position: absolute; left: 50%; top: 10px; width: 640px; transform: translateX(-50%); text-align: center; }
+#boss > div { position: relative; height: 40px; border-image: url("assets/ui-plate.png") 10 fill / 21px stretch; image-rendering: pixelated; margin-top: 2px; }
+#boss b { display: block; font: 700 35px/1 var(--boss); color: var(--hot); letter-spacing: .1em; } #boss i { font: 21px/1 var(--funny); color: var(--text); }
+#boss > div::after { content: ""; position: absolute; inset: 11px 13px; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 3px), #110c16 0 10%); }
+#bosslost, #bosshealth { position: absolute; left: 13px; right: 13px; top: 11px; bottom: 11px; transform-origin: left; } #bosslost { background: #fff3c4; transition: transform .5s .25s; } #bosshealth { background: linear-gradient(#ffc83d 0 4px, #ff5a1f 4px 13px, #b52a10 13px); }
+#boss[data-kind="devourer"] { --hot: #9dff3a; } #boss[data-kind="devourer"] #bosshealth { background: linear-gradient(#e6ff8a 0 4px, #86dd36 4px 13px, #3c8414 13px); }
+#boss[data-kind="oopsie"] { --hot: #ff1f3a; } #boss[data-kind="oopsie"] #bosshealth { background: linear-gradient(#ffffff 0 4px, #c9c2cf 4px 13px, #6d6675 13px); } #boss[data-kind="oopsie"] #bosslost { background: #ff1f3a; }
+#hurtfrom { position: absolute; left: 50%; top: 50%; width: 320px; height: 320px; margin: -160px; opacity: 0; background: conic-gradient(from -22deg, var(--red) 0 44deg, transparent 44deg); -webkit-mask: radial-gradient(closest-side, transparent 88%, #000 89%); mask: radial-gradient(closest-side, transparent 88%, #000 89% 100%, transparent); }
+#marks i { position: absolute; left: -11px; top: -22px; width: 0; border: 11px solid transparent; border-top: 16px solid var(--red); filter: drop-shadow(2px 2px 0 #000); }
+#fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .4s; } #fade.on { opacity: 1; }
+#afterglow { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(#ff5a1a, #ffb13d 55%, #ff3a1a); mix-blend-mode: soft-light; }
+#alarm { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 160px 50px #ff2a1a; }
+
+/* The nightmare: black at once and back slowly, white at once and back slower still */
+#fade.slow { transition-duration: 1.6s; } #fade.blackout { opacity: 1; transition: none; }
+#white { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 2.2s ease-in; } #white.on { opacity: 1; transition: none; }
+#hud.film > :not(#subtitle, #hurt) { visibility: hidden; } #hud.dream :is(#track, #mapname) { visibility: hidden; }
+#subtitle { position: absolute; left: 12%; right: 12%; bottom: 250px; text-align: center; font: 34px/1.1 var(--funny); color: #fff; text-shadow: 0 0 3px #000, 3px 3px 0 #000, 5px 0 0 rgb(255 31 58 / .55); }
+#subtitle.loud { font-size: 46px; color: #ff3b50; animation: shiver .09s steps(2) infinite; } @keyframes shiver { 50% { transform: translate(2px, -2px) rotate(-.4deg); } }
+#prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font-size: 26px; color: var(--yolk); text-shadow: 2px 2px 0 #000; white-space: nowrap; } #prompt kbd { text-shadow: none; }
+/* Scenes: black bars top and bottom, the boss's name, and how to skip */
+#hud.scene > :not(#cutscene, #title) { visibility: hidden; } #hud.scene > #title { top: 15%; }
+#cutscene::before, #cutscene::after { content: ""; position: absolute; left: 0; right: 0; height: 11vh; background: #000; transition: transform .35s ease-out; }
+#cutscene::before { top: 0; transform: translateY(-101%); } #cutscene::after { bottom: 0; transform: translateY(101%); } #hud.scene > #cutscene::before, #hud.scene > #cutscene::after { transform: none; }
+#scenename { position: absolute; left: 5vw; bottom: 15vh; margin: 0; } #scenename[hidden] { display: none; }
+#scenename b { display: block; font: 700 clamp(48px, 7.5vw, 150px)/1 var(--boss); letter-spacing: .06em; color: #fff; text-shadow: 0 5px #e2323c, 0 10px #96141f, 5px 16px 0 #110c16; animation: slam .22s ease-in both; }
+#scenename i { display: block; margin-top: 22px; font: clamp(20px, 2.4vw, 46px)/1.1 var(--funny); color: var(--yolk); text-shadow: 2px 2px 0 #000; }
+#skip { position: absolute; z-index: 1; right: 3vw; bottom: 3.6vh; font-size: calc(22px * var(--ui)); color: #cfc8d8; opacity: var(--see); } @keyframes slam { from { opacity: 0; transform: scale(1.7); } }
+@media (prefers-reduced-motion: reduce) { #subtitle.loud, #scenename b { animation: none; } }
+
+/* Friends on the in-game display */
+#crew { list-style: none; padding: 0; width: 210px; margin-top: 10px; }
+#crew li { position: relative; display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; padding: 2px 9px 6px; font-size: 17px; background: rgb(17 12 22 / .85); border-left: 6px solid var(--own); overflow: hidden; }
+#crew b { font-weight: 400; } #crew small { font-size: 16px; color: var(--quiet); white-space: nowrap; } #crew i { position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; background: var(--leaf); transform-origin: left; }
+#crew [data-state="down"] :is(b, small) { color: var(--red); } #crew [data-state="down"] i { background: var(--red); } #crew [data-state="out"] b { color: var(--quiet); }
+#names span { position: absolute; left: 0; top: 0; padding: 0 7px 1px; white-space: nowrap; font-size: calc(17px * var(--ui)); background: rgb(17 12 22 / .7); border-bottom: 3px solid var(--own); opacity: var(--see); }
+#names .down { font-size: calc(21px * var(--ui)); color: #fff; background: var(--scarf); opacity: 1; }
+#help { position: absolute; left: 0; right: 0; bottom: 262px; text-align: center; zoom: var(--ui); } #help span { display: inline-block; padding: 3px 16px 5px; font: 28px/1.1 var(--funny); color: var(--yolk); background: rgb(17 12 22 / .85); }
+#helpbar { width: 260px; height: 14px; margin: 6px auto 0; background: var(--ink); box-shadow: 0 0 0 3px var(--ink); } #helpbar i { display: block; height: 100%; background: var(--leaf); transform-origin: left; }
+
+/* Gadgets on the in-game display */
+#gear { position: relative; list-style: none; padding: 0; width: 210px; margin-bottom: 34px; }
+#gear li { position: relative; display: flex; justify-content: space-between; margin-top: 4px; padding: 2px 9px 5px; font-size: 16px; background: rgb(17 12 22 / .85); overflow: hidden; }
+#gear li i { position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; background: #7a738d; transform-origin: left; } #gear li.on i { background: var(--leaf); }
+#gear b { font-weight: 400; } #gear li.on b { color: var(--leaf); }
+
+/* The Garden */
+#garden { position: fixed; inset: 0; overflow: hidden; user-select: none; }
+#gardenmain { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: grid; gap: 12px; padding: 14px 18px 16px; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 396px; }
+#gardenmain header { position: relative; z-index: 1; grid-column: 1 / -1; display: flex; align-items: center; gap: 22px; }
+#gardenmain h2 { font: 400 51px/1 var(--titles); color: var(--text); text-shadow: 0 3px #5fae2e, 0 6px #2f6b1a, 3px 9px #110c16; margin: 0; white-space: nowrap; }
+#gardenwave { flex: 1; font-size: 20px; text-shadow: 1px 1px 0 #000; }
+#gardengo { font-size: 24px; font-weight: 700; padding: 5px 22px; white-space: nowrap; }
+#gardengo:not(:disabled, :hover) { --key: url("assets/ui-key-leaf.png"); color: var(--ink); } #gardengo:disabled { opacity: 1; --key: url("assets/ui-key-steel.png"); color: var(--quiet); }
+#gardengo:not(:disabled) { animation: gardengo 1s steps(2) infinite; } #gardengo:not(:disabled):hover { animation: none; } @keyframes gardengo { 50% { filter: brightness(1.25); } }
+#gardenbody, #gardenguns, #gardenswap, #gardenitems { position: relative; }
+/* moss has grown over everything in here */
+:is(#gardenbody, #gardenguns, #gardenswap, #gardenitems)::before { content: ""; position: absolute; z-index: 1; left: -9px; right: -9px; top: -15px; height: 30px; background: url("assets/ui-moss.png") 0 0 / 144px 30px repeat-x; image-rendering: pixelated; pointer-events: none; -webkit-mask: linear-gradient(90deg, #000 0 22%, transparent 0 58%, #000 0 84%, transparent 0); mask: linear-gradient(90deg, #000 0 22%, transparent 0 58%, #000 0 84%, transparent 0); }
+:is(#gardenguns, #gardenswap, #gardenitems)::before { -webkit-mask: linear-gradient(90deg, transparent 0 44%, #000 0); mask: linear-gradient(90deg, transparent 0 44%, #000 0); }
+#gardenguns, #gardenitems { padding: 0 6px; }
+#gardenbody { border-image-source: url("assets/ui-frame.png"); }
+#gardenmain h3 { font-size: 21px; font-weight: 700; line-height: 1; }
+#gardenguns > h3, #gardenitems > h3 { color: var(--leaf); margin-bottom: 8px; }
+#gardenmain button:disabled { cursor: default; } #gardenmain :is(.mods, #itemlist) button:disabled:hover { --key: url("assets/ui-key-steel.png"); color: var(--text); }
+/* the window with your character */
+#gardenbody { box-shadow: 0 0 0 3000px rgb(17 12 22 / .78); cursor: grab; touch-action: none; } #gardenbody:active { cursor: grabbing; }
+#gardenbody .ready { position: absolute; left: 0; top: 0; z-index: 1; padding: 1px 14px 3px; font-size: 26px; pointer-events: none; } /* over a friend who is done */
+#spots { position: absolute; inset: -15px; pointer-events: none; transition: opacity .2s; }
+/* body parts: plant labels, pointing at what they name */
+.spot, .spot:hover { position: absolute; left: 0; top: 0; padding: 0; border: 0; border-image: none; pointer-events: auto; white-space: nowrap; }
+.spot > span:first-of-type { display: inline-block; padding: 1px 12px 2px 20px; background: var(--text); color: var(--pencil); font-weight: 700; transform: translate(0, -50%); clip-path: polygon(0 50%, 12px 0, 100% 0, 100% 100%, 12px 100%); }
+.spot.left > span:first-of-type { padding: 1px 20px 2px 12px; transform: translate(-100%, -50%); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); }
+.spot > i { position: absolute; left: 0; top: 0; height: 3px; background: var(--text); transform-origin: 0 50%; opacity: .7; pointer-events: none; }
+.spot > i::after { content: ""; position: absolute; right: -5px; top: -4px; width: 11px; height: 11px; background: var(--leaf); border: 2px solid var(--ink); }
+.spot.behind > i { opacity: .25; }
+.spot .pips { position: absolute; left: 12px; top: 18px; color: var(--text); } .spot.left .pips { left: auto; right: calc(100% + 12px); }
+.spot:hover > span:first-of-type, .spot[aria-pressed="true"] > span:first-of-type { background: var(--leaf); color: var(--ink); }
+.spot:hover > i, .spot[aria-pressed="true"] > i { background: var(--leaf); opacity: 1; }
+.spot.full, .done .spot { opacity: .4; pointer-events: none; } .done .spot.taken { opacity: 1; }
+#spots.quiet .spot:not([aria-pressed="true"]):not(:hover) > i { opacity: .12; }
+.pips { display: inline-flex; gap: 3px; } .pips i { width: 9px; height: 9px; border: 2px solid currentColor; opacity: .85; } .pips i.on { background: currentColor; }
+/* the words, numbers and Confirm: a seed packet */
+.explain:not(.empty) { padding: 6px 16px 16px; } .explain h3 { color: #a5121c; margin-bottom: 3px; } .explain p { font-size: 17px; line-height: 1.12; } .explain.empty p { color: var(--quiet); }
+.explain dl { display: grid; grid-template-columns: 1fr auto; gap: 0 14px; margin: 4px 0; font: 16px/1.25 var(--hud); } .explain dt { color: #6a5f50; } .explain dd { margin: 0; white-space: nowrap; } .explain dd b { color: #2c6b10; font-weight: 400; } .explain dd i { font-style: normal; color: #766a58; }
+.explain .confirm { width: 100%; border-width: 4px 6px 9px; border-image-width: 8px 8px 12px; font-weight: 700; font-size: 19px; line-height: 1.1; padding: 0; color: var(--ink); } .explain .confirm:not(:hover) { --key: url("assets/ui-key-leaf.png"); }
+.installed { display: block; text-align: center; color: #2c6b10; }
+#gardenbody .explain { position: absolute; left: 6px; bottom: 6px; width: 310px; cursor: default; } #gardenbody .explain.empty { width: auto; padding: 5px 14px; background: var(--ink); }
+#garden.working .confirm { visibility: hidden; }
+/* the armory */
+#gardenguns { display: flex; flex-direction: column; min-height: 0; } #gunlist { flex: 0 0 auto; display: flex; flex-direction: column; gap: 5px; }
+.gunrow { display: grid; grid-template-columns: 42% 1fr; gap: 6px; }
+.gunrow canvas, .item canvas { display: block; width: 100%; image-rendering: pixelated; } .gunrow canvas { height: 100%; object-fit: contain; cursor: pointer; } .gunrow:has([aria-pressed="true"], .taken) canvas { outline: 3px solid var(--leaf); outline-offset: -3px; }
+.mods { display: flex; flex-direction: column; justify-content: center; gap: 2px; } .mods b { font-size: 15px; line-height: 1; color: var(--quiet); }
+.mods button { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 5px; border-width: 3px 6px 8px; border-image-width: 8px 8px 12px; font-weight: 700; font-size: 17px; line-height: 1; text-align: left; }
+#gardenmain :is(.mods button, .item, .crate)[aria-pressed="true"], #gardenmain :is(.mods button, .item, .crate).taken:disabled { --key: url("assets/ui-key-leaf.png"); color: var(--ink); opacity: 1; }
+#gardenguns .explain { margin-top: auto; } #gardenguns .explain h3 { font-size: 20px; }
+.done :is(.mods button, .item, .crate):disabled:not(.taken) { opacity: .4; }
+/* the special items, on their shelf */
+#gardenitems { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 0 14px; } #gardenitems > h3 { grid-column: 1 / -1; }
+#itemlist { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 7px; }
+.item { position: relative; display: grid; grid-template-columns: 38% 1fr; gap: 8px; align-items: center; padding: 0 2px; text-align: left; } .item b { display: block; font-size: 18px; line-height: 1; margin-bottom: 3px; } .item small { display: block; font-size: 15px; line-height: 1.05; } .item .pips { position: absolute; left: 8px; bottom: 6px; }
+#gardenitems .explain { align-self: end; } #gardenitems .explain.empty { align-self: center; }
+#gardennote { position: absolute; left: 0; right: 0; bottom: 20px; text-align: center; color: var(--yolk); pointer-events: none; } #gardennote:not(:empty) { background: var(--ink); padding: 6px; z-index: 2; }
+/* the shutter */
+#shutter { position: absolute; inset: 0; transform: translateY(-101%); display: grid; place-items: center; background: linear-gradient(rgb(0 0 0 / .35), transparent 20%, transparent 80%, rgb(0 0 0 / .5)), repeating-linear-gradient(#5d7a4a 0 10px, #4a663a 10px 26px, #2c3f22 26px 30px); border-bottom: 16px solid; border-image: repeating-linear-gradient(-45deg, #f0b020 0 14px, #17131d 14px 28px) 16; }
+#shutter b { font: 400 clamp(30px, 6vw, 84px)/1 var(--titles); color: rgb(12 26 6 / .55); }
+@media (prefers-reduced-motion: reduce) { #gardengo:not(:disabled) { animation: none; } }
+
+/* The Garden: weapons to swap */
+#gardenmain { grid-template-columns: minmax(0, 1fr) 296px 360px; }
+#gardenswap { display: flex; flex-direction: column; min-height: 0; padding: 0 2px; }
+#gardenswap > h3 { color: var(--leaf); margin-bottom: 6px; } #swaplist { display: grid; gap: 2px; }
+.crate { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 10px; padding: 0 4px 0 0; border-width: 3px 6px 8px; border-image-width: 8px 8px 12px; text-align: left; }
+#swaplist canvas { display: block; width: 92px; height: 37px; border-width: 3px; image-rendering: pixelated; }
+.crate small { display: block; font-size: 14px; line-height: 1.1; color: var(--quiet); } .crate b { display: block; font-size: 17px; line-height: 1; } .crate:is([aria-pressed="true"], .taken, :hover:not(:disabled)) small { color: inherit; }
+#gardenswap .explain { margin-top: auto; } #gardenswap .explain:not(.empty) { padding: 4px 14px 12px; } #gardenswap .explain h3 { font-size: 20px; } #gardenswap .explain p { font-size: 16px; line-height: 1.05; }
+#gardenswap .explain dl { font-size: 14px; line-height: 1.15; margin: 3px 0; gap: 0 6px; } #gardenswap .explain dd b { color: inherit; } #gardenswap .explain .asleep { color: #a5121c; }
+
+/* The gardener from Tel Aviv: he stands in the corner (drawn by garden.js), and this is where you press him */
+#gardener, #gardener:hover { position: absolute; z-index: 1; right: -4px; bottom: -8px; width: 104px; height: 122px; padding: 0; border: 0; border-image: none; } #gardener:active:not(:disabled) { translate: none; }
+#gardensays { position: absolute; z-index: 2; right: 96px; bottom: 58px; width: max-content; max-width: 236px; padding: 7px 13px 9px; font: 21px/1 var(--funny); color: var(--pencil); background: var(--text); box-shadow: 0 3px var(--ink), 0 -3px var(--ink), 3px 0 var(--ink), -3px 0 var(--ink); pointer-events: none; }
+#gardensays::after { content: ""; position: absolute; right: -15px; bottom: 12px; border: 9px solid transparent; border-right: 0; border-left: 15px solid var(--text); }
+#gardenbody:has(> .explain:not(.empty)) #gardensays { right: 4px; bottom: 122px; } #gardenbody:has(> .explain:not(.empty)) #gardensays::after { right: 44px; bottom: -14px; border: 9px solid transparent; border-bottom: 0; border-top: 15px solid var(--text); }
+/* What he says in the opening scene */
+#sceneline { position: absolute; left: 10vw; right: 10vw; bottom: 0; height: 11vh; display: grid; place-items: center; z-index: 1; text-align: center; font: calc(34px * var(--ui))/1.1 var(--funny); color: #fff; text-shadow: 0 0 3px #000, 3px 3px 0 #000; }
+#join { position: absolute; z-index: 1; right: 3vw; bottom: 3.6vh; font-size: calc(24px * var(--ui)); font-weight: 700; color: var(--yolk); }

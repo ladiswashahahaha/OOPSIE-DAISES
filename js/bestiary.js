@@ -1,0 +1,213 @@
+// The Index: a page for every enemy and boss, blacked out until you've beaten enough of them.
+import * as THREE from 'three';
+import { KINDS } from './enemies.js';
+import { buildEnemy, poseEnemy } from './enemymodels.js';
+import { BOSSES } from './battle.js';
+import { ENEMY_GOAL, BOSS_GOAL } from './progress.js';
+
+// tease: shown while it is locked, so don't give it away. line, about, does and beat: shown once unlocked.
+// secret: not in the Index at all until it is beaten.
+// eye and look: where the camera is and what it points at. The figures face +z.
+export const ENTRIES = [
+  {
+    kind: 'zoomy', name: KINDS.zoomy.name, seen: 1, eye: [0.4, 1, 2.3], look: [0, 0.62, 0],
+    tease: 'Something small. Something fast. Something already behind you.',
+    line: 'Has places to be. All of them are your face.',
+    about: "Built to deliver parcels. The parcels stopped, the running didn't, and nobody ever taught it to brake.",
+    does: 'Sprints straight at you, crouches for a split second, then pounces.',
+    beat: 'Shoot it early, or sidestep the pounce. It breaks easily.',
+  },
+  {
+    kind: 'shooty', name: KINDS.shooty.name, seen: 3, eye: [0.6, 1.5, 3.7], look: [0, 1.05, 0],
+    tease: 'You will hear it charge up first. That is the polite part.',
+    line: 'Named by the same committee as the others.',
+    about: "A security camera that got tired of only watching. It has excellent aim and no hobbies.",
+    does: 'Keeps its distance and fires bursts of glowing darts.',
+    beat: 'The head opens and glows before a burst. Keep moving sideways and close in.',
+  },
+  {
+    kind: 'shieldy', name: KINDS.shieldy.name, seen: 5, eye: [1.4, 1.8, 4.6], look: [0, 1.25, 0],
+    tease: 'A door. An angry, walking door.',
+    line: 'Very brave, from the front.',
+    about: "Used to guard a door. The door is long gone, so it took the frame along and guards that instead.",
+    does: 'Walks you down behind a shield no bullet gets through, then bashes.',
+    beat: 'It turns slowly. Get behind it and shoot the green weak spot on its back.',
+  },
+  {
+    kind: 'explody', name: KINDS.explody.name, seen: 2, eye: [0.5, 1.3, 3.6], look: [0, 0.85, 0],
+    tease: 'Ticks when it is happy to see you.',
+    line: 'Just wants a hug. Do not accept the hug.',
+    about: "Warm, friendly and full of explosives. It has never had a second date.",
+    does: 'Runs up to you, lights its fuse and blows up.',
+    beat: 'Pop it from afar. The blast hurts other enemies too, so do it in a crowd.',
+  },
+  {
+    kind: 'floaty', name: KINDS.floaty.name, seen: 3, eye: [0.8, 1, 3.6], look: [0, 0.78, 0],
+    tease: 'Look up. No, further up. Too late.',
+    line: 'Watches over you. In the bad way.',
+    about: 'Went up once to see what the sky was like. It has been looking down on everyone ever since.',
+    does: 'Flies in circles above you and drops rings of bullets.',
+    beat: 'Every ring is aimed at where you stood, so step out between two of them. It falls apart quickly once you hit it.',
+  },
+  {
+    kind: 'spinny', name: KINDS.spinny.name, seen: 4, eye: [0.9, 1.7, 4], look: [0, 1.1, 0],
+    tease: 'You are not dizzy. It is.',
+    line: 'Has never once faced its problems. Only passed them.',
+    about: 'It lost its balance years ago and found that three guns made up for it. Please do not ask it for directions.',
+    does: 'Plants its feet and sprays a turning spiral of bullets in every direction.',
+    beat: 'Slide and the bullets pass over your head. Or hit it hard while it winds up.',
+  },
+  {
+    kind: 'splitty', name: KINDS.splitty.name, seen: 6, eye: [1.1, 1.7, 4.5], look: [0, 1.12, 0],
+    tease: 'In two minds about you. Both are bad.',
+    line: 'Its left half thinks this is the right half\'s fault.',
+    about: 'Two halves of one skull that have not agreed on anything since the day they split. Except you.',
+    does: 'Spits a big slow orb that bursts into shards, and every shard bursts again.',
+    beat: 'Shoot the orb down or parry it, and nothing comes out. Dodge it and it bursts beside you.',
+  },
+  {
+    kind: 'seeky', name: KINDS.seeky.name, seen: 7, eye: [1.2, 1.5, 3.9], look: [0, 1, 0],
+    tease: 'It already knows where you are. It is just being polite.',
+    line: 'Undefeated at hide and seek. Nobody plays with it any more.',
+    about: 'Used to find lost luggage. Now it finds you, and it still delivers.',
+    does: 'Launches four homing shots that fan out and then curve in after you.',
+    beat: 'Shoot them down, parry them, lead them into a wall, or sidestep at the last moment. They stop turning when they get close.',
+  },
+  {
+    kind: 'demolisher', boss: true, seen: 10, eye: [10, 24, 62], look: [0, 14, 0],
+    tease: 'The lava is bubbling. Lava should not have shoulders.',
+    about: 'It was sent to knock down one old fortress. It did, and nobody told it to stop.',
+    does: 'Slams, sweeps the platforms and lobs magma. Climb above it and it answers with a beam of lava from its head.',
+    beat: 'Aim for the head. Jump over the shockwaves, and leave high ground when the warning flashes.',
+  },
+  {
+    kind: 'devourer', boss: true, seen: 20, eye: [22, 12, 46], look: [0, 3, 8],
+    tease: 'The floor used to be bigger.',
+    about: 'A drill that was dug in too deep and got hungry. From the front it looks a bit like a daisy. It is not a daisy.',
+    does: 'Eats the platform you are standing on, charges, breathes in and spews acid. Splits in two when it gets angry.',
+    beat: 'Fire the Air Blaster into its open mouth to choke it.',
+  },
+  {
+    kind: 'oopsie', boss: true, secret: true, seen: null, eye: [1.2, 1.7, 4.3], look: [0, 1.3, 0],
+    about: 'You, if nobody had come. It grew in the same garden from the same seeds, broke on a bad day and was planted over. It is not angry. It is tired, and very good at this.',
+    does: 'Appears beside you with a blade made of its own petal, dives, draws flowers out of bullets and fires your own shotgun at you. It gets faster at half health, and near the end it stops resting.',
+    beat: 'It cuts where you are going, so turn or jump. Its eye flashes white just before the blade lands: punch then, and it is wide open. Pick your moment: swing over and over and it bats everything back. When it folds its arms, stop shooting.',
+  },
+].map((e) => (e.boss ? { ...e, name: BOSSES[e.kind].name, line: BOSSES[e.kind].line } : e));
+
+export const GOALS = Object.fromEntries(ENTRIES.map((e) => [e.kind, e.boss ? BOSS_GOAL : ENEMY_GOAL]));
+
+const quiet = new Proxy({}, { get: () => () => 0 }); // a boss that only poses has nobody to talk to
+/** A boss from its own arena, held in a good pose. */
+function poseBoss(kind) {
+  const { Fight, arena } = BOSSES[kind], map = kind === 'oopsie' ? null : arena(), dt = 1 / 60;
+  const player = { x: 0, y: 6, z: 40, vx: 0, vy: 0, vz: 0, half: 0.4, height: 1.8 };
+  const boss = new Fight(1, map, null, quiet, player);
+  if (kind === 'oopsie') Object.assign(boss, { state: 'idle', clock: 1, x: 0, y: 0, z: 0, yaw: 0 });
+  else if (kind === 'devourer') for (let t = 0; t < 6.4; t += dt) boss.step(dt, player, player); // reared up, mouth open
+  else {
+    Object.assign(boss, { x: 0, z: 0, yaw: 0, up: 1, mouth: 0.25, lava: 0 });
+    for (const f of boss.fists) Object.assign(f, boss.place({ x: f.side * 17, y: 9, z: 9 }));
+  }
+  return boss;
+}
+
+export class Bestiary {
+  /** draw(scene, camera, canvas): puts a picture of a scene on a canvas, in the look of the game. fight(wave): starts a run at a boss, or at 'oopsie'. */
+  constructor(tiles, progress, draw, fight, $) {
+    Object.assign(this, { tiles, progress, draw, fight, $ });
+    this.stages = {};
+    this.night = new THREE.MeshBasicMaterial({ color: '#050308' });
+    this.drawn = ''; this.chosen = ENTRIES[0]; this.cards = null;
+  }
+  stage(entry) {
+    if (this.stages[entry.kind]) return this.stages[entry.kind];
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.1, 300);
+    const light = new THREE.DirectionalLight('#ffe2c4', 3.4);
+    light.position.set(-2, 3, 3);
+    scene.add(new THREE.HemisphereLight('#c9bcff', '#ff5a30', 2.4), light);
+    camera.position.set(...entry.eye);
+    const stage = { scene, camera };
+    if (entry.boss) {
+      const view = new BOSSES[entry.kind].View(scene, this.tiles), boss = poseBoss(entry.kind);
+      stage.update = (dt, time) => view.update(boss, dt, time);
+    } else {
+      const figure = buildEnemy(entry.kind);
+      const e = { body: { vx: 0, vz: 0, grounded: true }, facing: 0, flash: 0, phase: 0, act: 'chase', clock: 0 };
+      scene.add(figure.root);
+      stage.update = (dt, time) => poseEnemy(figure, e, dt, time);
+    }
+    return (this.stages[entry.kind] = stage);
+  }
+  picture(entry, canvas, dt, time, turn) {
+    const s = this.stage(entry), open = this.progress.unlocked(entry.kind);
+    const [x, y, z] = entry.eye, [lx, ly, lz] = entry.look, c = Math.cos(turn), n = Math.sin(turn);
+    s.camera.position.set(lx + (x - lx) * c + (z - lz) * n, y, lz + (z - lz) * c - (x - lx) * n);
+    s.camera.lookAt(lx, ly, lz);
+    s.scene.background = new THREE.Color(open ? '#2a0b12' : '#3a3648');
+    s.scene.overrideMaterial = open ? null : this.night;
+    s.update(dt, time);
+    this.draw(s.scene, s.camera, canvas);
+  }
+  label(entry) { return this.progress.unlocked(entry.kind) ? entry.name : '???'; }
+
+  makeCards() {
+    this.cards = ENTRIES.map((entry) => {
+      const card = document.createElement('button'), canvas = document.createElement('canvas');
+      canvas.dataset.w = 130; canvas.dataset.h = 46;
+      card.append(canvas, document.createElement('b'), document.createElement('small'));
+      card.addEventListener('click', () => { this.chosen = entry; this.fill(); });
+      const cell = document.createElement('div');
+      cell.append(card);
+      if (entry.boss) { // locked until you've beaten it once in a run: see fill()
+        const go = Object.assign(document.createElement('button'), { className: 'fight' });
+        go.addEventListener('click', () => this.fight(entry.secret ? entry.kind : entry.seen));
+        cell.append(go);
+      }
+      this.$(entry.boss ? 'bosscards' : 'enemycards').append(cell);
+      return card;
+    });
+  }
+  /** Writes the names, counts and the open page. Call it whenever the Index is opened. */
+  fill() {
+    if (!this.cards) this.makeCards();
+    const { progress, $ } = this;
+    ENTRIES.forEach((entry, i) => {
+      const card = this.cards[i], open = progress.unlocked(entry.kind), [, name, note] = card.children;
+      card.classList.toggle('locked', !open);
+      card.parentElement.hidden = !!entry.secret && !open;
+      const go = card.parentElement.querySelector('.fight');
+      if (go) {
+        go.disabled = !open;
+        go.textContent = open ? 'Fight the boss' : 'Locked';
+        go.title = !open ? `Reach wave ${entry.seen} and beat it first.` : entry.secret ? 'Straight back into the dark. Nothing is lost if you lose.' : `Starts at wave ${entry.seen}. Doesn't count for your best.`;
+      }
+      card.setAttribute('aria-pressed', entry === this.chosen);
+      name.textContent = this.label(entry);
+      note.textContent = open ? `${progress.counts[entry.kind]} defeated` : `${progress.counts[entry.kind]} / ${progress.goals[entry.kind]}`;
+    });
+    const entry = this.chosen, open = progress.unlocked(entry.kind), left = progress.goals[entry.kind] - progress.counts[entry.kind];
+    $('entry').dataset.kind = entry.boss ? 'boss' : 'enemy';
+    $('entryname').textContent = this.label(entry);
+    $('entryline').textContent = open ? entry.line : entry.tease;
+    const facts = [['First seen', entry.secret ? 'In a bad dream' : `Wave ${entry.seen}`]];
+    if (open) {
+      if (entry.boss) facts.push(['Returns', entry.secret ? 'When it feels like it' : 'Every 20 waves']);
+      else facts.push(['Health', KINDS[entry.kind].health], ['Damage', KINDS[entry.kind].damage], ['Speed', `${Math.round(KINDS[entry.kind].speed * 3.6)} km/h`]);
+      facts.push(['Defeated', progress.counts[entry.kind]]);
+    }
+    $('entryfacts').replaceChildren(...facts.flatMap(([k, v]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: v })]));
+    const text = open ? [entry.about, entry.does, entry.beat] : [entry.boss ? `Reach wave ${entry.seen} and beat it. That unlocks this page, and lets you fight it again whenever you like.` : `Defeat ${left} more to unlock this page.`];
+    $('entrytext').replaceChildren(...text.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
+  }
+  /** Every frame while the Index is open. */
+  update(dt, time) {
+    if (!this.cards) return;
+    const state = `${ENTRIES.map((e) => this.progress.unlocked(e.kind))} ${innerWidth} ${innerHeight}`;
+    if (state !== this.drawn) { // the small pictures stand still
+      this.drawn = state;
+      ENTRIES.forEach((entry, i) => !(entry.secret && !this.progress.unlocked(entry.kind)) && this.picture(entry, this.cards[i].firstElementChild, 0, 1, 0));
+    }
+    this.picture(this.chosen, this.$('entrypicture'), dt, time, Math.sin(time * 0.5) * (this.chosen.boss ? 0.45 : 0.8));
+  }
+}
