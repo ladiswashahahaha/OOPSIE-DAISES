@@ -6,6 +6,7 @@ import { BOSSES } from './battle.js';
 import { ENEMY_GOAL, BOSS_GOAL } from './progress.js';
 
 // tease: shown while it is locked, so don't give it away. line, about, does and beat: shown once unlocked.
+// secret: not in the Index at all until it is beaten.
 // eye and look: where the camera is and what it points at. The figures face +z.
 export const ENTRIES = [
   {
@@ -86,6 +87,12 @@ export const ENTRIES = [
     does: 'Eats the platform you are standing on, charges, breathes in and spews acid. Splits in two when it gets angry.',
     beat: 'Fire the Air Blaster into its open mouth to choke it.',
   },
+  {
+    kind: 'oopsie', boss: true, secret: true, seen: null, eye: [1.2, 1.7, 4.3], look: [0, 1.3, 0],
+    about: 'You, if nobody had come. It grew in the same garden from the same seeds, broke on a bad day and was planted over. It is not angry. It is tired, and very good at this.',
+    does: 'Appears beside you with a blade made of its own petal, dives, and draws flowers out of bullets. At half health it remembers your moves and uses them.',
+    beat: 'Its eye flashes white just before the blade lands. Punch then, and it is wide open. When it folds its arms, stop shooting.',
+  },
 ].map((e) => (e.boss ? { ...e, name: BOSSES[e.kind].name, line: BOSSES[e.kind].line } : e));
 
 export const GOALS = Object.fromEntries(ENTRIES.map((e) => [e.kind, e.boss ? BOSS_GOAL : ENEMY_GOAL]));
@@ -93,10 +100,11 @@ export const GOALS = Object.fromEntries(ENTRIES.map((e) => [e.kind, e.boss ? BOS
 const quiet = new Proxy({}, { get: () => () => 0 }); // a boss that only poses has nobody to talk to
 /** A boss from its own arena, held in a good pose. */
 function poseBoss(kind) {
-  const { Fight, arena } = BOSSES[kind], map = arena(), dt = 1 / 60;
+  const { Fight, arena } = BOSSES[kind], map = kind === 'oopsie' ? null : arena(), dt = 1 / 60;
   const player = { x: 0, y: 6, z: 40, vx: 0, vy: 0, vz: 0, half: 0.4, height: 1.8 };
   const boss = new Fight(1, map, null, quiet, player);
-  if (kind === 'devourer') for (let t = 0; t < 6.4; t += dt) boss.step(dt, player, player); // reared up, mouth open
+  if (kind === 'oopsie') Object.assign(boss, { state: 'idle', clock: 1, x: 0, y: 0, z: 0, yaw: 0 });
+  else if (kind === 'devourer') for (let t = 0; t < 6.4; t += dt) boss.step(dt, player, player); // reared up, mouth open
   else {
     Object.assign(boss, { x: 0, z: 0, yaw: 0, up: 1, mouth: 0.25, lava: 0 });
     for (const f of boss.fists) Object.assign(f, boss.place({ x: f.side * 17, y: 9, z: 9 }));
@@ -105,7 +113,7 @@ function poseBoss(kind) {
 }
 
 export class Bestiary {
-  /** draw(scene, camera, canvas): puts a picture of a scene on a canvas, in the look of the game. fight(wave): starts a run at a boss. */
+  /** draw(scene, camera, canvas): puts a picture of a scene on a canvas, in the look of the game. fight(wave): starts a run at a boss, or at 'oopsie'. */
   constructor(tiles, progress, draw, fight, $) {
     Object.assign(this, { tiles, progress, draw, fight, $ });
     this.stages = {};
@@ -153,8 +161,8 @@ export class Bestiary {
       cell.append(card);
       if (entry.boss) { // you can always fight it, also before its page is open
         const go = Object.assign(document.createElement('button'), { className: 'fight', textContent: 'Fight the boss' });
-        go.title = `Starts at wave ${entry.seen}. Doesn't count for your best.`;
-        go.addEventListener('click', () => this.fight(entry.seen));
+        go.title = entry.secret ? 'Straight back into the dark. Nothing is lost if you lose.' : `Starts at wave ${entry.seen}. Doesn't count for your best.`;
+        go.addEventListener('click', () => this.fight(entry.secret ? entry.kind : entry.seen));
         cell.append(go);
       }
       this.$(entry.boss ? 'bosscards' : 'enemycards').append(cell);
@@ -168,6 +176,7 @@ export class Bestiary {
     ENTRIES.forEach((entry, i) => {
       const card = this.cards[i], open = progress.unlocked(entry.kind), [, name, note] = card.children;
       card.classList.toggle('locked', !open);
+      card.parentElement.hidden = !!entry.secret && !open;
       card.setAttribute('aria-pressed', entry === this.chosen);
       name.textContent = this.label(entry);
       note.textContent = open ? `${progress.counts[entry.kind]} defeated` : `${progress.counts[entry.kind]} / ${progress.goals[entry.kind]}`;
@@ -176,9 +185,9 @@ export class Bestiary {
     $('entry').dataset.kind = entry.boss ? 'boss' : 'enemy';
     $('entryname').textContent = this.label(entry);
     $('entryline').textContent = open ? entry.line : entry.tease;
-    const facts = [['First seen', `Wave ${entry.seen}`]];
+    const facts = [['First seen', entry.secret ? 'In a bad dream' : `Wave ${entry.seen}`]];
     if (open) {
-      if (entry.boss) facts.push(['Returns', 'Every 20 waves']);
+      if (entry.boss) facts.push(['Returns', entry.secret ? 'When it feels like it' : 'Every 20 waves']);
       else facts.push(['Health', KINDS[entry.kind].health], ['Damage', KINDS[entry.kind].damage], ['Speed', `${Math.round(KINDS[entry.kind].speed * 3.6)} km/h`]);
       facts.push(['Defeated', progress.counts[entry.kind]]);
     }
@@ -192,7 +201,7 @@ export class Bestiary {
     const state = `${ENTRIES.map((e) => this.progress.unlocked(e.kind))} ${innerWidth} ${innerHeight}`;
     if (state !== this.drawn) { // the small pictures stand still
       this.drawn = state;
-      ENTRIES.forEach((entry, i) => this.picture(entry, this.cards[i].firstElementChild, 0, 1, 0));
+      ENTRIES.forEach((entry, i) => !(entry.secret && !this.progress.unlocked(entry.kind)) && this.picture(entry, this.cards[i].firstElementChild, 0, 1, 0));
     }
     this.picture(this.chosen, this.$('entrypicture'), dt, time, Math.sin(time * 0.5) * (this.chosen.boss ? 0.45 : 0.8));
   }

@@ -8,7 +8,7 @@ import { raycast, raySphere } from './world.js';
 
 const TAU = Math.PI * 2;
 export const TALL = 2.25;           // metres, a little more than you
-const HEALTH = 2600, GROWS = 0.07;  // and this much more for every wave you had survived
+const HEALTH = 4200, GROWS = 0.07;  // and this much more for every wave you had survived
 const HALF = 0.5;                   // the share of its health at which it snaps
 const DAMAGE = { cut: 22, dive: 28, petal: 9, thorn: 16, pellet: 7 };
 export const CUT = { wind: 0.5, locks: 0.34, lunge: 0.15, rest: 0.3, late: 0.28, reach: 2.1, pace: 34 }; // seconds; metres; metres per second

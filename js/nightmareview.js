@@ -27,14 +27,16 @@ export class NightmareView {
     const petal = new THREE.CircleGeometry(0.2, 6).scale(0.62, 1.15, 1).translate(0, 0.32, 0);
     for (let i = 0; i < 9; i++) { const p = new THREE.Mesh(petal, white); p.rotation.z = (i / 9) * Math.PI * 2; p.rotation.x = 0.15; this.flower.add(p); }
     const glow = (width, tall, strength) => {
-      const shape = new THREE.CylinderGeometry(width, width, tall, 10, 1, true).translate(0, tall / 2, 0), shade = [];
-      for (let i = 0; i < shape.attributes.position.count; i++) { const k = strength * (1 - shape.attributes.position.getY(i) / tall); shade.push(k, k * 0.85, k * 0.3); }
-      shape.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
-      const m = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(width, width, tall, 16, 1, true).translate(0, tall / 2, 0), new THREE.ShaderMaterial({ // soft at the edges and fading as it goes up
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, uniforms: { k: { value: strength } },
+        vertexShader: 'varying float soft; void main(){ vec3 n = normalize(normalMatrix * normal); vec4 v = modelViewMatrix * vec4(position, 1.); soft = pow(abs(dot(normalize(n.xz), normalize(v.xz))), 2.) * (1. - uv.y); gl_Position = projectionMatrix * v; }',
+        fragmentShader: 'uniform float k; varying float soft; void main(){ gl_FragColor = vec4(vec3(1., .74, .16) * soft * k, 1.); }',
+      }));
+      m.userData.strength = strength;
       this.shiny.add(m);
       return m;
     };
-    this.beams = [glow(0.5, 60, 0.5), glow(0.18, 60, 0.9)];
+    this.beams = [glow(1.1, 70, 0.45), glow(0.3, 70, 0.7)];
     this.lamp = new THREE.PointLight('#ffd890', 60, 16, 1.6); this.lamp.position.y = 1.6; this.shiny.add(this.lamp);
   }
   clear() { if (this.group) this.group.visible = false; this.laid = null; }
@@ -53,6 +55,6 @@ export class NightmareView {
     if (!shiny) return;
     this.shiny.position.set(shiny.x, shiny.y, shiny.z);
     this.flower.position.y = 1.35 + Math.sin(time * 1.8) * 0.1; this.flower.rotation.set(-0.15, time * 0.9, 0);
-    this.beams.forEach((b, i) => { b.material.opacity = 0.75 + 0.25 * Math.sin(time * (2 + i)); });
+    this.beams.forEach((b, i) => { b.material.uniforms.k.value = b.userData.strength * (0.8 + 0.2 * Math.sin(time * (2 + i))); });
   }
 }

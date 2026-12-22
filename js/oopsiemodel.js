@@ -1,11 +1,11 @@
-// What The Oopsie looks like: your own body, long after. Black, cracked open, one red eye, a white
-// scarf in rags, a ring of petals on its back and a blade made out of one of them.
+// What The Oopsie looks like: your own body, long after. Black petals, cracked open, one red eye,
+// the scarf in rags, a ring of petals on its back and a blade made out of one of them.
 import * as THREE from 'three';
 import { Sculpt, SECTION, skin, bend } from './sculpt.js';
 import { PlayerFigure, ROTTEN } from './playermodel.js';
 import { TALL, THORNS } from './oopsie.js';
 
-const SIZE = TALL / 1.8, RED = '#ff1f3a', GHOSTS = 7;
+const SIZE = TALL / 1.8, RED = '#ff1f3a', BLACK = '#1f1a24', GHOSTS = 7;
 // How it holds itself. Every entry is [x, y, z] for that joint; for the left arm outwards is +z, for the right -z.
 const POSES = {
   heap: { armR: [0.5, 0, -0.25], foreR: [-0.7, 0, 0], armL: [0.35, 0, 0.3], foreL: [-0.9, 0, 0], body: [0.55, 0, 0.1], head: [0.7, 0, 0.35], blade: -0.4 },
@@ -40,17 +40,17 @@ function mould(name) {
   const s = new Sculpt(44);
   s.joint('it', null, [0, 0, 0]);
   if (name === 'petal') {
-    s.slab([[-0.05, 0], [0.05, 0], [0.15, 0.4], [0.11, 0.78], [0, 0.98], [-0.11, 0.78], [-0.15, 0.4]], 0.05, { cell: 'bone', tint: ROTTEN.white, peak: 0.03, shade: [0.5, 1] });
+    s.slab([[-0.05, 0], [0.05, 0], [0.15, 0.4], [0.11, 0.78], [0, 0.98], [-0.11, 0.78], [-0.15, 0.4]], 0.05, { cell: 'bone', tint: BLACK, peak: 0.03, shade: [0.5, 1] });
     s.limb([0, 0.08, 0.035], [0, 0.9, 0.035], [[0, 0.035, 0.02], [0.5, 0.05, 0.02], [1, 0.005, 0.01]], { cell: 'plain', tint: RED, glow: 1.3 });
   } else { // points along +y from the hand
     s.limb([0, -0.16, 0], [0, 0.12, 0], [[0, 0.05, 0.05], [1, 0.05, 0.05]], { cell: 'cloth', tint: ROTTEN.under, section: SECTION.round });
-    for (const side of [1, -1]) s.slab([[0, 0], [0.05 * side, -0.02], [0.24 * side, 0.12], [0.06 * side, 0.1]], 0.05, { cell: 'bone', tint: ROTTEN.white, at: [0, 0.12, 0] });
-    s.loft([[0.12, 0.13, 0.045], [0.45, 0.2, 0.05], [1.1, 0.15, 0.04, 0.03], [1.62, 0.01, 0.01, 0.1]], { cell: 'bone', tint: ROTTEN.white, section: SECTION.edge, shade: [0.6, 1] });
+    for (const side of [1, -1]) s.slab([[0, 0], [0.05 * side, -0.02], [0.24 * side, 0.12], [0.06 * side, 0.1]], 0.05, { cell: 'bone', tint: BLACK, at: [0, 0.12, 0] });
+    s.loft([[0.12, 0.13, 0.045], [0.45, 0.2, 0.05], [1.1, 0.15, 0.04, 0.03], [1.62, 0.01, 0.01, 0.1]], { cell: 'bone', tint: BLACK, section: SECTION.edge, shade: [0.6, 1] });
     s.loft([[0.16, 0.025, 0.06], [0.6, 0.045, 0.062], [1.3, 0.01, 0.045, 0.045]], { cell: 'plain', tint: RED, glow: 1.6, section: SECTION.edge });
   }
   return (parts[name] = s.finish());
 }
-const paint = () => skin({ lava: true, crack: RED, rim: '#b03048' });
+const paint = () => skin({ lava: true, crack: RED, rim: '#ff6a86', burnt: 0, whole: 0.72 });
 
 export class OopsieView {
   constructor(scene) {
@@ -79,7 +79,7 @@ export class OopsieView {
     this.flare = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 }, colour: { value: new THREE.Color(RED) } },
       vertexShader: 'varying vec2 at; void main(){ at = uv * 2. - 1.; vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); c.xy += position.xy * vec2(length(modelMatrix[0].xyz)); gl_Position = projectionMatrix * c; }',
-      fragmentShader: 'uniform float k; uniform vec3 colour; varying vec2 at; void main(){ vec2 a = abs(at); float star = .02 / (a.x * a.y * 9. + .02) * (1. - smoothstep(.1, 1., length(at))); gl_FragColor = vec4(mix(colour, vec3(1.), star * .7), star * k); }',
+      fragmentShader: 'uniform float k; uniform vec3 colour; varying vec2 at; void main(){ vec2 a = abs(at); float star = .02 / (a.x * a.y * 9. + .02) * (1. - smoothstep(.1, 1., length(at))); gl_FragColor = vec4(mix(colour, vec3(1.), max(0., star - .55)), star * k); }',
     }));
     this.flare.frustumCulled = false; this.flare.visible = false; this.scene.add(this.flare);
     this.now = structuredClone(POSES.heap);
@@ -130,7 +130,7 @@ export class OopsieView {
       if (!t) return;
       for (const [key, joint] of Object.entries(ghost.joints)) { joint.quaternion.copy(j[key].quaternion); joint.position.copy(j[key].position); }
       g.position.set(t.x, t.y, t.z); g.rotation.set(0, t.yaw, 0);
-      ghost.material.opacity = 0.45 * Math.max(0, 1 - t.age / 0.45);
+      ghost.material.opacity = 0.2 * Math.max(0, 1 - t.age / 0.45);
     });
     const glint = boss.state === 'cuts' && boss.did === 1 ? 1 - Math.abs(boss.clock - 0.4) / 0.4 : boss.state === 'mercy' && boss.pose === 'raise' ? 0.5 : boss.live ? 1 : 0;
     this.flare.visible = glint > 0;

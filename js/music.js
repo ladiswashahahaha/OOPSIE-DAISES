@@ -1,7 +1,7 @@
 // Plays the songs in js/songs.js with the instruments in js/instruments.js, note by note, so the band can
 // follow the fight: main.js says what is going on (see cueFor) and the music gets heavier or calmer in time.
 import { PLAYERS, RATE, hall, record } from './instruments.js';
-import { BOSS_SONGS, SONGS, WAVE_SONGS } from './songs.js';
+import { BOSS_SONGS, QUIET_SONG, SONGS, WAVE_SONGS } from './songs.js';
 import { GARDEN_EVERY } from './waves.js';
 
 const SECTION = 4;      // bars
@@ -12,16 +12,17 @@ const DULL = ['drone', 'choir', 'keys', 'pluck', 'finger', 'dust']; // nothing u
 
 // ---------- What to play when ----------
 /**
- * now: { menu, garden, waves, wave, phase, boss, alive, paused, out }. before: the last answer.
+ * now: { menu, garden, waves, wave, phase, boss, alive, paused, out, hush }. before: the last answer.
  * Gives { song, level, muffled, dying }. Level 0 waits, 1 is a fight, 2 is a bad one.
  */
 export function cueFor(now, before = {}) {
   const calm = { level: 0, muffled: false, dying: false };
   if (now.garden) return { ...calm, song: 'compost' };
   if (now.menu) return { ...calm, song: 'wilted' };
-  const cue = { ...calm, muffled: !!now.paused, dying: !!now.out };
+  const cue = { ...calm, muffled: !!now.paused, dying: !!now.out || !!now.hush };
   if (!now.waves) return { ...cue, song: WAVE_SONGS[0], level: 1 }; // practice
   if (now.arena) { // a boss's arena, also while you wait for it and after it's gone
+    if (now.arena === 'oopsie' && (!now.boss || ['mercy', 'gone'].includes(now.boss.state))) return { ...cue, song: QUIET_SONG };
     const { boss } = now, awake = boss?.alive && (boss.state !== 'intro' || boss.clock > 5.8); // it all drops in when the boss's name does
     return { ...cue, song: BOSS_SONGS[now.arena], level: awake ? (boss.enraged ? 2 : 1) : 0 };
   }

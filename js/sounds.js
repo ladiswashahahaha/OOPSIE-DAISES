@@ -243,6 +243,37 @@ export const RECIPES = {
   gag: sound(1.3, -10, (k) => { for (let i = 0; i < 4; i++) { k.voice(i * 0.19, 105 - i * 12, 48, 1, 0.12, { mouth: [360, 840, 1900], shut: 0.5, rough: 27, attack: 0.02, hold: 0.04 }); k.wet(i * 0.19, 1, 0.12, 4); } }, { drive: 5, room: 0.3 }),
   screech: sound(2.6, -9, (k) => { k.voice(0, 265, 83, 1, 1, { mouth: [760, 1650, 3100], shut: 0.45, rough: 52, attack: 0.05, hold: 0.6 }); k.growl(0, 61, 34, 1.1, 1, { cut: 1000, cutTo: 260, rough: 26, depth: 0.8, attack: 0.06, hold: 0.6 }); }, { drive: 6, takes: 2, room: 0.45 }),
 
+  // ---------- The nightmare and The Oopsie ----------
+  slip: sound(3.2, -10, (k) => { // the ground goes, and the lights with it
+    k.crack(0, 2, 0.05); k.thump(0, 140, 24, 3, 0.9); k.growl(0, 240, 21, 1.1, 1.7, { cut: 3000, cutTo: 90, rough: 37, depth: 0.9, attack: 0.005 }); k.metal(0, 118, 0.8, 1.5);
+    k.hiss(0.05, 'lowpass', 3600, 90, 1.8, 1.2); k.voice(0.5, 74, 38, 0.5, 0.9, { mouth: [330, 760, 1800], attack: 0.4, hold: 0.3 });
+  }, { drive: 5, room: 0.45, wander: 0 }),
+  touch: sound(2.6, -11, (k) => { // gold on the outside, rotten inside
+    k.metal(0, 392, 0.8, 1.6); k.metal(0.09, 587, 0.5, 1.2); k.crack(0, 0.8, 0.02); k.hiss(0.2, 'bandpass', 300, 2400, 1, 0.08, { q: 1.5, attack: 0.55 });
+    k.crack(0.8, 2, 0.05); k.thump(0.8, 125, 25, 3, 0.8); k.growl(0.8, 82, 33, 1, 0.9, { cut: 1700, cutTo: 200, rough: 23, attack: 0.005 }); k.wet(0.82, 1.1, 0.5, 14);
+  }, { drive: 4, room: 0.42, wander: 0 }),
+  blink: sound(0.32, -18, (k) => { k.hiss(0, 'bandpass', 900, 4200, 1.3, 0.03, { q: 1.6, attack: 0.05 }); k.crack(0.055, 1.5, 0.018); k.thump(0.055, 210, 55, 1.5, 0.12); k.growl(0.055, 310, 90, 0.7, 0.1, { cut: 3200, cutTo: 500, rough: 91, depth: 1, attack: 0.002 }); }, { drive: 4.5, takes: 4, room: 0.18, wander: 0.06 }),
+  glint: sound(0.55, -16, (k) => { k.crack(0, 1, 0.012); k.metal(0, 1240, 1, 0.55); k.metal(0.02, 1655, 0.5, 0.4); k.hiss(0, 'bandpass', 5200, 3800, 0.6, 0.1, { q: 3 }); }, { drive: 2.6, takes: 3, room: 0.24, wander: 0.03 }),
+  slice: sound(0.6, -12, (k) => { k.whoosh(0, 700, 4600, 2, 0.025, 0.14, 1); k.crack(0.01, 1.2, 0.03); k.metal(0.015, 880, 0.5, 0.45); k.thump(0, 170, 45, 1.6, 0.14); k.growl(0, 260, 120, 0.5, 0.12, { cut: 3400, cutTo: 700, rough: 79, attack: 0.004 }); }, { drive: 4, takes: 3, room: 0.2, wander: 0.05 }),
+  sliced: sound(0.55, -12, (k) => { k.crack(0, 1.8, 0.03); k.wet(0, 1.5, 0.18, 9); k.hiss(0, 'bandpass', 3100, 700, 1.6, 0.1); k.thump(0, 170, 38, 2.2, 0.24); k.metal(0, 690, 0.35, 0.3); }, { drive: 4, takes: 3, room: 0.14 }),
+  shriek: sound(2.5, -9, (k) => { // two throats, and one of them is a machine
+    k.voice(0, 330, 118, 0.9, 0.9, { mouth: [820, 1750, 3300], shut: 0.5, rough: 61, attack: 0.03, hold: 0.55 }); k.voice(0.03, 347, 97, 0.6, 0.9, { mouth: [640, 1380, 2900], shut: 0.6, rough: 23, attack: 0.05, hold: 0.5 });
+    k.growl(0, 66, 30, 1, 1, { cut: 1300, cutTo: 260, rough: 29, depth: 0.9, attack: 0.03, hold: 0.5 }); k.metal(0, 233, 0.5, 1.4);
+  }, { drive: 6, takes: 2, room: 0.45 }),
+  snap: sound(2.4, -8, (k) => { for (const [t, p] of [[0, 610], [0.07, 480], [0.11, 760]]) { k.crack(t, 2, 0.03); k.metal(t, p, 0.6, 0.5); } k.wet(0.02, 1.2, 0.3, 12); k.crack(0.3, 2, 0.06); k.thump(0.3, 130, 23, 3.4, 1); k.chord(0.3, 73.4, 1, 1.4, { hold: 0.3, cut: 3600 }); k.hiss(0.3, 'lowpass', 4600, 120, 2.2, 0.8, { over: 0.35 }); }, { drive: 6, room: 0.45, wander: 0 }),
+  bloom: sound(0.6, -14, (k) => { k.crack(0, 1.2, 0.02); k.hiss(0, 'bandpass', 700, 2900, 1.4, 0.16, { q: 1.1, attack: 0.01 }); k.thump(0, 180, 60, 1.6, 0.16); k.wet(0, 0.7, 0.1, 6); k.metal(0, 466, 0.3, 0.4); }, { drive: 3.8, takes: 3, room: 0.2, wander: 0.05 }),
+  thornshot: sound(0.45, -14, (k) => { k.crack(0, 1.8, 0.025); k.whoosh(0, 3400, 900, 1.4, 0.008, 0.16); k.thump(0, 220, 58, 1.7, 0.12); k.metal(0, 980, 0.35, 0.25); }, { drive: 4.5, takes: 4, room: 0.18, wander: 0.05 }),
+  guardUp: sound(0.8, -13, (k) => { for (let i = 0; i < 8; i++) k.clack(i * 0.028, 820 + i * 70, 0.7); k.metal(0.24, 311, 0.9, 0.7); k.thump(0.24, 130, 42, 2, 0.24); }, { drive: 3.5, room: 0.22, wander: 0 }),
+  // One word, with the meaning taken out.
+  babble: sound(0.26, -19, (k) => { const f = some(105, 165), open = some(0.8, 1.5); k.voice(0, f, f * some(0.72, 1.15), 1, 0.05, { mouth: [430 * open, 1150 * open, 2500], shut: some(0.6, 1.4), rough: some(24, 70), attack: 0.018, hold: some(0.03, 0.08) }); if (Math.random() < 0.5) k.crack(0, 0.7, 0.012); if (Math.random() < 0.35) k.hiss(some(0.03, 0.09), 'bandpass', 3400, 3000, 1, 0.03, { q: 3 }); }, { drive: 4.5, takes: 12, room: 0.22, wander: 0.05 }),
+  babbleLoud: sound(0.38, -12, (k) => { const f = some(190, 270), open = some(1.1, 1.7); k.voice(0, f, f * some(0.55, 0.8), 1.2, 0.09, { mouth: [520 * open, 1250 * open, 2900], shut: some(0.6, 1), rough: some(45, 90), attack: 0.012, hold: 0.1 }); k.growl(0, f / 3, f / 4, 0.8, 0.12, { cut: 1500, rough: 41, attack: 0.008, hold: 0.08 }); k.crack(0, 1, 0.02); }, { drive: 6.5, takes: 6, room: 0.32, wander: 0.05 }),
+  // Losing
+  fell: sound(1.6, -10, (k) => { k.crack(0, 0.8, 0.03); k.thump(0, 120, 30, 3, 0.4); k.hiss(0, 'lowpass', 1400, 140, 2, 0.3); k.clack(0.12, 420, 0.8); k.thump(0.28, 95, 32, 1.8, 0.24); k.clack(0.3, 610, 0.5); k.growl(0.05, 130, 28, 0.8, 0.8, { cut: 1300, cutTo: 120, rough: 17, attack: 0.01 }); }, { drive: 3.6, room: 0.3, wander: 0 }),
+  footstep: sound(0.6, -15, (k) => { k.thump(0, 95, 34, 2.4, 0.2); k.hiss(0, 'lowpass', 900, 160, 1.4, 0.12); k.clack(0.012, some(330, 420), 0.7); k.hiss(0.1, 'bandpass', 2300, 1500, 0.5, 0.16, { q: 2, attack: 0.05 }); }, { drive: 3.2, takes: 4, room: 0.4, wander: 0.05 }), // and the scrape of the bad leg
+  heartbeat: sound(0.7, -13, (k) => { k.thump(0, 78, 38, 3, 0.16); k.hiss(0, 'lowpass', 260, 120, 1.6, 0.09); k.thump(0.2, 68, 33, 2.2, 0.18); k.hiss(0.2, 'lowpass', 220, 110, 1.1, 0.09); }, { drive: 3.4, room: 0.05, wander: 0 }),
+  whiteout: sound(3.4, -12, (k) => { k.crack(0, 1.4, 0.04); k.hiss(0, 'highpass', 1500, 5200, 1, 1.5, { attack: 0.02, hold: 0.7 }); for (const f of [2093, 2110, 3136]) k.tone(0, 'sine', f, f * 0.995, 0.35, 1.6, { attack: 0.03, hold: 0.8 }); k.thump(0, 110, 26, 2.6, 0.7); k.metal(0, 262, 0.5, 1.8); }, { drive: 2.4, room: 0.4, wander: 0 }),
+  gasp: sound(1.5, -15, (k) => { k.voice(0, 95, 170, 0.35, 0.08, { mouth: [520, 1300, 2600], shut: 1.4, rough: 21, attack: 0.38 }); k.hiss(0, 'bandpass', 900, 2600, 1.5, 0.08, { q: 1.3, attack: 0.42 }); k.hiss(0.62, 'bandpass', 1500, 600, 0.9, 0.4, { q: 1.2, attack: 0.08 }); k.clack(0.7, 520, 0.4); }, { drive: 3, room: 0.12, wander: 0 }),
+
   // ---------- Waves ----------
   wave: sound(2.1, -13, (k) => { k.crack(0, 1, 0.04); k.thump(0, 110, 29, 2.6, 0.6); k.metal(0, 98, 0.5, 1.2); k.chord(0, 73.4, 0.9, 1.1, { hold: 0.25 }); }, { drive: 6, room: 0.34, wander: 0 }),
   clear: sound(2.6, -14, (k) => { k.thump(0, 100, 28, 2.2, 0.5); k.chord(0, 65.4, 0.8, 0.12, { hold: 0.12, cut: 1600, cutTo: 500 }); k.crack(0.3, 0.9, 0.04); k.thump(0.3, 120, 30, 2.4, 0.6); k.metal(0.3, 131, 0.5, 1.3); k.chord(0.3, 98, 0.9, 1.4, { hold: 0.3, cut: 3200 }); }, { drive: 6, room: 0.36, wander: 0 }),

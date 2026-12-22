@@ -30,9 +30,10 @@ export function corrupt(map) {
 export function middleOf(map, nav, from) {
   const near = nav.nodes.filter((n) => Math.hypot(n.x, n.z) > 1).sort((a, b) => Math.hypot(a.x, a.z) + Math.abs(a.y) * 0.4 - Math.hypot(b.x, b.z) - Math.abs(b.y) * 0.4);
   const start = nav.locate(from.x, from.y, from.z, 5);
-  for (let i = 0; i < near.length; i += 1 + Math.floor(i / 12)) {
+  for (const roof of [80, 9]) for (let i = 0; i < near.length; i += 1 + Math.floor(i / 12)) { // under a roof you couldn't see its light from afar
     const n = near[i];
-    if (raycast(map.solids, { x: n.x, y: n.y + 0.3, z: n.z }, { x: 0, y: 1, z: 0 }, 9)) continue; // under a roof its light wouldn't show
+    if (roof > 9 && Math.hypot(n.x, n.z) > 26) break;
+    if (raycast(map.solids, { x: n.x, y: n.y + 0.3, z: n.z }, { x: 0, y: 1, z: 0 }, roof)) continue;
     nav.aimAt(n);
     if (start && nav.dist[start.id] < Infinity) return { x: n.x, y: n.y, z: n.z };
   }

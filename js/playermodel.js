@@ -7,12 +7,12 @@ import { START } from './guns.js';
 
 export const PLAYER = { white: '#ece6d8', under: '#3a3648', glove: '#4b4760', gold: '#f0b020', red: '#c41826', eye: '#ffc21a' };
 /** The Oopsie, and the old bodies lying about in its world: the same machine, long after. */
-export const ROTTEN = { white: '#4a4458', under: '#2a2734', glove: '#2a2734', gold: '#7c1420', red: '#ece6d8', eye: '#ff1f3a' };
+export const ROTTEN = { white: '#c9c2c6', under: '#1d1a24', glove: '#17141c', gold: '#15121a', red: '#c41826', eye: '#ff1f3a', petal: '#5d5564' };
 export const DEAD = { white: '#8e8a94', under: '#33303c', glove: '#33303c', gold: '#5c5862', red: '#6e2a30', eye: '#1c1a22' };
 const ARM = [0.29, 0.29];
 
 const moulds = new Map();
-function shape({ white, under, glove, gold, red, eye }) {
+function shape({ white, under, glove, gold, red, eye, petal = white }) {
   const s = new Sculpt(44);
   const suit = { cell: 'ribbed', tint: under }, plate = { cell: 'bone', tint: white, section: SECTION.keel }, trim = { cell: 'plain', tint: gold };
   s.joint('hips', null, [0, 0.93, 0]);
@@ -52,7 +52,7 @@ function shape({ white, under, glove, gold, red, eye }) {
   for (let i = 0; i < 11; i++) { // petals, swept back; the bottom ones are shorter so they clear the scarf
     const a = (i / 11) * Math.PI * 2, long = 0.13 + 0.055 * (0.5 + 0.5 * Math.cos(a));
     s.slab([[-0.018, 0], [0.018, 0], [0.043, long * 0.55], [0.028, long * 0.9], [0, long], [-0.028, long * 0.9], [-0.043, long * 0.55]], 0.02, {
-      cell: 'bone', tint: i % 2 ? white : new THREE.Color(white).multiplyScalar(0.8), at: [Math.sin(a) * 0.08, 0.02 + Math.cos(a) * 0.085, 0.045 - (i % 2) * 0.014], turn: [0, 0, -a], tip: -0.5, peak: 0.01, bevel: 0.1, shade: [0.85, 1],
+      cell: 'bone', tint: i % 2 ? petal : new THREE.Color(petal).multiplyScalar(0.8), at: [Math.sin(a) * 0.08, 0.02 + Math.cos(a) * 0.085, 0.045 - (i % 2) * 0.014], turn: [0, 0, -a], tip: -0.5, peak: 0.01, bevel: 0.1, shade: [0.85, 1],
     });
   }
   s.limb([0, 0.02, 0.07], [0, 0.02, 0.125], [[0, 0.17, 0.17], [0.6, 0.165, 0.165], [1, 0.1, 0.1]], { ...trim, section: SECTION.round });
