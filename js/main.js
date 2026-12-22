@@ -6,12 +6,12 @@ import { raycast } from './world.js';
 import { createPlayer, stepPlayer, pushPlayer, boostPlayer, eyeHeight } from './player.js';
 import { createBackdrop, buildArena, drawMinimap, LAVA_LEVEL } from './scene.js';
 import { GUNS } from './guns.js';
-import { BOSS_EVERY } from './waves.js';
+import { BOSS_EVERY, GARDEN_EVERY } from './waves.js';
 import { ViewModel } from './viewmodel.js';
 import { PlayerFigure } from './playermodel.js';
 import { loadArt } from './art.js';
 import { RetroScreen } from './retro.js';
-import { Targets, buildDaisy } from './targets.js';
+import { Targets } from './targets.js';
 import { Effects } from './effects.js';
 import { Battle, BOSSES } from './battle.js';
 import { checkForUpdate } from './update.js';
@@ -26,8 +26,6 @@ import { Gadgets } from './gadgets.js';
 import { GadgetView } from './gadgetview.js';
 import { Outfit, Bolts, dressHands } from './parts.js';
 import { Garden } from './garden.js';
-import { Story, PageDrop } from './story.js';
-import { PageView, PageCard, StoryTab } from './storyview.js';
 import { play, wakeAudio, setVolume } from './audio.js';
 
 checkForUpdate();
@@ -89,7 +87,7 @@ const battle = new Battle(scene, art.tiles, effects, {
   player: () => player,
   hurt: hurtPlayer,
   heal() { health = build.stats.maxHealth; burning = 0; },
-  cleared(wave) { gardenWait = (wave % BOSS_EVERY ? 1.1 : 2.8); }, // time to see the last one fall
+  cleared(wave) { if (wave % GARDEN_EVERY === 0) gardenWait = (wave % BOSS_EVERY ? 1.1 : 2.8); }, // time to see the last one fall
   shake(amount) { shake = Math.max(shake, amount); },
   play: (name, at) => play(name, at && at !== player ? Math.min(1, 14 / (6 + Math.hypot(at.x - player.x, at.z - player.z))) : 1),
   announce: (text) => announce(text),
@@ -178,54 +176,11 @@ try { storage = localStorage; } catch { /* storage may be blocked */ }
 const progress = new Progress(GOALS, storage);
 const bestiary = new Bestiary(art.tiles, progress, drawPicture, (wave) => launch(() => startWaves(wave)), $);
 function defeated(kind) {
-  if (mode === 'waves') { gadgets.killed(); foundPages(story.beaten(kind)); }
+  if (mode === 'waves') gadgets.killed();
   if (!progress.add(kind)) return;
   const toast = $('toast');
   toast.replaceChildren('New in the Index: ', Object.assign(document.createElement('b'), { textContent: ENTRIES.find((e) => e.kind === kind).name }));
   toast.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none', offset: 0.06 }, { opacity: 1, transform: 'none', offset: 0.92 }, { opacity: 0, transform: 'none' }], 4500);
-}
-
-// ---------- The story: pages left behind in the fortress ----------
-const story = new Story(storage), pages = new PageDrop(story), pageView = new PageView(scene), pageCard = new PageCard($('pagecard'));
-const storyTab = new StoryTab(story, takePhoto, $);
-function foundPages(news) {
-  if (!news.length) return;
-  pageCard.show(news);
-  storyTab.badge();
-}
-function stepPages() {
-  if (battle.phase === 'fight') pages.begin(battle.wave, map, player, (s) => { const n = battle.nav.locate(s.x, s.y, s.z); return !!n && battle.nav.dist[n.id] < Infinity; });
-  const { at } = pages, news = pages.step(player);
-  if (!news.length) return;
-  play('page');
-  effects.burst(at, ['#ffffff', '#f4ead0', '#d0303a'], 30, 7, 1.2);
-  foundPages(news);
-}
-let daisyStage = null;
-/** The picture that goes with a page. name: 'player', 'daisy', 'fortress' or an enemy from the Index. */
-function takePhoto(name, canvas) {
-  if (name === 'player') { portrait.figure.update(portrait.body, { yaw: Math.PI + 0.35, gun }, 0, 1); drawPicture(portrait.scene, portrait.camera, canvas); return; }
-  if (name === 'fortress') { // whatever the Lantern has put together today
-    const eyes = new THREE.PerspectiveCamera(48, 1, 0.1, 900);
-    eyes.position.set(74, 30, 74); eyes.lookAt(0, 0, 0);
-    backdrop.sky.position.copy(eyes.position);
-    drawPicture(scene, eyes, canvas);
-    return;
-  }
-  if (name === 'daisy') {
-    if (!daisyStage) {
-      const light = new THREE.DirectionalLight('#ffe2c4', 3.6);
-      daisyStage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(34, 1, 0.1, 20) };
-      light.position.set(-2, 3, 3);
-      daisyStage.scene.background = new THREE.Color('#2a0b12');
-      daisyStage.scene.add(new THREE.HemisphereLight('#c9bcff', '#ff5a30', 2.4), light);
-      for (const [x, z, turn] of [[-1.5, -0.7, 0.3], [0, 0, -0.05], [1.5, -0.7, -0.35]]) { const { root } = buildDaisy(); root.position.set(x, 0, z); root.rotation.y = turn; daisyStage.scene.add(root); }
-      daisyStage.camera.position.set(0, 1.7, 5.4); daisyStage.camera.lookAt(0, 1.25, 0);
-    }
-    drawPicture(daisyStage.scene, daisyStage.camera, canvas);
-    return;
-  }
-  bestiary.picture(ENTRIES.find((e) => e.kind === name), canvas, 0, 1, 0.25);
 }
 
 let speedView = 0; // the view widens as you go faster
@@ -268,7 +223,6 @@ let firing = false, firePressed = false;
 function enterMap(next) {
   arena?.dispose();
   effects.clearWarnings();
-  pages.clear();
   map = next;
   fallLimit = map.boss ? map.lavaLevel + 0.3 : LAVA_LEVEL + 1.5;
   backdrop.setSea(map.lavaLevel ?? LAVA_LEVEL, map.sea);
@@ -284,7 +238,6 @@ function enterMap(next) {
 /** Practice on a named map. Ends a run in waves mode, if there was one. */
 function loadMap(seed) {
   mode = 'practice'; foes = targets; started = false;
-  pageCard.clear();
   newBuild();
   GUNS.forEach((g, i) => { ammo[i] = Math.min(ammo[i], g.clip); });
   battle.stop();
@@ -304,8 +257,6 @@ function startWaves(wave) {
   spawn();
   battle.stop();
   battle.start(wave, map);
-  pages.clear(); pageCard.clear();
-  foundPages(story.add('grew'));
 }
 const begin = {
   waves: () => startWaves(1),
@@ -332,8 +283,6 @@ let best = 0;
 try { best = Number(localStorage.getItem('oopsie-best-wave')) || 0; } catch { /* fine */ }
 // Runs from before the Index existed: getting past wave 10 meant beating the Demolisher.
 if (best > BOSS_EVERY && !progress.unlocked('demolisher')) progress.add('demolisher');
-for (const e of ENTRIES) if (e.boss && progress.unlocked(e.kind)) story.beaten(e.kind); // bosses beaten before there were pages
-storyTab.badge();
 
 function spawn() {
   placePlayer();
@@ -448,7 +397,6 @@ function setPlaying(on) {
   $('hud').hidden = !on;
   showMenuButtons();
   if (!on && tabs.current === 'index') bestiary.fill();
-  if (!on && tabs.current === 'story') storyTab.open();
   if (on) { $('notice').textContent = ''; document.activeElement?.blur(); }
 }
 function showMenuButtons() {
@@ -480,7 +428,7 @@ document.addEventListener('pointerlockchange', () => {
   }
   setPlaying(locked);
 });
-const tabs = makeTabs((id) => { controls.cancel(); if (id === 'index') bestiary.fill(); if (id === 'story') storyTab.open(); });
+const tabs = makeTabs((id) => { controls.cancel(); if (id === 'index') bestiary.fill(); });
 $('newmap').addEventListener('click', () => loadMap(randomSeedName()));
 $('seedform').addEventListener('submit', (e) => { e.preventDefault(); loadMap($('seed').value.trim() || randomSeedName()); });
 
@@ -731,7 +679,7 @@ function simulate(dt) {
   player.events.length = 0;
   stepSmooth -= player.stepUp; player.stepUp = 0;
 
-  if (mode === 'waves') { gadgets.step(dt); stepPages(); }
+  if (mode === 'waves') gadgets.step(dt);
   sinceHurt += dt;
   burnTick -= dt;
   if (player.grounded && player.support?.hazard && burnTick <= 0) {
@@ -924,7 +872,6 @@ function advance(dt) {
       battle.update(dt, time);
       if (outTime <= 0) gadgetView.update(dt, gadgets, { x: camera.position.x, y: camera.position.y - eye - stepSmooth, z: camera.position.z }, yaw); else gadgetView.clear();
     } else targets.update(dt, time, player);
-    pageCard.update(dt);
     updateHud(dt);
   } else { // slow fly-around behind the menu
     camera.position.set(Math.sin(time * 0.08) * 78, 34, Math.cos(time * 0.08) * 78);
@@ -936,7 +883,6 @@ function advance(dt) {
     if (mode === 'practice') targets.update(dt, time, camera.position);
   }
   if (playing || mode === 'practice') effects.update(dt); // a paused run stands still
-  pageView.update(pages.at, time);
   if (arena.update(time)) backdrop.sun.shadow.needsUpdate = true;
   backdrop.update(time, camera.position);
 }
@@ -992,7 +938,7 @@ window.oopsie = {
   setHealth(v) { health = v; },
   hold(...codes) { keys.clear(); codes.forEach((c) => keys.add(c)); },
   trigger(on) { firing = firePressed = on; },
-  swapGun, reload, press, release, defeated, progress, tabs, story, pages,
+  swapGun, reload, press, release, defeated, progress, tabs,
   get build() { return build; }, gadgets, garden, gadgetView, openGarden, closeGarden, applyBuild,
   setAmmo(v) { ammo[gun] = v; },
   stopLoop() { renderer.setAnimationLoop(null); },

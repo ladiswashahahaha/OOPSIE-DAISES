@@ -19,7 +19,7 @@ const geo = {
   tooth: new THREE.ConeGeometry(0.035, 0.08, 4),
 };
 
-export function buildDaisy() {
+function buildDaisy() {
   const mat = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true });
   const petalMat = mat('#e9e0d2'), faceMat = mat('#e0a020'), dark = mat('#15101a');
   const eyeMat = new THREE.MeshBasicMaterial({ color: '#ff2a2a' });
