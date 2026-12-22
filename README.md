@@ -46,6 +46,7 @@ JavaScript modules in files opened that way.
 | `js/effects.js`, `js/audio.js` | Debris, blasts and sounds |
 | `js/dials.js` | The health daisy and the speedometer, including where it starts to panic |
 | `js/menu.js`, `js/keybinds.js` | The menu's tabs, and which key does what |
+| `js/story.js`, `js/storyview.js` | The story: every page of it, where pages turn up, and how they look in a fight and in the Story tab |
 | `js/bestiary.js`, `js/progress.js` | The Index: its pages, and how many kills unlock them |
 | `js/main.js` | Input, the game loop and the on-screen display |
 
