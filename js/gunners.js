@@ -16,6 +16,8 @@ export const SHOTS = {
   orb: { speed: 10, r: 0.75, life: 2.1, health: 20, split: { into: 'shard', count: 10 }, fuse: 7 },
   shard: { speed: 12, r: 0.38, life: 0.45, split: { into: 'bit', count: 3 } },
   bit: { speed: 13, r: 0.26, life: 2.4 },
+  hook: { speed: 30, r: 0.42, life: 1.4, shove: -24 }, // drags you to whoever threw it
+  slug: { speed: 85, r: 0.26, life: 1.6 },
   petal: { speed: 13, r: 0.27, life: 3 },   // these four are The Oopsie's
   pellet: { speed: 23, r: 0.24, life: 2 },
   thorn: { speed: 36, r: 0.36, life: 2 },
@@ -170,8 +172,8 @@ export const gunners = {
   /** by: the enemy that fires, or the shot that burst. */
   fire(by, look, from, dir, harder = 1) {
     if (this.shots.length >= MOST_SHOTS) return;
-    const { speed, r, life, seek, health, split, fuse } = SHOTS[look];
-    this.shots.push({ x: from.x, y: from.y, z: from.z, vx: dir.x * speed, vy: dir.y * speed, vz: dir.z * speed, look, r, life, seek, health, split, fuse, damage: by.damage * harder, burn: by.lava ?? by.burn, prey: by.prey });
+    const { speed, r, life, seek, health, split, fuse, shove } = SHOTS[look];
+    this.shots.push({ x: from.x, y: from.y, z: from.z, vx: dir.x * speed, vy: dir.y * speed, vz: dir.z * speed, look, r, life, seek, health, split, fuse, shove, by: by.id, damage: by.damage * harder, burn: by.lava ?? by.burn, prey: by.prey });
   },
   /** Turns a homing shot towards the player. */
   home(s, dt, player) {
