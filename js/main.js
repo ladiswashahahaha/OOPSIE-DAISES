@@ -687,7 +687,7 @@ function simulate(dt) {
   if (player.y < fallLimit && health > 0) {
     if (map.boss) { // bounce off the lava, burnt but with a chance to get back
       hurtPlayer(LAVA_DAMAGE, player, { raw: true });
-      player.vy = LAVA_BOUNCE; player.y = fallLimit; player.grounded = false; player.jumped = true;
+      player.vy = LAVA_BOUNCE; player.y = fallLimit; player.grounded = false; player.jumped = true; player.flight = null;
       play('burn');
       effects.burst(player, map.sea === 'acid' ? ['#7dff2a', '#d8ff5a'] : ['#ff5a1f', '#ffd23f'], 24, 9, 1.4);
     } else if (mode === 'waves' && health > FALL_DAMAGE) {
