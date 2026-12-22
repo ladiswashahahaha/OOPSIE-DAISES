@@ -43,8 +43,11 @@ JavaScript modules in files opened that way.
 | `js/parts.js` | What every upgrade looks like on your character, on the guns and in your hands |
 | `js/cosmetics.js`, `js/costumes.js`, `js/wardrobe.js` | The Wardrobe: every hat, scarf, paint job and gun skin and how to earn it, how the hats and scarves are drawn, and the tab. Only for show |
 | `js/battle.js` | Runs a game of waves mode: arrivals, explosions, moving between arenas |
-| `js/net.js` | Playing with friends: the room code and the connection between browsers, up to four |
+| `js/net.js` | Playing with friends: the room code and the connection between browsers, up to eight (four in waves) |
 | `js/coop.js`, `js/crew.js`, `js/lobby.js` | Who is in the room and how they are doing, how friends look in the fight, and the Friends plate in the menu |
+| `js/versus.js`, `js/versuslink.js`, `js/versusplate.js` | Versus: teams, rounds and score, its messages between browsers, and its plate in the menu |
+| `js/bots.js` | The bots in versus: how well they aim, move and choose |
+| `js/pvp.js` | How hard players hit each other. Waves and bosses don't use it |
 | `js/lead.js`, `js/follow.js`, `js/wire.js` | The host's computer runs the enemies and tells the others (lead); theirs act it out and report what they hit (follow); the small messages in between (wire) |
 | `js/nav.js` | How enemies find their way around any map |
 | `js/bossmodel.js`, `js/devourermodel.js` | What the bosses look like |
