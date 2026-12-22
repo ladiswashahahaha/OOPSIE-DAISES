@@ -3,19 +3,20 @@
 import * as THREE from 'three';
 import { FUSE } from './enemies.js';
 import { WINDUP } from './gunners.js';
+import { SPECIAL, poseSpecial, HazardView } from './specialmodels.js';
 import { Sculpt, SECTION, skin, bend } from './sculpt.js';
 import { traceable } from './retro.js';
 
 const IRON = '#8f8ba6', DARK = '#3b3749', FLESH = '#8e1622', BONE = '#d9cfbd';
 // Each kind has one loud colour, so you can tell them apart at a glance.
-const LOUD = { zoomy: '#f7b916', shooty: '#a745e8', shieldy: '#c8202c', explody: '#f0521a', floaty: '#2f6df0', spinny: '#0fb89c', splitty: '#f0458f', seeky: '#86c81c' };
-const LIT = { zoomy: '#ffd42a', shooty: '#ff3fd0', shieldy: '#ff2618', core: '#7dff3a', explody: '#ff3c08', floaty: '#59b4ff', spinny: '#2dffd8', splitty: '#ff5cb0', seeky: '#c4ff2e' };
+export const LOUD = { zoomy: '#f7b916', shooty: '#a745e8', shieldy: '#c8202c', explody: '#f0521a', floaty: '#2f6df0', spinny: '#0fb89c', splitty: '#f0458f', seeky: '#86c81c', ...SPECIAL.loud };
+export const LIT = { zoomy: '#ffd42a', shooty: '#ff3fd0', shieldy: '#ff2618', core: '#7dff3a', explody: '#ff3c08', floaty: '#59b4ff', spinny: '#2dffd8', splitty: '#ff5cb0', seeky: '#c4ff2e', ...SPECIAL.lit };
 
 /**
  * A pair of legs that bend like a hound's: thigh forward, shin back, foot forward again.
  * size: [thigh, shin, foot] lengths. Returns how high the hips must be.
  */
-function houndLegs(s, { hip, size, thick, loud, plate = IRON, lean = [-0.75, 1.4, -1.15] }) {
+export function houndLegs(s, { hip, size, thick, loud, plate = IRON, lean = [-0.75, 1.4, -1.15] }) {
   const [thigh, shin, foot] = size, angle = [lean[0], lean[0] + lean[1], lean[0] + lean[1] + lean[2]];
   s.both((side, n) => {
     s.joint('thigh' + n, 'hips', [hip[0] * side, hip[1], hip[2]], [lean[0], 0, 0.1 * side]);
@@ -35,6 +36,7 @@ function houndLegs(s, { hip, size, thick, loud, plate = IRON, lean = [-0.75, 1.4
 }
 
 const SHAPE = {
+  ...SPECIAL.shape,
   // A starved racing hound of a machine: all legs, a blade for a face and an engine in its back.
   zoomy(s) {
     const loud = LOUD.zoomy;
@@ -358,8 +360,9 @@ const GAIT = {
   shieldy: { pace: 7.5, swing: 0.42, bob: 0.05, lean: 0.06 }, explody: { pace: 16, swing: 0.75, bob: 0.06, lean: 0.12 },
   floaty: { pace: 0, swing: 0, bob: 0, lean: 0.25 }, spinny: { pace: 11, swing: 0.5, bob: 0.05, lean: 0.08 },
   splitty: { pace: 8.5, swing: 0.45, bob: 0.06, lean: 0.07 }, seeky: { pace: 11, swing: 0.5, bob: 0.04, lean: 0.12 },
+  ...SPECIAL.gait,
 };
-const RIM = { zoomy: '#8a6a30', shooty: '#7a3aa0', shieldy: '#80405a', explody: '#a04a20', floaty: '#3060b0', spinny: '#20806a', splitty: '#a03a70', seeky: '#5a8020' };
+const RIM = { zoomy: '#8a6a30', shooty: '#7a3aa0', shieldy: '#80405a', explody: '#a04a20', floaty: '#3060b0', spinny: '#20806a', splitty: '#a03a70', seeky: '#5a8020', ...SPECIAL.rim };
 
 const moulds = {};
 function mould(kind) {
@@ -482,13 +485,14 @@ export function poseEnemy(m, e, dt, time) {
     }
     j.head.rotation.z += Math.sin(time * 1.3 + e.phase) * 0.12 * (1 - m.open); // tilts its head, like a curious bird
   }
+  poseSpecial(m, e, { ease, breath, step, run, time, low });
   m.material.userData.flash.value = white;
 }
 
 // ---------- Bullets ----------
 /** What colour each shot is. The same colour as whoever fires it, with a pale heart so it reads against anything. */
-export const SHOT_COLOURS = { dart: '#ff7a2a', spiral: '#10e0b8', rain: '#3f8cff', seeker: '#9be021', orb: '#ff4fa0', shard: '#ff4fa0', bit: '#ff7ab8', petal: '#ff1f3a', pellet: '#ff1f3a', thorn: '#ff1f3a', batted: '#ffffff' };
-const LONG = { dart: 2.2, seeker: 1.9, shard: 1.4, thorn: 4, pellet: 1.8, batted: 3 }; // drawn stretched along their flight
+export const SHOT_COLOURS = { dart: '#ff7a2a', spiral: '#10e0b8', rain: '#3f8cff', seeker: '#9be021', orb: '#ff4fa0', shard: '#ff4fa0', bit: '#ff7ab8', petal: '#ff1f3a', pellet: '#ff1f3a', thorn: '#ff1f3a', batted: '#ffffff', hook: '#e8a040', slug: '#ff2a2a' };
+const LONG = { dart: 2.2, seeker: 1.9, shard: 1.4, thorn: 4, pellet: 1.8, batted: 3, hook: 1.5, slug: 7 }; // drawn stretched along their flight
 const MOST = 500;
 /** Two shapes for every bullet: a pale heart, and a bright shell that only shows around its edge. */
 class BulletView {
@@ -506,7 +510,7 @@ class BulletView {
       const s = shots[i], c = this.colours[s.look] ?? this.colours.dart, beat = s.health ? 1 + Math.sin(time * 18 + i) * 0.1 : 1;
       d.position.set(s.x, s.y, s.z);
       d.lookAt(s.x + s.vx, s.y + s.vy, s.z + s.vz);
-      const size = (s.r ?? 0.3) * beat, long = LONG[s.look] ?? 1;
+      const size = (s.r ?? 0.3) * beat * (s.look === 'hook' ? 0.35 : 1), long = LONG[s.look] ?? 1;
       d.scale.set(size, size, size * long); d.updateMatrix(); this.shell.setMatrixAt(i, d.matrix);
       d.scale.multiplyScalar(0.68); d.updateMatrix(); this.heart.setMatrixAt(i, d.matrix);
       this.shell.setColorAt(i, c.shell); this.heart.setColorAt(i, c.heart);
@@ -520,7 +524,7 @@ export class HordeView {
   constructor(scene) {
     this.scene = scene;
     this.spare = {}; this.used = new Map();
-    this.bullets = new BulletView(scene);
+    this.bullets = new BulletView(scene); this.hazards = new HazardView(scene);
     for (const kind of Object.keys(SHAPE)) mould(kind); // made up front, so the first wave doesn't stutter
   }
   take(e) {
@@ -541,12 +545,13 @@ export class HordeView {
     }
     for (const e of horde.list) {
       const m = this.used.get(e) ?? this.take(e), b = e.body;
-      const grown = Math.min(1, Math.max(0.02, 1 - e.appear * 2));
+      const grown = Math.min(1, Math.max(0.02, 1 - e.appear * 2)) * (e.size ?? 1), tall = 2 - grown / (e.size ?? 1);
       m.root.position.set(b.x, b.y, b.z);
       m.root.rotation.y = e.facing;
-      m.root.scale.set(grown, grown * (2 - grown), grown);
+      m.root.scale.set(grown, grown * tall, grown);
       poseEnemy(m, e, dt, time);
     }
     this.bullets.update(horde.shots, time);
+    this.hazards.update(horde, time);
   }
 }
