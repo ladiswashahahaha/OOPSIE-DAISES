@@ -1,7 +1,7 @@
 // Draws the special equipment: what floats around you, and the rings when something goes off.
 import * as THREE from 'three';
 import { buildGear } from './parts.js';
-import { floatSpot } from './gadgets.js';
+import { floatSpot, petalFade } from './gadgets.js';
 
 const BOOMS = { // colour, how it spreads, and whether it hugs the ground
   sonic: { colours: ['#ffffff', '#4f8dff', '#1c3fd0'], rings: 3 },
@@ -16,6 +16,7 @@ export class GadgetView {
     this.group = new THREE.Group(); scene.add(this.group);
     const many = (id, n) => Array.from({ length: n }, () => { const g = buildGear(id); g.visible = false; this.group.add(g); return g; });
     this.bottles = many('perfume', 3); this.bees = many('bee', 3); this.petals = many('petals', 1);
+    this.petals[0].userData.material.transparent = true;
     const ring = new THREE.TorusGeometry(1, 0.035, 5, 28);
     this.rings = Array.from({ length: POOL }, () => {
       const mesh = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -34,8 +35,8 @@ export class GadgetView {
       if (flat) r.mesh.rotation.set(Math.PI / 2, 0, 0); else r.mesh.rotation.set(Math.PI / 2 + (i - 1) * 0.55, (i - 1) * 0.6, 0);
     }
   }
-  /** has: { time, bottles: [how full], stings: [one per bee], petals: 0 to 1 }. at: the player's feet. */
-  update(dt, has, at, yaw, near = 1) {
+  /** has: { time, bottles: [how full], stings: [one per bee], petals: 0 to 1 }. at: the player's feet. pitch: how far the player looks up (or down, below 0). */
+  update(dt, has, at, yaw, near = 1, pitch = 0) {
     const { time } = has;
     const put = (g, kind, n, size) => { const s = floatSpot(kind, n, time, at, yaw, near); g.position.set(s.x, s.y, s.z); g.scale.setScalar(size); };
     this.bottles.forEach((g, i) => {
@@ -54,7 +55,7 @@ export class GadgetView {
     });
     const [p] = this.petals;
     p.visible = has.petals > 0.08;
-    if (p.visible) { p.position.set(at.x, at.y + 0.35, at.z); p.rotation.set(-Math.PI / 2, 0, time * 1.6); p.scale.setScalar((has.petals >= 1 ? 5 : 1 + has.petals * 2.5) * (near < 1 ? 0.7 : 1)); }
+    if (p.visible) { p.position.set(at.x, at.y + 0.35, at.z); p.rotation.set(-Math.PI / 2, 0, time * 1.6); p.scale.setScalar((has.petals >= 1 ? 5 : 1 + has.petals * 2.5) * (near < 1 ? 0.7 : 1)); p.userData.material.opacity = petalFade(pitch); }
     for (const r of this.rings) {
       if (r.life <= 0) { r.mesh.visible = false; continue; }
       if ((r.wait -= dt) > 0) continue;

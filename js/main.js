@@ -870,7 +870,7 @@ function advance(dt) {
     if (outTime <= 0) updateGun(dt);
     if (mode === 'waves') {
       battle.update(dt, time);
-      if (outTime <= 0) gadgetView.update(dt, gadgets, { x: camera.position.x, y: camera.position.y - eye - stepSmooth, z: camera.position.z }, yaw); else gadgetView.clear();
+      if (outTime <= 0) gadgetView.update(dt, gadgets, { x: camera.position.x, y: camera.position.y - eye - stepSmooth, z: camera.position.z }, yaw, 1, pitch); else gadgetView.clear();
     } else targets.update(dt, time, player);
     updateHud(dt);
   } else { // slow fly-around behind the menu
