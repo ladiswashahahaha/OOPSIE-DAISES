@@ -53,9 +53,10 @@ export class ViewModel {
   /**
    * reload: 0 to 1, or null when not reloading. rounds: how many are going in.
    * pump: 0 to 1, racking after a shot. charges: air blaster charges, with the part-filled one.
+   * drawn: how far a bow is pulled, 0 to 1. empty: nothing left to throw.
    * punch: how your left fist swings, from swingPose, or null. spin: how fast the barrels turn, 0 to 1. gone: the front end is off flying.
    */
-  update(dt, { gun, reload, rounds, pump, charges, full, punch = null, spin = 0, gone = false }) {
+  update(dt, { gun, reload, rounds, pump, charges, full, punch = null, spin = 0, gone = false, drawn = 0, empty = false }) {
     const { info, parts, right } = this.guns[gun], { load, hold } = info, pose = reload === null || !POSES[load] ? REST : POSES[load](reload, rounds, info);
     this.guns.forEach((g, i) => { g.model.visible = i === gun; });
     if (reload !== null) {
@@ -99,6 +100,8 @@ export class ViewModel {
     this.turning += dt * (3 + spin * 45);
     if (parts.spin) turnPart(parts.spin, right, 'z', this.turning, 47, info.barrel + 0.5);
     if (parts.blade) { turnPart(parts.blade, right, 'x', -this.turning * 1.5, 65.5, 9.5); parts.blade.visible = !gone && (reload === null || reload > 0.56); }
+    if (parts.string) this.shift(parts.string, [0, -9 * drawn, 0]); // pulled back with the arrow on it
+    if (parts.fruit) parts.fruit.visible = !empty;
     // Charges keep filling while the blaster is away, but only click while you hold it.
     if (gun === 2 && Math.floor(charges) > Math.floor(this.charges)) { this.thump = 1; this.play('charged'); }
     this.charges = charges;

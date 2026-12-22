@@ -31,11 +31,11 @@ export class Crew {
       foes: () => game.foes(friendly), solids: game.solids, player: game.player, floor: game.floor, guest: game.guest,
       strike: nothing, shove: nothing, nudge: nothing, landed: nothing,
       sound: (name, at) => game.battle.game.play(name, at),
-      burst: (...a) => game.effects.burst(...a), boom: (...a) => game.ring(...a), nuke: (...a) => game.nuke(...a), scorch: () => true,
+      burst: (...a) => game.effects.burst(...a), boom: (...a) => game.ring(...a), nuke: (...a) => game.nuke(...a), scorch: () => true, streak: (a, b, colour) => game.effects.tracer(vec(a), vec(b), colour),
       gadgets: { grace: 0, clear: (a, b) => real.clear(a, b), blast: nothing, ignite: nothing, chill: (e, n) => { if (ours()) real.chill(e, n); }, mark: (e, n) => { if (ours()) real.mark(e, n); } },
     });
     this.arsenal = kit(false); this.friendly = kit(true); // the second one is for your own team in versus mode
-    this.arsenal.shrooms = this.friendly.shrooms = 6;
+    this.arsenal.shrooms = this.friendly.shrooms = 6; this.arsenal.gnomes = this.friendly.gnomes = 9;
   }
   of(m) {
     let s = this.seen.get(m.id);
@@ -45,7 +45,7 @@ export class Crew {
     label.style.setProperty('--own', own); row.style.setProperty('--own', own); row.hidden = this.game.hostile(m.id);
     this.$('names').append(label); this.$('crew').append(row);
     this.scene.add(figure.root);
-    s = { figure, outfit: new Outfit(figure), label, row, fallen: 0, build: new Build() };
+    s = { member: m, figure, outfit: new Outfit(figure), label, row, fallen: 0, build: new Build() };
     s.guns = s.build.stats.guns;
     this.seen.set(m.id, s);
     this.dress(m);
@@ -93,8 +93,9 @@ export class Crew {
     battle.game.play(g.sound, from);
     const muzzle = vec(from).addScaledVector(vec(dir), 0.9); muzzle.y -= 0.25;
     if (g.use === 'blast') effects.airBlast(muzzle, vec(dir), g.air.range);
-    else if (g.use) { if (!['hook', 'dash'].includes(g.use)) kit.use(g, from, dir); }
-    else if (g.shot) kit.launch({ ...g, ride: 0 }, from, dir, 1);
+    else if (g.use) { if (g.use === 'rewind' || g.use === 'swap') effects.burst(from, ['#ffffff', '#ffd23f', '#ff5fb0'], 20, 7); else if (!['hook', 'dash'].includes(g.use)) kit.use(g, from, dir); }
+    else if (g.reap) effects.slash(muzzle, vec(dir), g.reap.range);
+    else if (g.shot) kit.launch({ ...g, ride: 0 }, from, dir, 1).home = () => s.member.body;
     else if (g.cone) { if (ends[0]) effects.flame(muzzle, vec(point(ends[0])), undefined, g.delay); }
     else if (g.chain) effects.lightning([muzzle, ...ends.slice(0, 8).map((p) => vec(point(p)))]);
     else for (const p of ends.slice(0, 16)) effects.tracer(muzzle, vec(point(p)), g.beam);

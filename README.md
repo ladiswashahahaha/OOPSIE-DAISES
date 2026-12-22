@@ -1,7 +1,7 @@
 # OOPSIE DAISIES
 
 A fast retro-styled arena shooter that runs in a web browser: random arenas, movement with no
-speed limit and 19 weapons that throw you around, three at a time. Survive as many waves as you can,
+speed limit and 28 weapons that throw you around, three at a time. Survive as many waves as you can,
 with a boss every tenth wave and an upgrade garage every second wave, or practise on angry daisies.
 
 ## Play
@@ -20,7 +20,7 @@ JavaScript modules in files opened that way.
 | `js/sections.js` | The 16 handcrafted islands (centrepieces, sides, corners) and 4 kinds of bridge, with the one rule for adding more |
 | `js/mapgen.js` | The plan every map follows: landmark in the middle, matching halves, and how high each island hangs |
 | `js/player.js` | Movement. Speeds, jump height and slide are in `TUNING` at the top |
-| `js/guns.js` | All 19 weapons, six or seven for each slot: damage, fire rate, clip size, knockback and recharge times |
+| `js/guns.js` | All 28 weapons, about nine for each slot: damage, fire rate, clip size, knockback and recharge times |
 | `js/arsenal.js`, `js/arsenalview.js` | How the weapons that don't fire plain bullets work (wasps, saws, lightning, fire and the gadgets), and how they are drawn |
 | `js/nuke.js` | The mushroom cloud of the Atom Blossom, the nuclear bomb |
 | `js/fallout.js` | What that bomb does to a fight: the whole wave goes, also whoever was still on the way |
@@ -36,6 +36,7 @@ JavaScript modules in files opened that way.
 | `js/devourer.js` | The second boss, the Devourer: its health, attacks and timing |
 | `js/acidwell.js` | The Devourer's arena, and the platforms it can eat |
 | `js/upgrades.js` | The Garden: every upgrade, what each level does, and what is on offer after a wave |
+| `js/tricks.js` | Upgrades that change how you play: second growths, coins, the cloud, the fire trail and the conditional bonuses |
 | `js/gadgets.js`, `js/gadgetview.js` | How the special equipment works in a fight, and how it is drawn |
 | `js/garden.js`, `js/garage.js` | The Garden's menu, weapon swaps included, and the 3D garage in it: turntable, robot arms, camera |
 | `js/gardener.js`, `js/gardenermodel.js` | The gardener from Tel Aviv: everything he says, and what he, his scooter and the big pots look like |
