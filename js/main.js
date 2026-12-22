@@ -485,7 +485,7 @@ function parry() {
   if (!caught.length) return false;
   const at = caught[0];
   spark.set(at.x, at.y, at.z);
-  if (fist.parried) play('clang'); // the rest of a burst: no second pause
+  if (fist.parried) play('parryMore'); // the rest of a burst: no second pause
   effects.burst(at, ['#ffffff', '#fff3a0', '#ffd23f'], 26, 14, 1.1);
   shake = Math.max(shake, 0.5);
   return true;
