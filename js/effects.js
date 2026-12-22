@@ -1,7 +1,8 @@
 // Debris, tracers and air blasts. All reused from fixed pools, so firing never stutters.
 import * as THREE from 'three';
 
-const BITS = 700, TRACERS = 48, BLASTS = 12, BOOMS = 14, WARNINGS = 24, RETURNED = 24;
+const BITS = 700, TRACERS = 48, BLASTS = 12, BOOMS = 14, WARNINGS = 24, RETURNED = 24, PUFFS = 640;
+const FIRE = ['#ffd86a', '#ff9a24', '#ff5a14', '#c02a0c', '#300a08'].map((c) => new THREE.Color(c)); // from the muzzle to the end of the flame
 
 export class Effects {
   constructor(scene) {
@@ -39,8 +40,13 @@ export class Effects {
     // Parried shots: white-hot darts with a streak behind them.
     this.returned = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.3).scale(1, 1, 3.4), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }), RETURNED);
     this.returned.frustumCulled = false; this.returned.count = 0;
+    // Fire. It adds light instead of covering things, so you can see what you are burning through it.
+    this.puffs = Array.from({ length: PUFFS }, () => ({ age: 1, life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), size: 1, turn: 0 }));
+    this.puffMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), PUFFS);
+    this.puffMesh.frustumCulled = false; this.puffMesh.count = 0; this.nextPuff = 0;
+    this.puffMesh.setColorAt(0, new THREE.Color('#fff'));
     this.dummy = new THREE.Object3D(); this.tail = new THREE.Vector3();
-    scene.add(this.bitMesh, this.returned);
+    scene.add(this.bitMesh, this.returned, this.puffMesh);
     this.colour = new THREE.Color(); this.matrix = new THREE.Matrix4(); this.quat = new THREE.Quaternion(); this.scale = new THREE.Vector3();
   }
   burst(at, colours, count, speed, size = 1) {
@@ -80,13 +86,19 @@ export class Effects {
       this.bits[n].life *= 0.5;
     }
   }
-  /** A breath of fire. */
-  flame(from, dir, range) {
-    for (let i = 0; i < 60; i++) {
-      const n = this.nextBit;
-      this.burst(from, ['#fff3a0', '#ffb13d', '#ff5a1f', '#ff5fa8'], 1, 5, 1.7);
-      this.bits[n].v.addScaledVector(dir, range * (1.2 + Math.random() * 2.4));
-      this.bits[n].v.y += Math.random() * 3; this.bits[n].life *= 0.6;
+  /** One lick of a flamethrower, from the muzzle to where the fire ends. carry: the speed of whoever holds it. every: seconds between licks. */
+  flame(from, end, carry = { vx: 0, vy: 0, vz: 0 }, every = 0.1) {
+    for (let i = 0; i < 26; i++) {
+      const p = this.puffs[this.nextPuff]; this.nextPuff = (this.nextPuff + 1) % PUFFS;
+      p.age = Math.random() * every; // spread out, so it is a stream and not a row of clouds
+      p.life = 0.32 + Math.random() * 0.2;
+      p.v.subVectors(end, from);
+      const reach = p.v.length();
+      p.v.add(this.tail.randomDirection().multiplyScalar(reach * 0.26 * Math.sqrt(Math.random()))).multiplyScalar((0.75 + Math.random() * 0.3) / p.life);
+      p.v.x += carry.vx; p.v.y += carry.vy; p.v.z += carry.vz;
+      p.p.copy(from).addScaledVector(p.v, p.age);
+      p.size = (0.12 + 0.045 * reach) * (0.5 + Math.random() * 0.8);
+      p.turn = Math.random() * 6;
     }
   }
   /** A crooked line of light through some points. */
@@ -128,6 +140,19 @@ export class Effects {
     }
     this.returned.instanceMatrix.needsUpdate = true;
   }
+  burnPuffs(dt) {
+    let n = 0;
+    for (const p of this.puffs) {
+      if (p.age >= p.life) continue;
+      p.age += dt; p.p.addScaledVector(p.v, dt); p.p.y += dt * 1.2 * (p.age / p.life);
+      const k = Math.min(1, p.age / p.life), d = this.dummy, step = k * (FIRE.length - 1), from = Math.min(FIRE.length - 2, Math.floor(step));
+      d.position.copy(p.p); d.rotation.set(p.turn + k * 3, p.turn * 2, k * 2); d.scale.setScalar(p.size * (0.15 + 0.85 * k)); d.updateMatrix();
+      this.puffMesh.setMatrixAt(n, d.matrix);
+      this.puffMesh.setColorAt(n++, this.colour.lerpColors(FIRE[from], FIRE[from + 1], step - from));
+    }
+    this.puffMesh.count = n;
+    this.puffMesh.instanceMatrix.needsUpdate = true; this.puffMesh.instanceColor.needsUpdate = true;
+  }
   clearWarnings() { for (const w of this.warnings) w.life = 0; }
   update(dt) {
     for (const b of this.booms) {
@@ -155,6 +180,7 @@ export class Effects {
       this.bitMesh.setMatrixAt(i, this.matrix.compose(b.p, this.quat.setFromEuler(b.spin), this.scale));
     });
     this.bitMesh.instanceMatrix.needsUpdate = true;
+    this.burnPuffs(dt);
     for (const t of this.tracers) {
       if (!t.mesh.visible) continue;
       t.life -= dt; t.mesh.material.opacity = Math.max(0, t.life / 0.07); t.mesh.visible = t.life > 0;
