@@ -90,7 +90,8 @@ export class Demolisher {
     if (this.at(2, 5.8)) this.api.sound('roar');
     this.mouth = this.clock > 5.7 ? Math.sin(clamp((this.clock - 5.7) / 1.2, 0, 1) * Math.PI) : 0;
     this.api.shake(this.clock > 5.7 ? 0.5 : 0.22);
-    this.restFists(dt);
+    if (this.clock > 5.3) for (const f of this.fists) this.moveFist(f, this.place({ x: 20 * f.side, y: 27, z: 5 }), 5, dt); // up they go for the roar
+    else this.restFists(dt);
     if (this.clock > 7) this.enter('idle');
   }
   idle(dt, player) {

@@ -161,6 +161,7 @@ export class Devourer {
     const w = this.head, s = this.map.stairs;
     this.api.shake(this.clock > 5.6 ? 0.5 : 0.2);
     if (this.at(0, 0)) this.api.sound('rumble');
+    if (this.clock < 1.8 && Math.floor(this.clock * 12) !== Math.floor((this.clock - dt) * 12)) this.api.geyser({ x: mix(38, 12, this.clock / 1.8), y: this.acid, z: s.z + (Math.random() - 0.5) * 5 }); // a wake, coming for the stairs
     if (this.at(1, 1.7)) w.follow([
       { at: { x: 15, y: this.deep, z: s.z }, dir: unit(-0.3, 1, 0) }, { at: { x: 0, y: 5, z: s.z }, dir: { x: -1, y: 0, z: 0 } }, { at: { x: -14, y: this.deep, z: s.z }, dir: DOWN },
       { at: { x: -6, y: this.deep - 6, z: s.z }, dir: { x: 1, y: 0, z: 0 } }, { at: { x: 0, y: 2, z: s.z - 1 }, dir: UP }, { at: { x: 0, y: 8.5, z: s.z + 1.5 }, dir: unit(0, -0.25, 1) },
