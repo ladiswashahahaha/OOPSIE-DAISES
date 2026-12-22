@@ -77,11 +77,19 @@ input[type=range] { display: block; width: 100%; margin-top: 4px; accent-color: 
 .top-right { top: 16px; right: 22px; text-align: right; } .top-right small { display: block; margin-top: 8px; font-size: 16px; } .top-right kbd { text-shadow: none; }
 .bottom-left { bottom: 18px; left: 22px; padding: 10px 14px; background: rgb(0 0 0 / .55); border: 2px solid var(--text); }
 .bottom-right { bottom: 18px; right: 22px; text-align: right; padding: 10px 14px; background: rgb(0 0 0 / .55); border: 2px solid var(--text); }
-#speed { font-size: 32px; line-height: 1; color: var(--blue); }
-#health { position: relative; width: 250px; height: 32px; margin: 2px 0 8px; background: #3a0b10; overflow: hidden; }
-#health i { position: absolute; inset: 0; background: var(--red); transform-origin: left; }
-#health.low { animation: blink .4s steps(2) infinite; } @keyframes blink { 50% { opacity: .5; } }
-#health b { position: relative; font-weight: 400; font-size: 24px; line-height: 32px; padding-left: 8px; }
+#health { display: flex; align-items: center; gap: 12px; min-width: 282px; } #daisy, #dial { display: block; image-rendering: pixelated; }
+#daisy { width: 128px; height: 128px; margin: -6px 0 -6px -8px; }
+#healthnow { font-weight: 400; font-size: 58px; line-height: 1; } #healthmax { margin-left: 6px; color: #b9b4c8; } #healthnote { display: block; height: 1.2em; color: var(--red); }
+#health[data-state="hurt"] #healthnow { color: #ffd23f; } #health[data-state="low"] #healthnow { color: var(--red); } #health.burning #healthnote { color: #ff9a3d; }
+#health[data-state="low"] #healthnow { animation: blink .8s steps(2) infinite; } @keyframes blink { 50% { opacity: .5; } }
+/* The speedometer */
+#speedo { position: absolute; left: 50%; bottom: 14px; width: 160px; height: 144px; margin-left: -80px; } #speedo::before { content: ""; position: absolute; left: 0; top: 0; width: 160px; height: 160px; border-radius: 50%; background: rgb(0 0 0 / .5); clip-path: inset(0 0 16px); }
+#dial { position: relative; width: 160px; height: 144px; } #speedo div { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; }
+#speed { display: block; font-weight: 400; font-size: 34px; line-height: .9; } #speedo span { font-size: 16px; line-height: 1; color: #d6d1e2; }
+#speedo.toofast #speed { color: var(--red); } #speedo.lit::before { background: rgb(190 10 20 / .6); } #speedo.lit #speed { color: #fff; }
+#speedwarning { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%); padding: 0 14px 3px; white-space: nowrap; background: rgb(0 0 0 / .65); font: 52px/1 var(--funny); color: var(--red); text-shadow: 3px 3px 0 #000; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #health[data-state="low"] #healthnow { animation: none; } }
+@media (max-width: 860px) { #speedo { transform-origin: bottom; scale: .7; } #speedwarning { bottom: 124px; font-size: 36px; } }
 #ammo { font-size: 46px; line-height: 1; } #ammo small { font-size: 23px; }
 #guns { list-style: none; padding: 0; margin-top: 8px; } #guns li { color: #b9b4c8; } #punchkey { color: #b9b4c8; } #guns li.on { color: var(--blue); }
 #crosshair { --gap: 6px; position: absolute; left: 50%; top: 50%; }
@@ -108,4 +116,4 @@ input[type=range] { display: block; width: 100%; margin-top: 4px; accent-color: 
 #marks i { position: absolute; left: -11px; top: -22px; width: 0; border: 11px solid transparent; border-top: 16px solid var(--red); filter: drop-shadow(2px 2px 0 #000); }
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .4s; } #fade.on { opacity: 1; }
 #boss[data-kind="devourer"] b { color: #9dff3a; } #boss[data-kind="devourer"] #bosshealth { background: linear-gradient(#d8ff5a, #4cb81a); }
-#toast { position: absolute; left: 0; right: 0; bottom: 24%; text-align: center; font: 26px/1.1 var(--funny); color: #ffd23f; opacity: 0; } #toast b { font-weight: 400; color: var(--text); }
+#toast { position: absolute; left: 0; right: 0; bottom: max(24%, 232px); text-align: center; font: 26px/1.1 var(--funny); color: #ffd23f; opacity: 0; } #toast b { font-weight: 400; color: var(--text); }
