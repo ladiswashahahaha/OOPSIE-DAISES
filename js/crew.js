@@ -28,7 +28,7 @@ export class Crew {
       foes: () => game.battle, solids: game.solids, player: game.player, floor: game.floor, guest: game.guest,
       strike: nothing, shove: nothing, nudge: nothing, landed: nothing,
       sound: (name, at) => game.battle.game.play(name, at),
-      burst: (...a) => game.effects.burst(...a), boom: (...a) => game.ring(...a), nuke: (...a) => game.nuke(...a),
+      burst: (...a) => game.effects.burst(...a), boom: (...a) => game.ring(...a), nuke: (...a) => game.nuke(...a), scorch: () => true,
       gadgets: { grace: 0, clear: (a, b) => real.clear(a, b), blast: nothing, ignite: nothing, chill: (e, n) => { if (!game.guest()) real.chill(e, n); }, mark: (e, n) => { if (!game.guest()) real.mark(e, n); } },
     });
     this.arsenal.shrooms = 6;

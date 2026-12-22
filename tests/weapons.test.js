@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { WEAPONS, GUNS, START, weapon } from '../js/guns.js';
 import { ALL, MODS, Build, fits, offerMods, offerWeapons } from '../js/upgrades.js';
 import { Arsenal, NUKE } from '../js/arsenal.js';
+import { Fallout } from '../js/fallout.js';
 import { Gadgets } from '../js/gadgets.js';
 import { Horde } from '../js/enemies.js';
 import { createPlayer, stepPlayer } from '../js/player.js';
@@ -167,18 +168,19 @@ test('the Snapdragon burns what is close and in front, not what is behind or far
   assert.ok(f.hurt(near) > held + 50, 'keeps burning'); assert.equal(f.hurt(far) + f.hurt(behind), 0);
 });
 
-test('the Atom Blossom counts down, then wipes out the whole map and takes a third of a boss', () => {
-  const f = range({ build: armed('nuke'), health: 300 }), far = [f.add('shieldy', 50, -55), f.add('shooty', -55, 50), f.add('zoomy', 2, 3)], boss = { alive: true, state: 'idle', maxHealth: 4200, health: 4200, x: 0, y: 20, z: -30 };
-  const foes = f.arsenal.game.foes(); Object.assign(foes, { boss, heart: boss });
+test('the Atom Blossom counts down, then wipes out the whole map, even if you are knocked out', () => {
+  const f = range({ build: armed('nuke'), health: 300 }), far = [f.add('shieldy', 50, -55), f.add('shooty', -55, 50), f.add('zoomy', 2, 3)];
   f.shoot(); assert.ok(f.arsenal.armed);
   f.run(NUKE.fuse, { still: true });
   assert.equal(f.log.hits.length, 0, 'gives you time');
   f.run(3.5, { still: true });
   assert.deepEqual(f.log.nuke, [3, 2, 1, 0]);
   assert.ok(far.every((e) => !e.alive));
-  assert.ok(boss.health < 4200 * 0.7 && boss.health > 4200 * 0.6, `boss has ${boss.health}`);
-  assert.equal(f.log.hits.length, 4, 'everyone once');
+  assert.equal(f.log.hits.length, 3, 'everyone once');
   assert.ok(!f.arsenal.armed); f.run(3, { still: true }); assert.equal(f.arsenal.fields.length, 0);
+  const down = range({ build: armed('nuke') }); down.shoot(); // knocked out before it goes off
+  for (let t = 0; t < 5; t += DT) down.arsenal.carryOn(DT);
+  assert.equal(down.log.nuke.at(-1), 0, 'goes off without you');
   const over = range({ build: armed('nuke') }); over.shoot({ x: 0, y: 1, z: 0 }); over.player.y = 200; over.run(6.5); assert.equal(over.log.nuke.at(-1), 0, 'goes off in the air too');
   assert.ok(weapon.nuke.air.refillGround >= 90 && maxed('nuke').stats.guns[2].air.refillGround > 60, 'takes incredibly long');
 });
@@ -234,4 +236,27 @@ test('molasses slows enemies and bullets inside it, not you, and wears off', () 
   assert.ok(Math.abs(slow.shot / quick.shot - 0.35) < 0.02, `${slow.shot} against ${quick.shot}`);
   assert.equal(slow.you, quick.you);
   slow.f.run(6); assert.equal(slow.f.arsenal.fields.length, 0);
+});
+
+test('in a fight the bomb ends the whole wave, also the ones still on their way, and takes half of a boss', () => {
+  const fall = (link) => {
+    const told = [], hits = [], horde = { list: [4, 60, 260].map((x, id) => ({ id, kind: 'shieldy', x, alive: true, health: 9000 })), centre: (e) => ({ x: e.x, y: 1, z: 0 }) };
+    const boss = { alive: true, state: 'idle', maxHealth: 800, health: 800 };
+    const b = {
+      kills: 0, queue: ['zoomy', 'splitty'], horde, boss, heart: boss, link, centre: () => ({ x: 30, y: 1, z: 0 }), game: { struck: (t, amount) => hits.push(amount) },
+      share: (...a) => told.push(a), kill(e) { e.alive = false; horde.list = horde.list.filter((o) => o !== e); this.kills++; told.push(['by', link?.hand ?? link?.me]); },
+    };
+    b.fallout = new Fallout(b); b.fallout.drop({ x: 0, y: 0, z: 0 });
+    return { b, told, hits, horde };
+  };
+  const { b, hits, horde } = fall(null);
+  assert.equal(b.queue.length, 0);
+  b.fallout.step(0.1); assert.deepEqual(horde.list.map((e) => e.x), [60, 260], 'the wave travels');
+  horde.list.push({ id: 9, kind: 'zoomy', x: 5, alive: true, health: 1 }); // turns up behind it
+  for (let t = 0; t < 3; t += DT) b.fallout.step(DT);
+  assert.equal(horde.list.length, 0); assert.equal(b.kills, 6); assert.deepEqual(hits, [400]); assert.equal(b.fallout.fires.length, 0);
+  const friend = fall({ me: 0, hand: 2 }); friend.b.link.hand = null;
+  for (let t = 0; t < 3; t += DT) friend.b.fallout.step(DT);
+  assert.ok(friend.told.filter((a) => a[0] === 'by').every((a) => a[1] === 2), 'counted for whoever threw it');
+  const asked = []; fall({ guest: true, scorch: (at) => asked.push(at) }); assert.equal(asked.length, 1, 'a guest leaves it to the host');
 });
