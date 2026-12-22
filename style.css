@@ -330,7 +330,7 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 .mods { display: flex; flex-direction: column; justify-content: center; gap: 2px; } .mods b { font-size: 15px; line-height: 1; color: var(--quiet); }
 .mods button { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 5px; border-width: 3px 6px 8px; border-image-width: 8px 8px 12px; font-weight: 700; font-size: 17px; line-height: 1; text-align: left; }
 #gardenmain :is(.mods button, .item, .crate)[aria-pressed="true"], #gardenmain :is(.mods button, .item, .crate).taken:disabled { --key: url("assets/ui-key-leaf.png"); color: var(--ink); opacity: 1; }
-#gardenguns .explain { margin-top: auto; } #gardenguns .explain h3 { font-size: 20px; }
+#gardenguns .explain { margin-top: auto; } #gardenguns .explain h3 { font-size: 20px; } #gardenguns:has(.explain:not(.empty)) .fistrow { display: none; } /* makes room for the words and the Confirm button */ .fistrow canvas { cursor: default; }
 .done :is(.mods button, .item, .crate):disabled:not(.taken) { opacity: .4; }
 /* the special items, on their shelf */
 #gardenitems { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 0 14px; } #gardenitems > h3 { grid-column: 1 / -1; }

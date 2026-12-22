@@ -152,7 +152,7 @@ export class Rack {
     loadout.forEach((id, slot) => {
       if (slot === 3) {
         if (!this.hand || this.fist?.id === id) return;
-        if (this.fist) this.hand.remove(this.fist.model);
+        this.fist?.model.removeFromParent(); // it may hang on your back
         this.fist = this.kept[id] ??= this.build(id);
         const { model, right, info: { grip: [side, along, down] } } = this.fist;
         model.position.set(-side * PIXEL, -(16 - down) * PIXEL, -(right - along) * PIXEL); // the hand is at 0,0,0
