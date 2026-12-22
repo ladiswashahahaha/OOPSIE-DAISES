@@ -79,7 +79,7 @@ export class Follow {
       if (name === '+') battle.horde.shots.push(unpackShot(args, (id) => coop.find(id)));
       else if (name === '++') battle.boss?.[args[0]]?.push({ ...args[1] });
       else if (name === '-') this.drop(args[0]);
-      else if (name === 'fell') { if (!this.gone.has(args[0])) battle.acts.fell(...args); else { battle.kills++; battle.game.defeated(args[1], args[4] === this.me); } this.remove(args[0]); }
+      else if (name === 'fell') { if (!this.gone.has(args[0])) battle.acts.fell(...args); else { battle.kills++; battle.game.defeated(args[1], args[4] === this.me, args[3]); } this.remove(args[0]); }
       else if (name === 'crumble') { battle.acts.crumble(...args); const slab = battle.map.slabs[args[0]]; eatSlab(slab, !!args[1]); if (battle.boss) battle.boss.puddles = battle.boss.puddles.filter((p) => p.slab !== slab); }
       else {
         if (moves(name, args)) { this.arena++; this.known.clear(); this.gone.clear(); }

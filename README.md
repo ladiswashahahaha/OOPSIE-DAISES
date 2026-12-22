@@ -39,6 +39,7 @@ JavaScript modules in files opened that way.
 | `js/landlord.js`, `js/backyard.js` | The Landlord, a house on four legs, and its arena |
 | `js/overseer.js`, `js/observatory.js` | The Overseer, a floating eye, and its arena |
 | `js/upgrades.js` | The Garden: every upgrade, what each level does, and what is on offer after a wave |
+| `js/tricks.js` | Upgrades that change how you play: second growths, coins, the cloud, the fire trail and the conditional bonuses |
 | `js/gadgets.js`, `js/gadgetview.js` | How the special equipment works in a fight, and how it is drawn |
 | `js/garden.js`, `js/garage.js` | The Garden's menu, weapon swaps included, and the 3D garage in it: turntable, robot arms, camera |
 | `js/events.js`, `js/eventview.js` | What can happen between two waves (gun shop, lucky dip, golden daisies, ring run, piñata): when, the rules, everything Honest Morel says, and what it looks like |

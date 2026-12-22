@@ -30,7 +30,7 @@ const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 /** Your left fist: when it swings, when it lands and how long it can parry. */
 export class Fist {
   constructor() { this.reset(); }
-  reset() { this.time = Infinity; this.asked = 0; this.landed = true; this.until = 0; this.parried = false; this.wait = 0; }
+  reset() { this.time = Infinity; this.asked = 0; this.landed = true; this.until = 0; this.parried = false; this.wait = 0; this.chase = 0; }
   press() { this.asked = 0.15; } // pressed a moment too early still counts
   /** How far the next parry has come, 0 to 1. 1 is ready. */
   get ready() { return 1 - Math.max(0, this.wait) / PARRY.every; }
@@ -43,13 +43,17 @@ export class Fist {
     let news = null;
     if (this.asked > 0) {
       this.asked -= dt;
-      if (this.time >= PUNCH.every) { this.time = 0; this.asked = 0; this.landed = false; this.parried = false; this.until = PARRY.window; news = 'swing'; }
+      if (this.time >= PUNCH.every) { this.time = 0; this.asked = 0; this.landed = false; this.parried = false; this.until = PARRY.window; this.chase = 0; news = 'swing'; }
     }
     if (this.time <= this.until && (this.parried || this.wait <= 0) && parry()) {
       this.landed = true; // the fist is busy with the shot
       if (!this.parried) { this.parried = true; this.wait = PARRY.every; this.time = Math.max(this.time, PUNCH.lands); this.until = this.time + PARRY.more; return 'parry'; } // one pause per punch, even for a whole burst
     }
-    if (!this.landed && this.time >= PUNCH.lands) { this.landed = true; if (land()) return 'hit'; }
+    if (!this.landed && this.time >= PUNCH.lands) { // chase: how much longer it may take to arrive, when you fly at someone
+      const hit = land();
+      if (hit || this.time >= PUNCH.lands + this.chase) this.landed = true;
+      if (hit) return 'hit';
+    }
     return news;
   }
 }

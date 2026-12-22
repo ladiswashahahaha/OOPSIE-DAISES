@@ -7,7 +7,7 @@ import { Sculpt, SECTION, skin, reach } from './sculpt.js';
 import { Outfit, SPOTS, FLOATS } from './parts.js';
 import { GadgetView } from './gadgetview.js';
 import { floatSpot } from './gadgets.js';
-import { MODS } from './upgrades.js';
+import { MODS, GROWTHS, without } from './upgrades.js';
 import { news } from './news.js';
 import { teamFigure } from './crew.js';
 import { START, weapon } from './guns.js';
@@ -22,7 +22,8 @@ const VIEW = {
   head: [0.35, 0.55], shoulders: [-0.55, 0.6], torso: [0.3, 0.62], back: [Math.PI - 0.5, 0.8], arms: [0.6, 0.62], legs: [-0.45, 0.7], feet: [0.75, 0.55], compost: [0, 1],
   gun: [-1.15, 0.62], float: [0.2, 0.95], worn: [0.2, 0.7],
 };
-const WORN_TURN = { cactus: -0.4, nectar: 1.2, stomp: -1.2, mower: 0.5, dynamo: 0, spring: -1.1, grease: Math.PI, fireflies: -2.3 };
+for (const { id, on } of GROWTHS) VIEW[id] = VIEW[on];
+const WORN_TURN = { cactus: -0.4, nectar: 1.2, stomp: -1.2, mower: 0.5, dynamo: 0, spring: -1.1, grease: Math.PI, fireflies: -2.3, clover: 0.3, garland: 0, penny: 0.4, corpse: 0.5, skates: -0.9, pinwheel: Math.PI - 0.4 };
 const ELBOW = new THREE.Vector3(0, 1, -0.6); // which way the robot arms bend
 const CLOSE = 0.5;        // gadgets float closer to you in here, so they fit in the window
 const BESIDE = [[-0.64, 0, -1.02], [0.64, 0, -1.02], [0, 0.85, -1.75]]; // where friends stand: either side of you, and on a crate behind you
@@ -164,7 +165,7 @@ export class Garage {
     this.window = { x: 0, y: 0, w: 1, h: 1 };
     this.time = 0; this.levels = {}; this.loadout = START; this.reset();
   }
-  reset() { this.turn = -2.2; this.spin = 0; this.hands = 0; this.chosen = null; this.job = null; this.gun = 0; this.hop = 0; this.armed = 0; this.fast = 1; this.far = 1.25; this.look.set(0, 1.2, 0); }
+  reset() { this.turn = -2.2; this.spin = 0; this.hands = 0; this.chosen = null; this.job = null; this.gun = 0; this.hop = 0; this.armed = 0; this.fast = 1; this.far = 1.25; this.aside = 0; this.look.set(0, 1.2, 0); }
   /** What you look like: your number in the room, or 0 when you play alone. */
   wear(n) {
     this.figure.root.visible = false;
@@ -183,7 +184,7 @@ export class Garage {
     if (this.job) return;
     if (this.chosen) this.outfit.flash(this.chosen.id, 0);
     this.chosen = what; this.hands = 0;
-    const swap = what?.kind === 'swap', shown = what && !swap ? { ...this.levels, [what.id]: (this.levels[what.id] ?? 0) + 1 } : this.levels;
+    const swap = what?.kind === 'swap', shown = what && !swap ? { ...without(this.levels, what.id), [what.id]: (this.levels[what.id] ?? 0) + 1 } : this.levels;
     this.outfit.set(shown, swap ? this.withWeapon(what.id) : this.loadout); this.shown = shown;
     if (what?.kind === 'weapon') this.gun = MODS.find((m) => m.id === what.id).gun;
     if (swap) this.gun = weapon[what.id].slot;
@@ -202,6 +203,7 @@ export class Garage {
     if (holds(what)) return who.figure.joints.gun.localToWorld(into.set(0, 0, 0.45));
     if (what.kind === 'body') { const [joint, at] = SPOTS[what.id]; return who.figure.joints[joint].localToWorld(into.set(...at)); }
     if (what.id === 'perfume' || what.id === 'bee') { const count = Math.max(0, (who.shown?.[what.id] ?? 1) - 1), s = floatSpot(what.id === 'bee' ? 'bee' : 'bottle', Math.min(2, count), this.time, who.body, who.facing, CLOSE); return into.set(s.x, s.y, s.z); }
+    if (what.id === 'cloud') { const s = floatSpot('cloud', 0, this.time, who.body, who.facing, CLOSE); return into.set(s.x, s.y, s.z); }
     if (what.id === 'whatsapp') { const s = floatSpot('chat', 0, this.time, who.body, who.facing, CLOSE); return into.set(s.x, s.y, s.z); }
     if (what.id === 'petals') return into.set(who.body.x, who.body.y + 0.35, who.body.z + 0.8);
     const [m] = who.outfit.latest(what.id, 1);
@@ -245,7 +247,7 @@ export class Garage {
     m.armed = Math.max(0, Math.min(1, m.armed + (holds(job) ? dt : -dt) * 4));
     if (holds(job)) m.gun = job.slot;
     m.figure.update(m.body, { yaw: m.facing + Math.sin(time * 0.4 + m.id * 2) * 0.12, pitch: up * 0.25, gun: m.gun, armed: smooth(m.armed) }, dt, time + m.id * 1.7);
-    m.floats.update(dt, { time: time + m.id, bottles: Array(count('perfume')).fill(1), stings: Array(count('bee')).fill(0), petals: +(count('petals') > 0), mail: +(count('whatsapp') > 0) }, m.body, m.facing, CLOSE);
+    m.floats.update(dt, { time: time + m.id, bottles: Array(count('perfume')).fill(1), stings: Array(count('bee')).fill(0), petals: +(count('petals') > 0), mail: +(count('whatsapp') > 0), cloud: +(count('cloud') > 0) }, m.body, m.facing, CLOSE);
     m.figure.root.updateWorldMatrix(true, true);
     m.working = 0;
     if (!job) return;
@@ -258,7 +260,7 @@ export class Garage {
     if (!job.fitted && job.time > INSTALL.fit) {
       job.fitted = true;
       if (job.kind === 'swap') { m.loadout[job.slot] = job.id; m.outfit.set(m.shown, m.loadout); job.fresh = [m.figure.guns[job.slot].model]; } else {
-        m.shown[job.id] = job.level; m.outfit.set(m.shown);
+        m.shown = { ...without(m.shown, job.id), [job.id]: job.level }; m.outfit.set(m.shown);
         job.fresh = m.outfit.latest(job.id, job.level);
       }
       m.hop = 0.42;
@@ -334,7 +336,7 @@ export class Garage {
     const shown = this.shown ?? this.levels, count = (id) => Math.min(3, shown[id] ?? 0);
     const pulse = 0.16 + 0.16 * Math.sin(time * 7);
     if (this.chosen && !job) this.outfit.flash(this.chosen.id, pulse);
-    this.floats.update(dt, { time, bottles: Array(count('perfume')).fill(1), stings: Array(count('bee')).fill(0), petals: +(count('petals') > 0), mail: +(count('whatsapp') > 0) }, body, this.facing, CLOSE);
+    this.floats.update(dt, { time, bottles: Array(count('perfume')).fill(1), stings: Array(count('bee')).fill(0), petals: +(count('petals') > 0), mail: +(count('whatsapp') > 0), cloud: +(count('cloud') > 0) }, body, this.facing, CLOSE);
     figure.root.updateWorldMatrix(true, true);
     for (const m of this.mates) this.stepMate(m, dt);
 
@@ -356,7 +358,8 @@ export class Garage {
           this.outfit.set(this.levels, this.loadout = this.withWeapon(job.id));
           job.fresh = [this.figure.guns[weapon[job.id].slot].model];
         } else {
-          const level = this.levels[job.id] = (this.levels[job.id] ?? 0) + 1;
+          const level = (this.levels[job.id] ?? 0) + 1;
+          this.levels = { ...without(this.levels, job.id), [job.id]: level };
           this.shown = this.levels; this.outfit.set(this.levels);
           job.fresh = this.outfit.latest(job.id, level);
         }
@@ -405,7 +408,8 @@ export class Garage {
     cam.position.set(this.look.x + Math.sin(time * 0.35) * 0.12, this.look.y + 0.18 + Math.sin(time * 0.5) * 0.04, distance);
     cam.lookAt(this.look);
     cam.aspect = this.aspect;
-    cam.setViewOffset(1000, 1000, (0.5 - (x + w / 2)) * 1000, (0.5 - (y + h / 2)) * 1000, 1000, 1000);
+    this.aside += (+(what?.kind === 'body') - this.aside) * ease(5); // the card with the words is on the left, so it goes to the right
+    cam.setViewOffset(1000, 1000, (0.5 - (x + w * (0.5 + 0.21 * this.aside))) * 1000, (0.5 - (y + h * (0.5 - 0.1 * this.aside))) * 1000, 1000, 1000);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
   }
