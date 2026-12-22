@@ -32,7 +32,7 @@ const holds = (what) => what?.kind === 'weapon' || what?.kind === 'swap'; // som
 const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 const spring = (k) => (k >= 1 ? 1 : 1 + 1.1 * Math.cos(k * 11) * (1 - k) ** 3); // overshoots, then settles
 
-function tiled(tiles, name, w, h, d, x, y, z) {
+export function tiled(tiles, name, w, h, d, x, y, z) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, size = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
   for (let i = 0; i < uv.count; i++) { const [a, b] = size[Math.floor(i / 4)]; uv.setXY(i, uv.getX(i) * a / 1.6, uv.getY(i) * b / 1.6); }
   const m = new THREE.Mesh(g, tiles[name]);
@@ -41,7 +41,7 @@ function tiled(tiles, name, w, h, d, x, y, z) {
 }
 
 /** Everything that stands around: plants, tools, lamps, vines. */
-function scenery() {
+export function scenery() {
   const s = new Sculpt(26), lit = (tint, glow) => ({ cell: 'plain', tint, glow });
   const leaf = (at, turn, w, l, tint = LEAF) => s.slab([[-w * 0.1, 0], [w * 0.1, 0], [w * 0.5, l * 0.4], [0, l], [-w * 0.5, l * 0.4]], 0.03, { cell: 'cloth', tint, at, turn, peak: w * 0.1, shade: [0.6, 1.1] });
   const daisy = (x, y, z, size, tint = '#ece6d8') => {
@@ -118,7 +118,7 @@ function painted(w, h, draw) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
   return t;
 }
-const outside = () => painted(180, 66, (g) => {
+export const outside = () => painted(180, 66, (g) => {
   const sky = g.createLinearGradient(0, 0, 0, 66);
   sky.addColorStop(0, '#2a1140'); sky.addColorStop(0.5, '#a02848'); sky.addColorStop(0.85, '#ff8a3a'); sky.addColorStop(1, '#ffd06a');
   g.fillStyle = sky; g.fillRect(0, 0, 180, 66);

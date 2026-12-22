@@ -2,12 +2,13 @@
 // battle.js has one Cutscene as `scene`. While it plays you can't move, shoot or be hurt (main.js asks `holds`),
 // and everybody watches and skips for themselves, so it never stops the world for a friend.
 //
-// A script is { shots, time, step, name, figure, skipped, done }. Only shots is needed:
+// A script is { shots, time, step, name, room, figure, skipped, done }. Only shots is needed:
 //   shots:   [{ until, fov, view(t, k) }], one after the other. until: the second it ends. k runs 0 to 1 during the shot.
 //            view gives { at, look, roll }: where the camera is and what it looks at.
 //   time():  what second the scene is at. Without it the scene keeps its own time.
 //   step(dt, t): moves whatever has to move, 120 times a second.
 //   name:    { big, small, from }, shown from that second on.
+//   room:    a three.js scene to film instead of the arena.
 //   figure:  false to leave your own character out of the picture.
 //   skipped(): you pressed skip. done(): it's over, skipped or not; comes first.
 const SOON = 0.4; // seconds before you can skip, so a key you were already hitting doesn't do it
@@ -22,6 +23,7 @@ export class Cutscene {
   get length() { return this.script.shots.at(-1).until; }
   get skippable() { return this.holds && this.clock > SOON; }
   get name() { const { name } = this.script ?? {}; return name && this.t >= name.from ? name : null; }
+  get room() { return this.script?.room ?? null; }
   get figure() { return this.holds && this.script.figure !== false; }
   step(dt) {
     if (!this.script) return;

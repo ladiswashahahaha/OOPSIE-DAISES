@@ -9,17 +9,19 @@ import { raycast, raySphere } from './world.js';
 
 const TAU = Math.PI * 2;
 export const TALL = 2.25;           // metres, a little more than you
-const HEALTH = 4200, GROWS = 0.07;  // and this much more for every wave you had survived
+const HEALTH = 6200, GROWS = 0.08;  // and this much more for every wave you had survived
 const HALF = 0.5;                   // the share of its health at which it snaps
-const DAMAGE = { cut: 22, dive: 28, petal: 9, thorn: 16, pellet: 7 };
-export const CUT = { wind: 0.5, locks: 0.34, lunge: 0.15, rest: 0.3, late: 0.28, reach: 2.1, pace: 34 }; // seconds; metres; metres per second
-export const DIVE = { wind: 0.75, fall: 0.2, stuck: 1, radius: 5, up: 13 };
+const LAST = 0.2;                   // and the share at which it stops resting altogether
+const DAMAGE = { cut: 28, dive: 30, petal: 11, thorn: 18, pellet: 6 };
+export const CUT = { wind: 0.5, locks: 0.25, lunge: 0.15, rest: 0.3, late: 0.28, reach: 1.6, pace: 50, lead: 0.3, follow: 20 }; // seconds; metres; metres per second; seconds it aims ahead of you; metres per second it can keep up with
+export const DIVE = { wind: 0.8, sign: 0.52, fall: 0.2, stuck: 0.7, radius: 5, up: 13 };
 export const SPIRAL = { wind: 0.7, time: 2.8, every: 0.09, rate: 1.35, life: 3 };
-export const THORNS = { count: 6, wind: 0.75, every: 0.2 };
+export const THORNS = { count: 8, wind: 0.75, every: 0.18 };
 export const GUARD = { wind: 0.3, time: 1.9, every: 0.11, most: 14 };
-const FLOWER = { wind: 0.6, volleys: 3, every: 0.5, petals: 5, count: 25, spread: 0.3 };
-const MIMIC = { wind: 0.5, shots: 3, every: 0.5, pellets: 11, spread: 0.15 };
+const FLOWER = { wind: 0.6, volleys: 4, every: 0.45, petals: 5, count: 25, spread: 0.3 };
+const MIMIC = { wind: 0.5, shots: 4, every: 0.45, pellets: 11, spread: 0.15 };
 const GHOSTS = 7, LINGER = 0.07, SPARED = 0.7; // for copies: ghosts passed on, seconds a cut goes on counting, and seconds your parry holds before the host agrees
+const RING = 2.5;                   // metres from where it lands that its ring of petals starts, or all of them would hit whoever is under it
 const REEL = 1.5;                   // seconds it is wide open after you parry its blade
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -49,12 +51,14 @@ export class Oopsie {
     this.around = this.yaw + Math.PI; this.way = 1; this.time = 0;
     this.trail = [];                 // places it just left, for the ghosts: { x, y, z, yaw, age }
     this.loose = 0;                  // thorns that have left the ring on its back
+    this.crowd = [];                 // with friends: everyone still standing, so that one attack can go for all of you
+    this.dives = 0; this.cornered = false;
     this.lastMove = ''; this.moves = 0; this.wait = 0.8;
     this.swing = this.felt = 0;      // the number of its last cut, and of the last one you felt
     this.blinks = 0; this.linger = 0; this.spared = 0;
     this.enter('intro');
   }
-  get tempo() { return this.tempoBase * (this.enraged ? 1.25 : 1); }
+  get tempo() { return this.tempoBase * (this.cornered ? 1.35 : this.enraged ? 1.25 : 1); }
   get open() { return this.alive && !['intro', 'snap', 'mercy'].includes(this.state); }
   centre() { return { x: this.x, y: this.y + TALL * 0.55, z: this.z }; }
   hand() { return { x: this.x + Math.sin(this.yaw) * 0.7, y: this.y + 1.5, z: this.z + Math.cos(this.yaw) * 0.7 }; }
@@ -66,6 +70,9 @@ export class Oopsie {
     const want = Math.atan2(to.x - this.x, to.z - this.z), gap = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
     this.yaw += clamp(gap, -rate * dt, rate * dt);
   }
+
+  /** Who the nth part of an attack is for: the one it is after first, then the others in turn. */
+  mark(n, player) { const i = this.crowd.indexOf(player); return i < 0 ? player : this.crowd[(i + n) % this.crowd.length]; }
 
   /** All of it, for one player. */
   step(dt, player, footing) { this.think(dt, player, footing); this.harm(dt, player); }
@@ -120,7 +127,7 @@ export class Oopsie {
     this.glitch = Math.max(this.glitch, 0.35);
     this.api.sound('blink', this);
   }
-  shoot(look, from, dir) { this.api.fire(look, from, dir, DAMAGE[look] * this.power); }
+  shoot(look, from, dir, share = 1) { this.api.fire(look, from, dir, DAMAGE[look] * this.power * share); }
 
   // ---------- Coming, waiting, snapping, going ----------
   intro(dt, player) {
@@ -138,18 +145,23 @@ export class Oopsie {
     if (Math.random() < dt * 0.5) this.way = -this.way;
     this.glide({ x: player.x + Math.sin(this.around) * 11, y: player.y + 2.6 + Math.sin(this.time * 1.7), z: player.z + Math.cos(this.around) * 11 }, 15, dt);
     if (!this.enraged && this.health <= this.maxHealth * HALF) { this.enter('snap'); return; }
+    if (this.enraged && !this.cornered && this.health <= this.maxHealth * LAST) {
+      this.cornered = true; this.glitch = 1;
+      this.api.sound('shriek', this); this.api.shake(0.6); this.api.announce('IT WILL NOT GO BACK');
+    }
     if (this.clock < this.wait) return;
     this.enter(this.choose());
   }
   choose() {
-    const all = ['cuts', 'cuts', 'dive', 'flower', 'spiral', 'thorns', ...(this.enraged ? ['mimic', 'guard', 'cuts'] : [])].filter((m) => m !== this.lastMove);
+    const all = ['cuts', 'cuts', 'dive', 'flower', 'spiral', 'thorns', 'mimic', ...(this.enraged ? ['guard', 'cuts'] : [])].filter((m) => m !== this.lastMove);
     this.moves++;
     return (this.lastMove = all[Math.floor(Math.random() * all.length)]);
   }
-  /** An attack is over. When it has snapped it often goes straight on to the next. */
+  /** An attack is over. Now and then it goes straight on to the next: often when it has snapped, always near the end. */
   rest() {
     this.loose = 0;
-    this.wait = this.enraged ? (Math.random() < 0.5 ? 0 : 0.35 + Math.random() * 0.35) : 0.6 + Math.random() * 0.5;
+    const chains = this.cornered ? 1 : this.enraged ? 0.6 : 0.25;
+    this.wait = Math.random() < chains ? 0 : (this.enraged ? 0.25 : 0.45) + Math.random() * 0.3;
     this.enter('idle');
   }
   snap(dt, player) {
@@ -179,9 +191,9 @@ export class Oopsie {
   floor() { const g = this.nav.ground(this.x, this.z, this.y + 0.5); return Number.isFinite(g) ? g : this.y; }
 
   // ---------- Attacks ----------
-  /** Appears beside you and lunges, three times. The last one comes late, on purpose. */
-  cuts(dt, player) {
-    const n = this.cut ??= 0, all = this.enraged ? 4 : 3, late = n === all - 1 ? CUT.late : 0, wind = CUT.wind + late, locks = CUT.locks + late;
+  /** Appears beside you and lunges, four times. It aims where you are going, so turn, jump or punch. The last one comes late, on purpose. */
+  cuts(dt, prey) {
+    const n = this.cut ??= 0, player = this.mark(n, prey), all = this.enraged ? 5 : 4, late = n === all - 1 ? CUT.late : 0, wind = CUT.wind + late, locks = CUT.locks + late;
     if (this.at(0, 0)) {
       const angle = Math.atan2(this.x - player.x, this.z - player.z) + (Math.random() - 0.5) * 2.4;
       this.blink(this.spotNear(player, 4.4, 0.1, angle));
@@ -191,15 +203,16 @@ export class Oopsie {
     if (this.clock < locks) { // drifts along with you, then commits
       this.turn(player, dt, 12);
       const back = unit(this.x - player.x, 0, this.z - player.z);
-      this.glide({ x: player.x + back.x * 4.2, y: player.y + 0.1, z: player.z + back.z * 4.2 }, 13, dt, 10);
-      const c = chest(player); this.lunge = unit(c.x - this.x, c.y - this.y - 1.1, c.z - this.z);
+      this.glide({ x: player.x + back.x * 4.2 + player.vx / 3, y: player.y + 0.1, z: player.z + back.z * 4.2 + player.vz / 3 }, CUT.follow, dt, 10); // a third of a second ahead, because glide() slows down for its last metres
+      const c = chest(player), lead = CUT.lead / Math.max(1, Math.hypot(player.vx, player.vz) / 14); // never further ahead than it can reach
+      this.lunge = unit(c.x + player.vx * lead - this.x, c.y - this.y - 1.1, c.z + player.vz * lead - this.z);
     } else if (this.clock < wind) { this.vx = this.vy = this.vz = 0; }
     this.live = this.clock > wind - 0.2 && this.clock < wind + CUT.lunge; // when a punch meets the blade
     if (this.at(1, wind)) {
       this.api.sound('slice', this); this.swing++;
       if (this.enraged) { // the cut goes on without it
         const dir = this.lunge, plane = across(dir), from = this.hand();
-        for (let i = -3; i <= 3; i++) this.shoot('petal', from, spread(dir, plane, i * 0.13, i * (n % 2 ? 0.07 : -0.07)));
+        for (let i = -3; i <= 3; i++) this.shoot('petal', from, spread(dir, plane, i * 0.13, i * (n % 2 ? 0.07 : -0.07)), 0.5); // half: up close several hit at once
       }
     }
     this.slashing = this.did >= 2 && this.clock < wind + CUT.lunge;
@@ -225,9 +238,9 @@ export class Oopsie {
     if (this.at(0, 0)) { this.blink(this.spotNear(player, 0.5, DIVE.up)); this.api.sound('glint', this); this.api.sound('charge', this); }
     if (this.clock < DIVE.wind) {
       const over = Number.isFinite(this.nav.ground(player.x, player.z, player.y)) ? player : footing, y = this.nav.ground(over.x, over.z, over.y);
-      if (this.clock < DIVE.wind - 0.35) this.goal = { x: over.x, y: Number.isFinite(y) ? y : footing.y, z: over.z };
+      if (this.clock < DIVE.wind - DIVE.sign) this.goal = { x: over.x, y: Number.isFinite(y) ? y : footing.y, z: over.z };
       this.glide({ x: this.goal.x, y: this.goal.y + DIVE.up, z: this.goal.z }, 26, dt, 12);
-      if (this.at(1, DIVE.wind - 0.35)) this.api.warn(this.goal, DIVE.radius, (0.35 + DIVE.fall) / this.tempo);
+      if (this.at(1, DIVE.wind - DIVE.sign)) this.api.warn(this.goal, DIVE.radius, (DIVE.sign + DIVE.fall) / this.tempo);
       this.start = { x: this.x, y: this.y, z: this.z };
       return;
     }
@@ -239,14 +252,14 @@ export class Oopsie {
     if (this.at(2, DIVE.wind + DIVE.fall)) {
       this.api.sound('slam', this); this.api.shake(1);
       this.api.explosion(this.goal, DIVE.radius, null, { damage: DAMAGE.dive * this.power, quiet: true });
-      const n = this.enraged ? 22 : 14, rings = this.enraged ? 2 : 1;
+      const n = this.enraged ? 24 : 18, rings = this.enraged ? 2 : 1;
       for (let r = 0; r < rings; r++) for (let i = 0; i < n; i++) { // low along the floor: jump
         const a = ((i + r / 2) / n) * TAU;
-        this.shoot('petal', { x: this.x, y: this.goal.y + 0.55 + r * 2.6, z: this.z }, { x: Math.sin(a), y: 0, z: Math.cos(a) });
+        this.shoot('petal', { x: this.x + Math.sin(a) * RING, y: this.goal.y + 0.55 + r * 2.6, z: this.z + Math.cos(a) * RING }, { x: Math.sin(a), y: 0, z: Math.cos(a) });
       }
     }
     if (this.clock > DIVE.wind + DIVE.fall + DIVE.stuck) {
-      if (this.enraged && !this.again) { this.again = true; this.enter('dive'); } else { this.again = false; this.rest(); }
+      if (++this.dives < (this.cornered ? 3 : 2)) this.enter('dive'); else { this.dives = 0; this.rest(); }
     }
   }
   /** Draws a flower out of bullets, over and over. The gaps between its petals are the way through. */
@@ -255,7 +268,7 @@ export class Oopsie {
     if (this.at(0, 0)) { this.blink(this.spotNear(player, 14, 4)); this.api.sound('charge', this); }
     const n = this.did - 1, volleys = FLOWER.volleys + (this.enraged ? 2 : 0);
     if (n < volleys && this.at(n + 1, FLOWER.wind + n * FLOWER.every)) {
-      const from = this.hand(), d = unit(player.x - from.x, chest(player).y - from.y, player.z - from.z), plane = across(d);
+      const from = this.hand(), to = this.mark(n, player), d = unit(to.x - from.x, chest(to).y - from.y, to.z - from.z), plane = across(d);
       for (let i = 0; i < FLOWER.count; i++) {
         const a = (i / FLOWER.count) * TAU, r = FLOWER.spread * (0.3 + 0.7 * Math.abs(Math.cos((a * FLOWER.petals) / 2))), t = a + n * 0.4;
         this.shoot('petal', from, spread(d, plane, Math.cos(t) * r, Math.sin(t) * r));
@@ -275,7 +288,7 @@ export class Oopsie {
     this.volley -= dt;
     if (this.volley <= 0 && this.clock < SPIRAL.wind + SPIRAL.time) {
       this.volley += SPIRAL.every;
-      const from = this.centre(), to = Math.atan2(player.x - from.x, player.z - from.z), rise = clamp((chest(player).y - from.y) / Math.max(3, Math.hypot(player.x - from.x, player.z - from.z)), -1.2, 1.2), arms = this.enraged ? 5 : 4;
+      const from = this.centre(), to = Math.atan2(player.x - from.x, player.z - from.z), rise = clamp((chest(player).y - from.y) / Math.max(3, Math.hypot(player.x - from.x, player.z - from.z)), -1.2, 1.2), arms = 5;
       for (let i = 0; i < arms; i++) for (const sheet of [0, 1]) {
         const a = (sheet && this.enraged ? -this.spin : this.spin) + ((i + sheet / 2) / arms) * TAU, y = rise * Math.cos(a - to) + sheet * 0.2;
         this.shoot('petal', from, unit(Math.sin(a), y, Math.cos(a)));
@@ -288,14 +301,14 @@ export class Oopsie {
   thorns(dt, player) {
     this.hover(player, 15, 5, dt);
     if (this.at(0, 0)) { this.blink(this.spotNear(player, 16, 5)); this.api.sound('lock', this); }
-    const count = THORNS.count + (this.enraged ? 2 : 0), n = this.did - 1;
-    if (n < count && this.at(n + 1, THORNS.wind + n * THORNS.every)) {
-      const from = this.petal(n), c = chest(player), t = Math.min(0.7, far(from, c) / 36) * (n % 2 ? 1 : 0.35); // every other one leads you
-      this.shoot('thorn', from, unit(c.x + player.vx * t - from.x, c.y + (player.grounded ? 0 : player.vy * t * 0.4) - from.y, c.z + player.vz * t - from.z));
+    const count = THORNS.count, n = this.did - 1, every = THORNS.every * (this.enraged ? 0.8 : 1);
+    if (n < count && this.at(n + 1, THORNS.wind + n * every)) {
+      const from = this.petal(n), to = this.mark(n >> 1, player), c = chest(to), t = Math.min(0.7, far(from, c) / 36) * (n % 2 ? 1 : 0.35); // every other one leads you
+      this.shoot('thorn', from, unit(c.x + to.vx * t - from.x, c.y + (to.grounded ? 0 : to.vy * t * 0.4) - from.y, c.z + to.vz * t - from.z));
       this.loose = n + 1;
       this.api.sound('thornshot', this);
     }
-    if (this.clock > THORNS.wind + count * THORNS.every + 0.5) this.rest();
+    if (this.clock > THORNS.wind + count * every + 0.5) this.rest();
   }
   /** Where petal n of the ring on its back is while they are open. */
   petal(n) {
@@ -310,7 +323,7 @@ export class Oopsie {
     this.move(dt);
     const n = this.did - 1;
     if (n < MIMIC.shots && this.at(n + 1, MIMIC.wind + n * MIMIC.every)) {
-      const from = this.hand(), c = chest(player), d = unit(c.x - from.x, c.y - from.y, c.z - from.z), plane = across(d);
+      const from = this.hand(), c = chest(this.mark(n, player)), d = unit(c.x - from.x, c.y - from.y, c.z - from.z), plane = across(d);
       for (let i = 0; i < MIMIC.pellets; i++) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * MIMIC.spread; this.shoot('pellet', from, spread(d, plane, Math.cos(a) * r, Math.sin(a) * r)); }
       this.vx -= d.x * 12; this.vy += 4 - d.y * 6; this.vz -= d.z * 12;
       this.api.sound('shotgun', this);
@@ -353,7 +366,7 @@ export class Oopsie {
     const before = this.health / this.maxHealth;
     this.health = Math.max(0, this.health - amount);
     this.flash = 0.1;
-    if (before > 0.2 && this.health / this.maxHealth <= 0.2) this.api.say('low');
+    if (before > LAST && this.health / this.maxHealth <= LAST) this.api.say('low');
     if (!this.enraged) this.health = Math.max(this.health, this.maxHealth * 0.4); // it always gets to snap
     if (this.health > 0) return false;
     this.alive = false; this.cut = 0; this.loose = 0; this.api.clearShots();

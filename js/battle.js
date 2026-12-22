@@ -236,6 +236,7 @@ export class Battle {
     }
     this.timer -= dt;
     if (this.phase === 'calm' && this.link?.waiting) this.timer = Math.max(this.timer, 2.5);
+    if (this.phase === 'calm' && !this.link && this.scene.holds) this.timer = Math.max(this.timer, 1.5); // nothing starts behind a scene's back
     if (this.phase === 'dream') { this.dream.step(dt); if (this.phase !== 'dream' || this.dream.holds) return; }
     if (this.phase === 'calm' && this.timer <= 0) this.begin();
     if (this.phase === 'dark' && this.timer <= 0) {
@@ -255,7 +256,7 @@ export class Battle {
     this.returned.step(dt, this, this.map.solids, (shot, hit) => this.landReturned(shot, hit));
     const team = this.team.length ? this.team : [this.solo];
     this.horde.lead(dt, team, floor);
-    if (this.boss) { const prey = this.bossPrey(team); this.boss.think(dt, prey.body, prey.footing); }
+    if (this.boss) { const prey = this.bossPrey(team); this.boss.crowd = team.map((m) => m.body); this.boss.think(dt, prey.body, prey.footing); }
     this.each(() => this.own(dt, yours));
     this.link?.after();
   }

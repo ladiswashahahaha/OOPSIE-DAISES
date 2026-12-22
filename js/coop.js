@@ -22,7 +22,7 @@ export class Member {
   take(s) {
     if (!s || typeof s !== 'object') return;
     const first = !this.now;
-    this.now = Object.fromEntries(['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'pitch', 'f', 'g', 'h', 'm', 'r', 'b', 'o'].map((k) => [k, number(s[k])]));
+    this.now = Object.fromEntries(['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'pitch', 'f', 'g', 'h', 'm', 'r', 'b', 'o', 'c'].map((k) => [k, number(s[k])]));
     this.now.s = STATES.includes(s.s) ? s.s : 'late';
     this.now.k = Array.isArray(s.k) ? s.k.slice(0, 3).map(number) : null;
     this.since = 0;
@@ -138,7 +138,7 @@ export class Coop {
   launch(link) { this.link = link; this.game.battle.link = link; this.running = true; for (const m of this.members.values()) { m.state = 'late'; m.now = null; } }
   /** The host starts. what: the message everyone gets. */
   begin() { this.end(); this.launch(new Lead(this.game.battle, this, this.game.gadgets)); }
-  announce() { this.link.news = []; /* all of it is in here */ this.room.all(this.beginning()); this.dress(); }
+  announce() { this.link.news = []; /* all of it is in here */ this.room.all({ ...this.beginning(), fresh: true }); this.dress(); }
   beginning() {
     const { battle } = this.game, { dream } = battle, map = battle.map.dream ? dream.home : battle.map;
     return { k: 'begin', a: this.link.arena, boss: map.boss ?? null, seed: map.seed, dream: dream.pack(), wave: battle.wave, start: battle.startWave, gone: (map.slabs ?? []).flatMap((s, i) => (s.gone ? [[i, s.forever]] : [])) };

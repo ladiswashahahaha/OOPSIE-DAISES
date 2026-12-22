@@ -35,6 +35,8 @@ JavaScript modules in files opened that way.
 | `js/upgrades.js` | The Garden: every upgrade, what each level does, and what is on offer after a wave |
 | `js/gadgets.js`, `js/gadgetview.js` | How the special equipment works in a fight, and how it is drawn |
 | `js/garden.js`, `js/garage.js` | The Garden's menu, weapon swaps included, and the 3D garage in it: turntable, robot arms, camera |
+| `js/gardener.js`, `js/gardenermodel.js` | The gardener from Tel Aviv: everything he says, and what he, his scooter and the big pots look like |
+| `js/opening.js` | The scene at the start of a run, where he waters a pot for each player and you grow out |
 | `js/news.js` | Works out what a friend just picked, so the garage can fit it on their character beside yours |
 | `js/parts.js` | What every upgrade looks like on your character, on the guns and in your hands |
 | `js/cosmetics.js`, `js/costumes.js`, `js/wardrobe.js` | The Wardrobe: every hat, scarf, paint job and gun skin and how to earn it, how the hats and scarves are drawn, and the tab. Only for show |

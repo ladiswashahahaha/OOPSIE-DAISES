@@ -143,11 +143,11 @@ test('a rematch from the Index ends in the menu, won or lost', () => {
 });
 
 test('every attack starts, warns you, ends, and never gets lost', () => {
-  for (const enraged of [false, true]) for (const move of ['cuts', 'dive', 'flower', 'spiral', 'thorns', 'mimic', 'guard']) {
+  for (const [enraged, cornered] of [[false, false], [true, false], [true, true]]) for (const move of ['cuts', 'dive', 'flower', 'spiral', 'thorns', 'mimic', 'guard']) {
     const g = setUp(generateMap(`fight ${move}`));
     g.b.dream.begin(); g.wakeIt(); g.run(7.2);
     const { boss } = g.b;
-    boss.enraged = enraged; boss.enter(move);
+    Object.assign(boss, { enraged, cornered }); boss.enter(move);
     let first = null, time = 0, most = 0;
     g.run(12, (t) => {
       g.health = 100;
@@ -208,6 +208,47 @@ test('running and jumping gets you through most of it', () => {
   const lazy = damage(() => still), busy = damage((t) => ({ ...still, forward: 1, yaw: t * 0.9, jump: t % 1.6 < 0.1, slide: t % 3 > 2.4 }));
   assert.ok(lazy > 250, `standing still costs ${lazy}`);
   assert.ok(busy < lazy * 0.6, `running costs ${busy}, standing still ${lazy}`);
+});
+
+test('its blade goes where you are heading, so running straight on does not save you', () => {
+  const map = { solids: [{ x0: -90, x1: 90, y0: -2, y1: 0, z0: -90, z1: 90, ramp: null, kind: 'floor' }], pads: [], spots: [], spawns: [{ x: 0, y: 0, z: 0 }], seed: 'flat', lavaLevel: -60 };
+  const cut = (turns) => {
+    let hits = 0;
+    for (let i = 0; i < 20; i++) {
+      const g = setUp(map); Object.assign(g.b.dream, { phase: 'duel' });
+      const boss = new Oopsie(6, map, g.b.nav, g.b.api, g.player); boss.enter('cuts');
+      boss.spotNear = (p, far) => ({ x: p.x + Math.sin(i / 20 * 2 * Math.PI) * far, y: 0.1, z: p.z + Math.cos(i / 20 * 2 * Math.PI) * far }); // from every side
+      let way = 1;
+      for (let t = -0.6; t < 0.75; t += DT) {
+        if (turns && boss.clock > CUT.locks + 0.04) way = -1;
+        stepPlayer(g.player, { ...still, right: way }, DT, map); g.player.events.length = 0;
+        if (t >= 0 && !boss.cut) boss.step(DT, g.player, g.player); // only its first cut
+      }
+      hits += g.hits.length;
+    }
+    return hits;
+  };
+  const straight = cut(false), turning = cut(true);
+  assert.ok(straight >= 18, `${straight} of 20 hit someone running straight on`);
+  assert.ok(turning <= 10, `${turning} of 20 hit someone who turns round`);
+});
+
+test('near the end it stops resting', () => {
+  const g = setUp();
+  g.b.dream.begin(); g.wakeIt(); g.run(7.2);
+  const { boss } = g.b;
+  boss.enraged = true; const before = boss.tempo;
+  calm(boss); boss.health = boss.maxHealth * 0.19; g.run(0.1);
+  assert.ok(boss.cornered && boss.tempo > before);
+  for (let i = 0; i < 20; i++) { boss.rest(); assert.equal(boss.wait, 0); }
+});
+
+test('with friends one attack goes for everyone still standing', () => {
+  const g = setUp(), a = createPlayer({ x: 0, y: 0, z: 0 }), b = createPlayer({ x: 9, y: 0, z: 0 }), gone = createPlayer({ x: 0, y: 0, z: 9 }), boss = new Oopsie(5, g.b.map, g.b.nav, g.b.api, a);
+  assert.equal(boss.mark(3, a), a); // alone
+  boss.crowd = [a, b];
+  assert.deepEqual([0, 1, 2].map((n) => boss.mark(n, b) === b), [true, false, true]);
+  assert.equal(boss.mark(1, gone), gone);
 });
 
 test('its voice says whole lines, one word at a time, and not the same one twice', () => {

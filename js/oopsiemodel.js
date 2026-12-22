@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Sculpt, SECTION, skin, bend } from './sculpt.js';
 import { PlayerFigure, ROTTEN } from './playermodel.js';
-import { TALL, THORNS } from './oopsie.js';
+import { TALL, DIVE, THORNS } from './oopsie.js';
 
 const SIZE = TALL / 1.8, RED = '#ff1f3a', BLACK = '#1f1a24', GHOSTS = 7;
 // How it holds itself. Every entry is [x, y, z] for that joint; for the left arm outwards is +z, for the right -z.
@@ -25,10 +25,10 @@ const POSES = {
 /** Which pose goes with what it is doing. */
 function poseOf(b) {
   const t = b.clock;
-  if (b.state === 'mercy') return { stand: 'stand', walk: 'stand', raise: 'raise', strike: 'strike' }[b.pose];
+  if (b.state === 'mercy') return { stand: 'stand', walk: 'stand', raise: 'raise', strike: 'strike' }[b.pose] ?? 'stand';
   if (b.state === 'intro') return t < 1.2 ? 'heap' : t < 5.6 ? 'stand' : 'open';
   if (b.state === 'cuts') return b.did >= 2 ? 'slash' : 'windup';
-  if (b.state === 'dive') return b.did >= 2 || t > 0.72 ? 'plunge' : 'raise';
+  if (b.state === 'dive') return b.did >= 2 || t > DIVE.wind - 0.03 ? 'plunge' : 'raise';
   if (b.state === 'dying') return t < 1 ? 'reel' : 'heap';
   return { snap: 'open', flower: 'cast', thorns: 'cast', spiral: 'open', mimic: 'gun', guard: 'guard', reel: 'reel', gone: 'heap' }[b.state] ?? 'hover';
 }
