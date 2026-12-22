@@ -6,7 +6,7 @@ import { Nav } from '../js/nav.js';
 import { Horde, KINDS } from '../js/enemies.js';
 import { SHOTS } from '../js/gunners.js';
 import { Demolisher } from '../js/demolisher.js';
-import { waveSpec, waveEnemies } from '../js/waves.js';
+import { BOSS_EVERY, waveSpec, waveEnemies, waveTrack } from '../js/waves.js';
 import { createPlayer, stepPlayer } from '../js/player.js';
 import { makeRng } from '../js/rng.js';
 
@@ -260,4 +260,13 @@ test('ramming the Demolisher costs a lot of health and throws you clear', () => 
     assert.equal(a.log.hits.length, 1, 'one touch is one hit');
     assert.ok(Math.hypot(p.x - boss.x, p.z - boss.z) > 13, 'thrown clear');
   }
+});
+
+test('the row under the wave number shows how far the next Garden and boss are', () => {
+  const at = waveTrack(13);
+  assert.equal(at.length, BOSS_EVERY);
+  assert.deepEqual(at.slice(0, 4), ['past', 'garden past', 'now', 'garden']);
+  assert.equal(at[9], 'boss');
+  assert.equal(waveTrack(20)[9], 'boss now');
+  assert.equal(waveTrack(21)[0], 'now'); // starts over after a boss
 });
