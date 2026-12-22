@@ -2,8 +2,8 @@
 // It takes any body from player.js, so online players and AI teammates can wear it too.
 import * as THREE from 'three';
 import { Sculpt, SECTION, skin, bend, reach } from './sculpt.js';
-import { PIXEL, buildGunModels } from './gunmodels.js';
-import { REST_LEFT, REST_RIGHT } from './reload.js';
+import { PIXEL, Rack } from './gunmodels.js';
+import { START } from './guns.js';
 
 export const PLAYER = { white: '#ece6d8', under: '#3a3648', glove: '#4b4760', gold: '#f0b020', red: '#c41826', eye: '#ffc21a' };
 const { white, under, gold, red, eye } = PLAYER;
@@ -79,9 +79,10 @@ export class PlayerFigure {
   constructor(gunSheet) {
     Object.assign(this, (mould ??= shape())(skin({ rim: '#6a6488' })));
     this.root.rotation.order = 'YXZ';
-    this.guns = buildGunModels(gunSheet);
+    this.rack = new Rack(gunSheet, this.joints.gun);
+    this.guns = this.rack.guns;
+    this.rack.equip(START);
     this.joints.gun.scale.setScalar(GUN_SIZE);
-    this.joints.gun.add(...this.guns.map((g) => g.model));
     this.stride = 0; this.air = 0; this.low = 0; this.go = 0; this.ahead = 0; this.aside = 0; this.flap = 0;
   }
   /**
@@ -124,11 +125,11 @@ export class PlayerFigure {
     const hold = new THREE.Vector3(-0.13, 0.22 + pitch * 0.06, 0.25);
     const place = ([side, along, below]) => at.set(side * PIXEL, (16 - below) * PIXEL, (g.right - along) * PIXEL);
     j.gun.rotation.set(pitch * 0.12 - down * 0.5, Math.PI - 0.18, down * 0.8);
-    place(REST_RIGHT[gun]).multiplyScalar(GUN_SIZE).applyEuler(j.gun.rotation);
+    place(g.info.grip).multiplyScalar(GUN_SIZE).applyEuler(j.gun.rotation);
     j.gun.position.copy(hold).sub(at);
     j.gun.updateMatrix();
-    reach(j.armR, j.foreR, [ARM[0], 0.3], place(REST_RIGHT[gun]).applyMatrix4(j.gun.matrix), pole.set(-0.75, -1, -0.5));
-    reach(j.armL, j.foreL, [ARM[0], 0.3], place(REST_LEFT[gun]).applyMatrix4(j.gun.matrix), pole.set(0.7, -1, -0.1));
+    reach(j.armR, j.foreR, [ARM[0], 0.3], place(g.info.grip).applyMatrix4(j.gun.matrix), pole.set(-0.75, -1, -0.5));
+    reach(j.armL, j.foreL, [ARM[0], 0.3], place(g.info.hold).applyMatrix4(j.gun.matrix), pole.set(0.7, -1, -0.1));
     if (armed < 1) for (const [n, side] of [['L', 1], ['R', -1]]) { // arms hang a little away from the body
       j['arm' + n].quaternion.slerp(loose.setFromEuler(angle.set(0.08 + breath * 0.02, 0, (0.42 + breath * 0.015) * side)), 1 - armed);
       j['fore' + n].quaternion.slerp(loose.setFromEuler(angle.set(-0.5, 0, -0.12 * side)), 1 - armed);

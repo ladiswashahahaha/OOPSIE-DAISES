@@ -21,10 +21,10 @@ html, body { height: 100%; overflow: hidden; background: #1a070c; color: var(--t
 
 /* ---------- Materials: the pixel frames everything is built from (assets/ui-*.png, three screen pixels per dot) ---------- */
 /* Steel plate, screwed down in the corners */
-.plate, #gardenbody, #gardenguns, #gardenitems { border: 15px solid transparent; border-image: url("assets/ui-plate.png") 10 fill / 30px stretch; image-rendering: pixelated; }
+.plate, #gardenbody, #gardenguns, #gardenswap, #gardenitems { border: 15px solid transparent; border-image: url("assets/ui-plate.png") 10 fill / 30px stretch; image-rendering: pixelated; }
 .plate { padding: 4px 8px 6px; }
 /* A hole in the plate, for pictures and things you type in */
-.cards canvas, #minimap, #seed, #entrypicture, .gunrow canvas, .item canvas { border: 6px solid transparent; border-image: url("assets/ui-slot.png") 3 fill / 9px stretch; background: #17111e content-box; }
+.cards canvas, #minimap, #seed, #entrypicture, .gunrow canvas, .crate canvas, .item canvas { border: 6px solid transparent; border-image: url("assets/ui-slot.png") 3 fill / 9px stretch; background: #17111e content-box; }
 /* Keys: everything you can press */
 button, kbd { --key: url("assets/ui-key-steel.png"); font: inherit; color: var(--text); background: none; border: 6px solid transparent; border-bottom-width: 12px; border-image: var(--key) 4 4 6 4 fill / 12px 12px 18px stretch; image-rendering: pixelated; }
 button { padding: 1px 10px; cursor: pointer; }
@@ -222,10 +222,10 @@ input[type=range]:is(:hover, :focus-visible) { --daisy: url("data:image/svg+xml,
 #gardengo { font-size: 24px; font-weight: 700; padding: 5px 22px; white-space: nowrap; }
 #gardengo:not(:disabled, :hover) { --key: url("assets/ui-key-leaf.png"); color: var(--ink); } #gardengo:disabled { opacity: 1; --key: url("assets/ui-key-steel.png"); color: var(--quiet); }
 #gardengo:not(:disabled) { animation: gardengo 1s steps(2) infinite; } #gardengo:not(:disabled):hover { animation: none; } @keyframes gardengo { 50% { filter: brightness(1.25); } }
-#gardenbody, #gardenguns, #gardenitems { position: relative; }
+#gardenbody, #gardenguns, #gardenswap, #gardenitems { position: relative; }
 /* moss has grown over everything in here */
-:is(#gardenbody, #gardenguns, #gardenitems)::before { content: ""; position: absolute; z-index: 1; left: -9px; right: -9px; top: -15px; height: 30px; background: url("assets/ui-moss.png") 0 0 / 144px 30px repeat-x; image-rendering: pixelated; pointer-events: none; -webkit-mask: linear-gradient(90deg, #000 0 22%, transparent 0 58%, #000 0 84%, transparent 0); mask: linear-gradient(90deg, #000 0 22%, transparent 0 58%, #000 0 84%, transparent 0); }
-:is(#gardenguns, #gardenitems)::before { -webkit-mask: linear-gradient(90deg, transparent 0 44%, #000 0); mask: linear-gradient(90deg, transparent 0 44%, #000 0); }
+:is(#gardenbody, #gardenguns, #gardenswap, #gardenitems)::before { content: ""; position: absolute; z-index: 1; left: -9px; right: -9px; top: -15px; height: 30px; background: url("assets/ui-moss.png") 0 0 / 144px 30px repeat-x; image-rendering: pixelated; pointer-events: none; -webkit-mask: linear-gradient(90deg, #000 0 22%, transparent 0 58%, #000 0 84%, transparent 0); mask: linear-gradient(90deg, #000 0 22%, transparent 0 58%, #000 0 84%, transparent 0); }
+:is(#gardenguns, #gardenswap, #gardenitems)::before { -webkit-mask: linear-gradient(90deg, transparent 0 44%, #000 0); mask: linear-gradient(90deg, transparent 0 44%, #000 0); }
 #gardenguns, #gardenitems { padding: 0 6px; }
 #gardenbody { border-image-source: url("assets/ui-frame.png"); }
 #gardenmain h3 { font-size: 21px; font-weight: 700; line-height: 1; }
@@ -260,9 +260,9 @@ input[type=range]:is(:hover, :focus-visible) { --daisy: url("data:image/svg+xml,
 .gunrow canvas, .item canvas { display: block; width: 100%; image-rendering: pixelated; } .gunrow canvas { height: 100%; object-fit: contain; cursor: pointer; } .gunrow:has([aria-pressed="true"], .taken) canvas { outline: 3px solid var(--leaf); outline-offset: -3px; }
 .mods { display: flex; flex-direction: column; justify-content: center; gap: 2px; } .mods b { font-size: 15px; line-height: 1; color: var(--quiet); }
 .mods button { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 5px; border-width: 3px 6px 8px; border-image-width: 8px 8px 12px; font-weight: 700; font-size: 17px; line-height: 1; text-align: left; }
-#gardenmain :is(.mods button, .item)[aria-pressed="true"], #gardenmain :is(.mods button, .item).taken:disabled { --key: url("assets/ui-key-leaf.png"); color: var(--ink); opacity: 1; }
+#gardenmain :is(.mods button, .item, .crate)[aria-pressed="true"], #gardenmain :is(.mods button, .item, .crate).taken:disabled { --key: url("assets/ui-key-leaf.png"); color: var(--ink); opacity: 1; }
 #gardenguns .explain { margin-top: auto; } #gardenguns .explain h3 { font-size: 20px; }
-.done :is(.mods button, .item):disabled:not(.taken) { opacity: .4; }
+.done :is(.mods button, .item, .crate):disabled:not(.taken) { opacity: .4; }
 /* the special items, on their shelf */
 #gardenitems { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 0 14px; } #gardenitems > h3 { grid-column: 1 / -1; }
 #itemlist { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 7px; }
@@ -273,3 +273,13 @@ input[type=range]:is(:hover, :focus-visible) { --daisy: url("data:image/svg+xml,
 #shutter { position: absolute; inset: 0; transform: translateY(-101%); display: grid; place-items: center; background: linear-gradient(rgb(0 0 0 / .35), transparent 20%, transparent 80%, rgb(0 0 0 / .5)), repeating-linear-gradient(#5d7a4a 0 10px, #4a663a 10px 26px, #2c3f22 26px 30px); border-bottom: 16px solid; border-image: repeating-linear-gradient(-45deg, #f0b020 0 14px, #17131d 14px 28px) 16; }
 #shutter b { font: 400 clamp(30px, 6vw, 84px)/1 var(--titles); color: rgb(12 26 6 / .55); }
 @media (prefers-reduced-motion: reduce) { #gardengo:not(:disabled) { animation: none; } }
+
+/* The Garden: weapons to swap */
+#gardenmain { grid-template-columns: minmax(0, 1fr) 296px 360px; }
+#gardenswap { display: flex; flex-direction: column; min-height: 0; padding: 0 2px; }
+#gardenswap > h3 { color: var(--leaf); margin-bottom: 6px; } #swaplist { display: grid; gap: 2px; }
+.crate { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 10px; padding: 0 4px 0 0; border-width: 3px 6px 8px; border-image-width: 8px 8px 12px; text-align: left; }
+#swaplist canvas { display: block; width: 92px; height: 37px; border-width: 3px; image-rendering: pixelated; }
+.crate small { display: block; font-size: 14px; line-height: 1.1; color: var(--quiet); } .crate b { display: block; font-size: 17px; line-height: 1; } .crate:is([aria-pressed="true"], .taken, :hover:not(:disabled)) small { color: inherit; }
+#gardenswap .explain { margin-top: auto; } #gardenswap .explain:not(.empty) { padding: 4px 14px 12px; } #gardenswap .explain h3 { font-size: 20px; } #gardenswap .explain p { font-size: 16px; line-height: 1.05; }
+#gardenswap .explain dl { font-size: 14px; line-height: 1.15; margin: 3px 0; gap: 0 6px; } #gardenswap .explain dd b { color: inherit; } #gardenswap .explain .asleep { color: #a5121c; }

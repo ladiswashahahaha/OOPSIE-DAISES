@@ -6,6 +6,9 @@ import { raycast } from './world.js';
 import { createPlayer, stepPlayer, pushPlayer, boostPlayer, eyeHeight } from './player.js';
 import { createBackdrop, buildArena, drawMinimap, LAVA_LEVEL } from './scene.js';
 import { GUNS } from './guns.js';
+import { Arsenal } from './arsenal.js';
+import { ArsenalView } from './arsenalview.js';
+import { PIXEL } from './gunmodels.js';
 import { BOSS_EVERY, GARDEN_EVERY, waveTrack } from './waves.js';
 import { ViewModel } from './viewmodel.js';
 import { PlayerFigure } from './playermodel.js';
@@ -110,7 +113,6 @@ handSun.position.set(1, 2, 1.5);
 handScene.add(new THREE.HemisphereLight('#e6e0ff', '#ff8a60', 2.4), handSun);
 const viewModel = new ViewModel(handScene, art.guns, play);
 const { hand } = viewModel;
-const MUZZLE_HEIGHT = [0.08, 0.12, 0.08];
 const muzzleFlash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.055, 0), new THREE.MeshBasicMaterial({ color: '#fff3a0' }));
 hand.add(muzzleFlash);
 
@@ -130,7 +132,7 @@ const portrait = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera
 }
 
 // ---------- The Garden: upgrades between waves ----------
-let build = new Build(), guns = build.stats.guns; // guns: GUNS from guns.js with this run's mods on
+let build = new Build(), guns = build.stats.guns; // guns: the weapon in each slot, with this run's mods on
 let gardening = false, gardenWait = 0;
 const gadgets = new Gadgets({
   foes: () => foes, solids: () => map.solids, player: () => player, yaw: () => yaw,
@@ -143,18 +145,32 @@ const gadgets = new Gadgets({
   heal(amount) { if (outTime <= 0 && health > 0) health = Math.min(build.stats.maxHealth, health + amount); },
 });
 const gadgetView = new GadgetView(scene);
+// The weapons that do more than fire bullets.
+const arsenal = new Arsenal({
+  foes: () => foes, solids: () => map.solids, player: () => player, floor: () => fallLimit - 6, gadgets,
+  strike(target, damage, at, crit) { if (target.alive !== false) hurtTarget(target, damage, crit, { x: at.x, y: at.y, z: at.z }); },
+  shove(e, dir, force) { if (foes === battle) battle.shove(e, dir, force); else boostPlayer(e.body, dir, force); },
+  sound: (name, at) => battle.game.play(name, at),
+  burst: (at, colours, count, speed, bits) => effects.burst(at, colours, count, speed, bits),
+  boom(at, radius, look) { gadgetView.boom(at, radius, look); shake = Math.max(shake, 0.3); },
+  landed(g, at, hit) { if (g.pop && ++podCount % g.pop.every === 0) popPod(new THREE.Vector3(at.x, at.y, at.z), g.pop, hit); },
+});
+const arsenalView = new ArsenalView(scene);
 const wardrobe = [new Outfit(figure), new Outfit(portrait.figure), new Bolts(viewModel.guns)], dressArms = dressHands(viewModel.arms);
 const garden = new Garden({ tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => lockMouse(), $ });
 /** Puts everything in `build` to work. Call it whenever the build changes. */
 function applyBuild() {
   guns = build.stats.guns;
   gadgets.equip(build.stats);
-  for (const w of wardrobe) w.set(build.levels);
+  viewModel.equip(build.loadout);
+  arsenalView.prepare(guns);
+  for (const w of wardrobe) w.set(build.levels, build.loadout);
+  showKeys();
   dressArms(build.level('arms'));
   shapeBody();
 }
 function shapeBody() { if (player) Object.assign(player, { tuning: build.stats.tuning, airJumps: build.stats.airJumps }); }
-function newBuild() { build = new Build(); gardenWait = 0; gadgets.reset(); gadgetView.clear(); applyBuild(); }
+function newBuild() { build = new Build(); gardenWait = 0; gadgets.reset(); arsenal.reset(); gadgetView.clear(); applyBuild(); }
 function openGarden(wave) {
   gardening = true;
   setPlaying(false);
@@ -166,7 +182,7 @@ function closeGarden() {
     applyBuild();
     health = build.stats.maxHealth; burning = 0;
     guns.forEach((g, i) => { ammo[i] = g.clip; });
-    reloadTime = 0;
+    reloadTime = 0; arsenal.reset(); spun = 0;
     battle.timer = Math.max(battle.timer, 2.5);
     gardening = false;
     // If the mouse was let go of while the shutter moved, the menu is there to resume from.
@@ -280,6 +296,7 @@ let firing = false, firePressed = false;
 function enterMap(next) {
   arena?.dispose();
   effects.clearWarnings();
+  arsenal.reset();
   pages.clear();
   map = next;
   fallLimit = map.boss ? map.lavaLevel + 0.3 : LAVA_LEVEL + 1.5;
@@ -360,6 +377,7 @@ function placePlayer() {
   shapeBody();
   previous = { x: player.x, y: player.y, z: player.z };
   yaw = at.yaw; pitch = 0;
+  arsenal.hook = arsenal.dash = null;
   outTime = 0; stepSmooth = 0;
 }
 
@@ -513,6 +531,8 @@ const aim = new THREE.Vector3(), from = new THREE.Vector3(), right = new THREE.V
 function muzzlePoint() {
   return from.clone().addScaledVector(right, 0.22).addScaledVector(up, -0.17).addScaledVector(aim, 0.7);
 }
+let spun = 0;                    // how fast the Sprinkler's barrels turn, 0 to 1
+let focused = null, focus = 0, focusTime = 0; // what the Sunlamp is burning, how hot it is by now, and when it last touched it
 
 function updateGun(dt) {
   const g = guns[gun];
@@ -526,6 +546,7 @@ function updateGun(dt) {
     if (reloadTime <= 0) { reloadTime = 0; ammo[gun] = g.clip; play('ready'); }
   }
   const wants = g.auto ? firing || firePressed : firePressed;
+  spun = Math.max(0, Math.min(1, spun + (g.spin && wants && reloadTime <= 0 ? dt / g.spin.time : -dt * 1.5)));
   if (wants && fireWait[gun] <= 0 && reloadTime <= 0) {
     if (ammo[gun] >= 1) fire(g); else if (g.air) { play('empty'); fireWait[gun] = 0.15; } else reload();
     firePressed = false;
@@ -536,50 +557,80 @@ function updateGun(dt) {
 }
 
 function fire(g) {
-  ammo[gun]--;
-  fireWait[gun] = g.delay;
-  play(g.sound);
   camera.updateMatrixWorld();
   camera.matrixWorld.extractBasis(right, up, aim);
   aim.negate();
   from.copy(camera.position);
-  if (g.air) blastAir(g.air);
-  else {
-    const hits = new Map(), power = gadgets.boost(Math.hypot(player.vx, player.vz));
-    for (let i = 0; i < g.pellets; i++) {
-      const angle = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * g.spread;
-      const dir = aim.clone().addScaledVector(right, Math.cos(angle) * r).addScaledVector(up, Math.sin(angle) * r).normalize();
-      const wall = raycast(map.solids, from, dir, 200);
-      const hit = foes.hit(from, dir, wall?.t ?? 200, true); // bullets can also stop homing shots and orbs
-      const end = from.clone().addScaledVector(dir, hit?.t ?? wall?.t ?? 200);
-      effects.tracer(muzzlePoint(), end);
-      if (hit?.blocked) {
-        effects.burst(end, ['#ffffff', '#ffd23f'], 3, 5, 0.6);
-        if (i < 3) battle.game.play('clang', hit.target.body);
-      } else if (hit) {
-        const sum = hits.get(hit.target) ?? { damage: 0, crit: false, at: end, shots: 0 };
-        sum.damage += g.damage * power * (hit.crit ? 1.5 : 1); sum.crit ||= hit.crit; sum.shots++;
-        hits.set(hit.target, sum);
-      } else if (wall) { effects.burst(end, ['#ffffff', '#ffb13d', '#77748a'], 3, 3, 0.6); if (g.bounce) bounceOff(end.addScaledVector(dir, -0.15), g, power); }
-      if (g.pop && ++podCount % g.pop.every === 0) popPod(end.addScaledVector(dir, -0.2), g.pop, hit);
-    }
-    for (const [target, sum] of hits) {
-      const shove = (g.shove * sum.shots) / (target.weight ?? 1);
-      if (target.body) pushPlayer(target.body, aim.x * shove, 0, aim.z * shove);
-      hurtTarget(target, sum.damage, sum.crit, sum.at);
-      if (g.burn && !target.look && target.alive !== false) gadgets.ignite(target, g.burn, sum.at);
-    }
-  }
+  if (g.use && g.use !== 'blast' && !arsenal.use(g, from, aim)) { play('empty'); fireWait[gun] = 0.15; return; } // nothing there to hook: keep the charge
+  ammo[gun]--;
+  fireWait[gun] = g.spin ? 1 / (1 / g.spin.from + (1 / g.delay - 1 / g.spin.from) * spun) : g.delay;
+  play(g.sound);
   const back = { x: -aim.x, y: -aim.y, z: -aim.z };
-  if (g.air) boostPlayer(player, back, g.push);
-  else pushPlayer(player, back.x * g.push, back.y * g.push, back.z * g.push);
-  recoil = Math.min(1.6, recoil + (g.auto ? 0.35 : 1));
+  if (g.use === 'blast') { blastAir(g.air); boostPlayer(player, back, g.push); }
+  else if (!g.air) {
+    const power = gadgets.boost(Math.hypot(player.vx, player.vz));
+    if (g.shot) arsenal.launch(g, from, g.spread ? scatter(g.spread) : aim, power);
+    else if (g.chain) effects.lightning([muzzlePoint(), ...arsenal.bolt(g, from, aim, power)]);
+    else if (g.cone) { effects.flame(muzzlePoint(), aim, g.cone.range); arsenal.breathe(g, from, aim, power); }
+    else shootBullets(g, power);
+    pushPlayer(player, back.x * g.push, back.y * g.push, back.z * g.push);
+  }
+  recoil = Math.min(1.6, recoil + (g.auto ? 0.35 : 1) * (g.kick ? 1 : 0.15));
   pitch = Math.min(1.55, pitch + g.kick);
   yaw += (Math.random() - 0.5) * g.kick * 0.6;
+  if (g.air && g.use !== 'blast') return; // no flash
   muzzleFlash.visible = true;
   muzzleFlash.scale.setScalar(g.auto ? 1 : 1.9);
   muzzleFlash.rotation.z = Math.random() * 6;
   flashTime = 0.045;
+}
+/** Somewhere near where you aim. */
+function scatter(spread) {
+  const angle = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * spread;
+  return aim.clone().addScaledVector(right, Math.cos(angle) * r).addScaledVector(up, Math.sin(angle) * r).normalize();
+}
+function shootBullets(g, power) {
+  const hits = new Map(), range = g.range ?? 200;
+  for (let i = 0; i < g.pellets; i++) {
+    const dir = scatter(g.spread), wall = raycast(map.solids, from, dir, range), far = wall?.t ?? range, through = new Set();
+    let hit = foes.hit(from, dir, far, true), at = from; // bullets can also stop homing shots and orbs
+    let end = from.clone().addScaledVector(dir, hit?.t ?? far);
+    for (let n = 1; ; n++) { // Long Thorn goes on through the enemies it hits
+      if (hit?.blocked) {
+        effects.burst(end, ['#ffffff', '#ffd23f'], 3, 5, 0.6);
+        if (i < 3) battle.game.play('clang', hit.target.body);
+      } else if (hit && !through.has(hit.target)) {
+        const sum = hits.get(hit.target) ?? { damage: 0, crit: false, at: end, shots: 0 };
+        sum.damage += g.damage * power * heat(g, hit.target) * (hit.crit ? g.crit ?? 1.5 : 1); sum.crit ||= hit.crit; sum.shots++;
+        hits.set(hit.target, sum);
+      }
+      if (!hit || hit.blocked || n >= (g.pierce ?? 1) || !hit.target.body) break;
+      through.add(hit.target);
+      at = end.clone().addScaledVector(dir, 0.01);
+      const left = far - at.distanceTo(from);
+      if (left <= 0) break;
+      const next = foes.hit(at, dir, left, true);
+      end = at.clone().addScaledVector(dir, next?.t ?? left);
+      if (next && through.has(next.target)) n--; // its head, behind its body
+      hit = next;
+    }
+    effects.tracer(muzzlePoint(), end, g.beam);
+    if (!hit && wall) { effects.burst(end, ['#ffffff', '#ffb13d', '#77748a'], 3, 3, 0.6); if (g.bounce) bounceOff(end.clone().addScaledVector(dir, -0.15), g, power); }
+    if (g.pop && ++podCount % g.pop.every === 0) popPod(end.clone().addScaledVector(dir, -0.2), g.pop, hit);
+  }
+  for (const [target, sum] of hits) {
+    const shove = (g.shove * sum.shots) / (target.weight ?? 1);
+    if (target.body) pushPlayer(target.body, aim.x * shove, 0, aim.z * shove);
+    hurtTarget(target, sum.damage, sum.crit, sum.at);
+    if (g.burn && !target.look && target.alive !== false) gadgets.ignite(target, g.burn, sum.at);
+  }
+}
+/** Sunlamp: how much stronger the beam is on this target by now. */
+function heat(g, target) {
+  if (!g.focus) return 1;
+  focus = focused === target && time - focusTime < 0.3 ? Math.min(1, focus + g.delay / g.focus.time) : 0;
+  focused = target; focusTime = time;
+  return 1 + (g.focus.most - 1) * focus;
 }
 let flashTime = 0, podCount = 0;
 /** Bouncing Beans: a bullet that hit a wall goes on to the closest enemy it can reach. */
@@ -724,9 +775,12 @@ function readInput() {
   };
 }
 
+let jumpWas = false;
 function simulate(dt) {
   if (outTime <= 0) stepFist(dt); // before the shots move, so a parry in time always counts
+  arsenal.before();
   if (mode === 'waves') battle.step(dt, fallLimit); else targets.step(dt, map, fallLimit, lostTarget);
+  arsenal.after();
   if (outTime > 0) {
     outTime -= dt;
     if (outTime <= 0) { if (mode === 'waves') endRun(); else spawn(); }
@@ -734,6 +788,7 @@ function simulate(dt) {
   }
   if (gardenWait > 0 && (gardenWait -= dt) <= 0) { openGarden(battle.wave - 1); return; }
   previous.x = player.x; previous.y = player.y; previous.z = player.z;
+  arsenal.step(dt, held('jump') && !jumpWas); jumpWas = held('jump');
   stepPlayer(player, readInput(), dt, map);
   for (const e of player.events) {
     play(e);
@@ -819,19 +874,24 @@ function placeCamera(dt) {
   // Gun sway, recoil and swap. The view model does the reload on top.
   recoil -= recoil * ease(13);
   const g = guns[gun];
-  const pump = g.pellets > 1 && fireWait[gun] > 0.3 && fireWait[gun] < 0.7 ? Math.sin((Math.PI * (fireWait[gun] - 0.3)) / 0.4) : 0;
+  const pump = g.load === 'shells' && fireWait[gun] > 0.3 && fireWait[gun] < 0.7 ? Math.sin((Math.PI * (fireWait[gun] - 0.3)) / 0.4) : 0;
   hand.position.set(0.15 + Math.cos(bob) * 0.008 * running, -0.13 + Math.abs(Math.sin(bob)) * 0.01 * running - swapTime * 1.4 + Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)), -0.62 + recoil * 0.08 + pump * 0.07);
   hand.position.x += lean * 0.055; hand.position.y -= lean * 0.045; hand.position.z += lean * 0.05; // the gun swings back as the fist goes forward
   hand.rotation.set(recoil * 0.13 - pump * 0.12 + lean * 0.05, 0.04 - lean * 0.1, (player.sliding ? 0.35 : 0) - lean * 0.12);
   viewModel.update(dt, {
     gun, reload: reloadTime > 0 ? 1 - reloadTime / g.reload : null, rounds: reloadRounds, pump,
-    charges: ammo[2], full: guns[2].clip, punch,
+    charges: ammo[2], full: guns[2].clip, punch, spin: Math.max(spun, flashTime > -0.15 ? 0.6 : 0), gone: gun === 2 && !!arsenal.hook,
   });
   flashTime -= dt;
   muzzleFlash.visible = flashTime > 0;
-  muzzleFlash.position.set(0, MUZZLE_HEIGHT[gun], -0.05);
+  muzzleFlash.position.set(0, (16 - g.barrel) * PIXEL, -0.05);
 }
 
+/** Where the vine leaves the gun, in the world. */
+function vineStart() {
+  camera.updateMatrixWorld();
+  return camera.localToWorld(spot.set(0.2, -0.16, -0.75));
+}
 const back = new THREE.Vector3();
 let fallen = null; // where the body lies, once you're knocked out
 /** Knocked out: step back out of your own eyes and watch yourself drop. */
@@ -944,6 +1004,8 @@ function advance(dt) {
       battle.update(dt, time);
       if (outTime <= 0) gadgetView.update(dt, gadgets, { x: camera.position.x, y: camera.position.y - eye - stepSmooth, z: camera.position.z }, yaw, 1, pitch); else gadgetView.clear();
     } else targets.update(dt, time, player);
+    lookAlong();
+    arsenalView.update(dt, arsenal, vineStart());
     pageCard.update(dt);
     updateHud(dt);
   } else { // slow fly-around behind the menu
@@ -1022,9 +1084,10 @@ window.oopsie = {
   hold(...codes) { keys.clear(); codes.forEach((c) => keys.add(c)); },
   trigger(on) { firing = firePressed = on; },
   swapGun, reload, press, release, defeated, progress, tabs, story, pages,
-  get build() { return build; }, gadgets, garden, gadgetView, openGarden, closeGarden, applyBuild,
+  get build() { return build; }, gadgets, arsenal, garden, gadgetView, openGarden, closeGarden, applyBuild,
   get tune() { return tune; },
   setAmmo(v) { ammo[gun] = v; },
+  arm(id) { build.swap(id); applyBuild(); guns.forEach((g, i) => { ammo[i] = g.clip; }); }, // takes any weapon from guns.js
   stopLoop() { renderer.setAnimationLoop(null); },
   advance, render,
 };

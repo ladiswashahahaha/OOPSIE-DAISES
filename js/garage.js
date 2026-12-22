@@ -8,6 +8,7 @@ import { Outfit, SPOTS, FLOATS } from './parts.js';
 import { GadgetView } from './gadgetview.js';
 import { floatSpot } from './gadgets.js';
 import { MODS } from './upgrades.js';
+import { START, weapon } from './guns.js';
 
 const TABLE = 0.24;                 // height of the turntable
 const ARM = [0.95, 0.85];           // the robot arms' two halves
@@ -21,6 +22,7 @@ const VIEW = {
 const WORN_TURN = { cactus: -0.4, nectar: 1.2, stomp: -1.2, mower: 0.5, dynamo: 0, spring: -1.1, grease: Math.PI };
 const ELBOW = new THREE.Vector3(0, 1, -0.6); // which way the robot arms bend
 const CLOSE = 0.5;        // gadgets float closer to you in here, so they fit in the window
+const holds = (what) => what?.kind === 'weapon' || what?.kind === 'swap'; // something with a gun in hand
 const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 const spring = (k) => (k >= 1 ? 1 : 1 + 1.1 * Math.cos(k * 11) * (1 - k) ** 3); // overshoots, then settles
 
@@ -150,24 +152,27 @@ export class Garage {
     this.matrix = new THREE.Matrix4(); this.v = new THREE.Vector3(); this.target = new THREE.Vector3(); this.look = new THREE.Vector3(0, 1.2, 0); this.far = 1;
     this.ray = new THREE.Raycaster();
     this.window = { x: 0, y: 0, w: 1, h: 1 };
-    this.time = 0; this.levels = {}; this.reset();
+    this.time = 0; this.levels = {}; this.loadout = START; this.reset();
   }
   reset() { this.turn = -2.2; this.spin = 0; this.hands = 0; this.chosen = null; this.job = null; this.gun = 0; this.hop = 0; this.armed = 0; this.fast = 1; this.far = 1.25; this.look.set(0, 1.2, 0); }
-  open(levels) { this.levels = { ...levels }; this.reset(); this.outfit.set(this.levels); }
+  open(levels, loadout) { this.levels = { ...levels }; this.loadout = [...loadout]; this.reset(); this.outfit.set(this.levels, this.loadout); }
+  /** The loadout with a new weapon in its slot. */
+  withWeapon(id) { return this.loadout.map((old, slot) => (slot === weapon[id].slot ? id : old)); }
 
-  /** what: { kind: 'body' | 'equipment' | 'weapon', id } or null. Shows it on the character, not yet fitted. */
+  /** what: { kind: 'body' | 'equipment' | 'weapon' | 'swap', id } or null. Shows it on the character, not yet fitted. */
   choose(what) {
     if (this.job) return;
     if (this.chosen) this.outfit.flash(this.chosen.id, 0);
     this.chosen = what; this.hands = 0;
-    const shown = what ? { ...this.levels, [what.id]: (this.levels[what.id] ?? 0) + 1 } : this.levels;
-    this.outfit.set(shown); this.shown = shown;
+    const swap = what?.kind === 'swap', shown = what && !swap ? { ...this.levels, [what.id]: (this.levels[what.id] ?? 0) + 1 } : this.levels;
+    this.outfit.set(shown, swap ? this.withWeapon(what.id) : this.loadout); this.shown = shown;
     if (what?.kind === 'weapon') this.gun = MODS.find((m) => m.id === what.id).gun;
+    if (swap) this.gun = weapon[what.id].slot;
   }
   /** Sends in the arms. Calls done() when the part is on. */
   install(done) {
     const what = this.chosen;
-    this.outfit.set(this.levels); this.outfit.flash(what.id, 0); // off again until it is fitted
+    this.outfit.set(this.levels, this.loadout); this.outfit.flash(what.id, 0); // off again until it is fitted
     this.shown = this.levels;
     this.job = { ...what, time: 0, done, fitted: false, welding: false };
     this.play('servo');
@@ -175,7 +180,7 @@ export class Garage {
 
   /** Where the part is, in the room. */
   placeOf(what, into) {
-    if (what.kind === 'weapon') return this.figure.joints.gun.localToWorld(into.set(0, 0, 0.45));
+    if (holds(what)) return this.figure.joints.gun.localToWorld(into.set(0, 0, 0.45));
     if (what.kind === 'body') { const [joint, at] = SPOTS[what.id]; return this.figure.joints[joint].localToWorld(into.set(...at)); }
     if (what.id === 'perfume' || what.id === 'bee') { const count = Math.max(0, (this.shown?.[what.id] ?? 1) - 1), s = floatSpot(what.id === 'bee' ? 'bee' : 'bottle', Math.min(2, count), this.time, this.body, this.facing, CLOSE); return into.set(s.x, s.y, s.z); }
     if (what.id === 'petals') return into.set(0, TABLE + 0.35, 0.8);
@@ -184,7 +189,7 @@ export class Garage {
   }
   viewOf(what) {
     if (!what) return null;
-    if (what.kind === 'weapon') return VIEW.gun;
+    if (holds(what)) return VIEW.gun;
     if (what.kind === 'body') return VIEW[what.id];
     return FLOATS.has(what.id) ? VIEW.float : [WORN_TURN[what.id] ?? 0, VIEW.worn[1]];
   }
@@ -240,7 +245,7 @@ export class Garage {
     this.hop = Math.max(0, this.hop - dt);
     const up = this.hop > 0 ? Math.sin((1 - this.hop / 0.42) * Math.PI) : 0;
     body.y = TABLE + up * 0.2; body.grounded = up < 0.15;
-    this.armed = Math.max(0, Math.min(1, this.armed + (what?.kind === 'weapon' ? dt : -dt) * 4)); // only takes a gun out when that is what you're looking at
+    this.armed = Math.max(0, Math.min(1, this.armed + (holds(what) ? dt : -dt) * 4)); // only takes a gun out when that is what you're looking at
     figure.update(body, { yaw: this.facing, pitch: up * 0.25, gun: this.gun, armed: smooth(this.armed) }, dt, time);
 
     const shown = this.shown ?? this.levels, count = (id) => Math.min(3, shown[id] ?? 0);
@@ -263,9 +268,14 @@ export class Garage {
       this.weld.intensity = hot ? 2 + Math.random() * 5 : this.weld.intensity * Math.exp(-9 * dt);
       if (!job.fitted && job.time > INSTALL.fit) {
         job.fitted = true;
-        const level = this.levels[job.id] = (this.levels[job.id] ?? 0) + 1;
-        this.shown = this.levels; this.outfit.set(this.levels);
-        job.fresh = this.outfit.latest(job.id, level);
+        if (job.kind === 'swap') {
+          this.outfit.set(this.levels, this.loadout = this.withWeapon(job.id));
+          job.fresh = [this.figure.guns[weapon[job.id].slot].model];
+        } else {
+          const level = this.levels[job.id] = (this.levels[job.id] ?? 0) + 1;
+          this.shown = this.levels; this.outfit.set(this.levels);
+          job.fresh = this.outfit.latest(job.id, level);
+        }
         this.weld.intensity = 12; this.hop = 0.42;
         this.spark(this.target, 45, 3);
         this.floats.boom(this.target, 1.1, 'sonic');
