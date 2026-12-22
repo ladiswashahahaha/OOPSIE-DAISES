@@ -4,6 +4,7 @@ import { generateMap } from '../js/mapgen.js';
 import { buildLavaPit } from '../js/lavapit.js';
 import { Nav } from '../js/nav.js';
 import { Horde, KINDS } from '../js/enemies.js';
+import { SHOTS } from '../js/gunners.js';
 import { Demolisher } from '../js/demolisher.js';
 import { waveSpec, waveEnemies } from '../js/waves.js';
 import { createPlayer, stepPlayer } from '../js/player.js';
@@ -81,6 +82,84 @@ test('waves keep getting harder, with a boss every tenth', () => {
   }
   assert.ok(waveEnemies(1).every((k) => k === 'zoomy'));
   assert.equal(waveEnemies(5)[0], 'shieldy');
+});
+
+// ---------- Bullets ----------
+const open = { solids: [{ x0: -60, x1: 60, y0: -2, y1: 0, z0: -60, z1: 60, ramp: null, kind: 'floor' }], pads: [], spots: [], spawns: [{ x: 0, y: 0, z: 0 }] };
+/** One enemy that is about to attack, on an empty floor, with a player who moves by `move`. */
+const duel = (kind, from, seconds, move = () => idle, each = () => {}) => {
+  const player = createPlayer({ x: 0, y: 0, z: 0 }), log = { hits: 0, most: 0, looks: new Set() };
+  const api = new Proxy({ hurt() { log.hits++; } }, { get: (o, k) => o[k] ?? (() => {}) });
+  const nav = { aimAt() {}, locate: () => null, ground: () => 0, canWalk: () => true, next: {} };
+  const horde = new Horde(open, nav, api), e = horde.add(kind, from, one);
+  Object.assign(e, { appear: 0, wait: 0, sees: true, facing: Math.atan2(-from.x, -from.z) });
+  let attacks = 0, was = '';
+  for (let t = 0; t < seconds; t += DT) {
+    if (e.act === 'aim' && was !== 'aim') attacks++;
+    was = e.act;
+    if (attacks > 1) { e.act = 'chase'; e.wait = 9; } // one attack is enough to judge
+    stepPlayer(player, move(player, t, horde), DT, open);
+    horde.step(DT, player, -58);
+    each(horde, player, t);
+    log.most = Math.max(log.most, horde.shots.length);
+    for (const s of horde.shots) { log.looks.add(s.look); assert.ok(Number.isFinite(s.x + s.y + s.z)); }
+  }
+  return { log, horde, player, e };
+};
+const aside = () => ({ ...idle, right: 1 });
+test('every gunner fills the air with bullets', () => {
+  const least = { floaty: 20, spinny: 60, splitty: 25, seeky: 4 };
+  for (const [kind, count] of Object.entries(least)) {
+    const { log } = duel(kind, { x: 0, y: kind === 'floaty' ? 7 : 0, z: 16 }, 8, kind === 'splitty' ? aside : undefined);
+    assert.ok(log.most >= count, `${kind}: only ${log.most} at once`);
+  }
+});
+test("sliding takes you under Spinny's bullets, and standing up doesn't", () => {
+  let low = 0, high = 0;
+  const from = { x: 0, y: 0, z: 14 };
+  for (let i = 0; i < 6; i++) {
+    high += duel('spinny', from, 7).log.hits;
+    low += duel('spinny', from, 7, () => ({ ...idle, slide: true })).log.hits;
+  }
+  assert.ok(high > 5, `only ${high} hits standing`);
+  assert.equal(low, 0);
+});
+test('Floaty misses anyone who keeps moving, and stays in the air', () => {
+  let still = 0, moving = 0;
+  for (let i = 0; i < 6; i++) {
+    still += duel('floaty', { x: 0, y: 7, z: 14 }, 6).log.hits;
+    const { log, e } = duel('floaty', { x: 0, y: 7, z: 14 }, 6, (p, t) => ({ ...idle, right: Math.floor(t / 1.5) % 2 ? -1 : 1 }));
+    moving += log.hits;
+    assert.ok(e.body.y > 4, `at ${e.body.y}`);
+  }
+  assert.ok(still >= 12, `only ${still} hits standing still`);
+  assert.ok(moving < still / 2, `${moving} hits moving, ${still} standing`);
+});
+test('homing shots find you, but a late sidestep beats them', () => {
+  let still = 0, dodged = 0;
+  for (let i = 0; i < 6; i++) {
+    still += duel('seeky', { x: 0, y: 0, z: 20 }, 8).log.hits;
+    dodged += duel('seeky', { x: 0, y: 0, z: 20 }, 8, (p, t, horde) => {
+      const near = horde.shots.some((s) => Math.hypot(s.x - p.x, s.y - p.y - 0.9, s.z - p.z) < 4);
+      return { ...idle, right: near ? 1 : 0 };
+    }).log.hits;
+  }
+  assert.ok(still >= 18, `only ${still} of 24 found a player standing still`);
+  assert.ok(dodged <= still / 3, `${dodged} hits dodging, ${still} standing`);
+});
+test('an orb that misses bursts twice, unless it is shot down first', () => {
+  const whole = duel('splitty', { x: 0, y: 0, z: 18 }, 6, aside);
+  assert.deepEqual([...duel('splitty', { x: 0, y: 0, z: 12 }, 4).log.looks], ['orb'], 'head on it stays whole, so it can be parried');
+  assert.deepEqual([...whole.log.looks].sort(), ['bit', 'orb', 'shard']);
+  const shot = duel('splitty', { x: 0, y: 0, z: 18 }, 6, aside, (horde) => {
+    const orb = horde.shots.find((s) => s.look === 'orb');
+    if (!orb) return;
+    const hit = horde.hit({ x: orb.x, y: orb.y, z: orb.z - 3 }, { x: 0, y: 0, z: 1 }, 50, true);
+    assert.equal(hit.target, orb);
+    orb.health = 0;
+  });
+  assert.deepEqual([...shot.log.looks], ['orb']);
+  assert.ok(SHOTS.orb.health <= 26, 'two rifle bullets are enough');
 });
 
 const fight = (level, seconds, move, each = () => {}) => {

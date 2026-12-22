@@ -1,7 +1,7 @@
 // Waves mode: sends in the enemies, runs the boss fights and keeps score.
 // main.js owns the player and passes in `game`, the few things a battle needs from it.
 import { Horde, BLAST } from './enemies.js';
-import { HordeView } from './enemymodels.js';
+import { HordeView, SHOT_COLOURS } from './enemymodels.js';
 import { Demolisher } from './demolisher.js';
 import { DemolisherView } from './bossmodel.js';
 import { waveSpec, waveEnemies } from './waves.js';
@@ -21,6 +21,8 @@ const BLAST_ON_ENEMIES = 75;
 const GORE = {
   zoomy: ['#f2c230', '#d0303a', '#f4efe4'], shooty: ['#8458c8', '#8d8aa0', '#1a1522'],
   shieldy: ['#8d8aa0', '#d0303a', '#7dff3a'], explody: ['#ff7a2a', '#ffd23f', '#1a1522'],
+  floaty: ['#3f8cff', '#8e1622', '#f4efe4'], spinny: ['#12d0b0', '#8d8aa0', '#1a1522'],
+  splitty: ['#ff5fa8', '#8e1622', '#f4efe4'], seeky: ['#9be021', '#8d8aa0', '#1a1522'],
 };
 const EMBERS = ['#ff5a1f', '#ffd23f', '#3a1a1c'];
 const ACID = ['#7dff2a', '#d8ff5a', '#1c3a12'];
@@ -196,16 +198,21 @@ export class Battle {
 
   // ---------- What the guns need (the practice daisies offer the same) ----------
   get list() { return this.horde?.list ?? []; }
-  hit(o, d, far) {
-    const a = this.horde.hit(o, d, far), b = this.boss?.hit(o, d, a?.t ?? far);
+  hit(o, d, far, withShots) {
+    const a = this.horde.hit(o, d, far, withShots), b = this.boss?.hit(o, d, a?.t ?? far);
     return b ?? a;
   }
   /** The air blaster went off: some bosses care. */
   airBlast(from, aim) { this.boss?.airBlast?.(from, aim); }
-  centre(t) { if (t.boss) return t; return t === this.boss ? t.place({ x: 0, y: 14, z: 7 }) : this.horde.centre(t); }
+  centre(t) { if (t.boss || t.look) return t; return t === this.boss ? t.place({ x: 0, y: 14, z: 7 }) : this.horde.centre(t); }
   damage(t, amount) {
     if (t.boss) return t.boss.damage(amount, t); // one part of a boss
     if (t === this.boss) return t.damage(amount);
+    if (t.look) { // a shot, knocked out of the air
+      if (t.health <= 0 || (t.health -= amount) > 0) return false;
+      this.effects.burst(t, ['#ffffff', SHOT_COLOURS[t.look]], 14, 7, 1.2);
+      return true;
+    }
     if (!t.alive) return false;
     t.health -= amount; t.flash = 0.12;
     if (t.health > 0) return false;

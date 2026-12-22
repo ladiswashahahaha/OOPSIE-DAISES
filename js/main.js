@@ -410,7 +410,7 @@ function fire(g) {
       const angle = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * g.spread;
       const dir = aim.clone().addScaledVector(right, Math.cos(angle) * r).addScaledVector(up, Math.sin(angle) * r).normalize();
       const wall = raycast(map.solids, from, dir, 200);
-      const hit = foes.hit(from, dir, wall?.t ?? 200);
+      const hit = foes.hit(from, dir, wall?.t ?? 200, true); // bullets can also stop homing shots and orbs
       const end = from.clone().addScaledVector(dir, hit?.t ?? wall?.t ?? 200);
       effects.tracer(muzzlePoint(), end);
       if (hit?.blocked) {

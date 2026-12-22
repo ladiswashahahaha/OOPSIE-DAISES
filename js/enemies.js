@@ -1,20 +1,27 @@
-// The four regular enemies: what they are and how they think. No graphics in here; see
-// enemymodels.js for their looks. Everything they do to the player goes through `api`:
+// The regular enemies: what they are and how they think. The four that fill the air with bullets
+// think in gunners.js. No graphics in here; see enemymodels.js for their looks.
+// Everything they do to the player goes through `api`:
 //   hurt(amount, from, { burn, shove })   explosion(at, radius, enemy)   sound(name, at)
 import { raycast, raySphere, launchVelocity } from './world.js';
 import { createPlayer, stepPlayer, pushPlayer } from './player.js';
+import { gunners, SHOTS } from './gunners.js';
 
-// weight: how hard it is to shove. head: a hit here counts 1.5x. half/tall: body size.
+// weight: how hard it is to shove. head: a hit here counts 1.5x. half/tall: body size. flies: never touches the ground.
 export const KINDS = {
   zoomy: { name: 'Zoomy McZoomface', health: 34, speed: 12.5, weight: 0.8, damage: 10, half: 0.42, tall: 1.0, head: { y: 0.95, r: 0.42 } },
   shooty: { name: 'Shooty McShootface', health: 60, speed: 7, weight: 1, damage: 8, half: 0.45, tall: 1.5, head: { y: 1.65, r: 0.42 } },
   shieldy: { name: 'Shieldy McShieldface', health: 150, speed: 4.6, weight: 2.2, damage: 26, half: 0.65, tall: 2, head: { y: 2.15, r: 0.4 } },
   explody: { name: 'Explody McExplodyface', health: 42, speed: 8.6, weight: 1, damage: 48, half: 0.6, tall: 1.5, head: null },
+  floaty: { name: 'Floaty McFloatface', health: 48, speed: 9, weight: 0.7, damage: 7, half: 0.6, tall: 1.4, head: { y: 0.8, r: 0.38 }, flies: true },
+  spinny: { name: 'Spinny McSpinface', health: 80, speed: 6.2, weight: 1.3, damage: 6, half: 0.6, tall: 1.5, head: { y: 1.65, r: 0.36 } },
+  splitty: { name: 'Splitty McSplitface', health: 120, speed: 4.8, weight: 1.8, damage: 8, half: 0.7, tall: 1.9, head: null },
+  seeky: { name: 'Seeky McSeekface', health: 65, speed: 6.6, weight: 1.1, damage: 10, half: 0.5, tall: 1.5, head: { y: 1.5, r: 0.38 } },
 };
 const LAVA = { health: 1.5, damage: 1.25, speed: 1.15 }; // the Demolisher's own versions
-const TURN = { zoomy: 14, shooty: 9, shieldy: 1.7, explody: 9 }; // radians per second
-const SHOT_SPEED = 27, SHOT_RADIUS = 0.3;
+const TURN = { zoomy: 14, shooty: 9, shieldy: 1.7, explody: 9, floaty: 6, spinny: 7, splitty: 4, seeky: 8 }; // radians per second
 const FUSE = 0.7, BLAST = 5.5;
+
+const RANGED = new Set(['shooty', 'spinny', 'splitty', 'seeky']); // happy to stand still while they can see you
 
 const still = { forward: 0, right: 0, jump: false, slide: false, yaw: 0 };
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -63,9 +70,14 @@ export class Horde {
       if (!e.alive) continue;
       e.flash = Math.max(0, e.flash - dt);
       if (e.appear > 0) { e.appear -= dt; continue; }
+      const b = e.body;
+      if (KINDS[e.kind].flies) {
+        this.fly(e, dt, player, floor);
+        if (b.y < floor) this.api.lost(e);
+        continue;
+      }
       this.think(e, dt, player);
       if (!e.alive) continue;
-      const b = e.body;
       if (e.leap) { // a leap keeps its aim, so bumping a ledge on the way up doesn't spoil it
         const { to } = e.leap;
         if (to && (to.x - b.x) * e.leap.x + (to.z - b.z) * e.leap.z <= 0) { e.leap.x = 0; e.leap.z = 0; } // far enough: fall straight down
@@ -122,11 +134,14 @@ export class Horde {
     return { x: 0, z: 0 };
   }
 
-  think(e, dt, player) {
-    const b = e.body, dist = flat(b, player), rise = player.y - b.y;
+  look(e, dt, player) {
     e.lookWait -= dt;
     if (e.lookWait <= 0) { e.lookWait = 0.2; e.sees = this.canSee(this.eye(e), player); }
     e.wait -= dt; e.clock += dt;
+  }
+  think(e, dt, player) {
+    const b = e.body, dist = flat(b, player), rise = player.y - b.y;
+    this.look(e, dt, player);
     e.input = still;
     if (!b.grounded || e.leap) {
       if (e.act === 'pounce') this.bite(e, player);
@@ -156,12 +171,12 @@ export class Horde {
   facePlayer(e, player, dt) { this.face(e, Math.atan2(player.x - e.body.x, player.z - e.body.z), dt); }
   /** Anything that gets nowhere for a while is quietly moved, so a wave can always end. */
   unstick(e, dt, dist) {
-    if (flat(e.body, e.stuckAt) > 1.5 || dist < 4 || (e.kind === 'shooty' && e.sees)) { e.stuck = 0; e.stuckAt = { x: e.body.x, z: e.body.z }; return; }
+    if (flat(e.body, e.stuckAt) > 1.5 || dist < 4 || (RANGED.has(e.kind) && e.sees)) { e.stuck = 0; e.stuckAt = { x: e.body.x, z: e.body.z }; return; }
     e.stuck += dt;
     if (e.stuck > 5) { e.stuck = 0; this.api.relocate(e); }
   }
 
-  // ---------- The four of them ----------
+  // ---------- The first four ----------
   zoomy(e, dt, player, dist, rise) {
     const b = e.body;
     e.weaveWait -= dt;
@@ -214,23 +229,28 @@ export class Horde {
     }
     if (e.sees && dist < 38) {
       if (e.wait <= 0) { e.act = 'aim'; e.clock = 0; this.api.sound('charge', b); return; }
-      e.weaveWait -= dt;
-      if (e.weaveWait <= 0) { e.weaveWait = 0.8 + Math.random(); e.weave = Math.random() < 0.5 ? -1 : 1; }
-      const dx = (player.x - b.x) / (dist || 1), dz = (player.z - b.z) / (dist || 1);
-      const away = dist < 13 ? -1.4 : dist > 26 ? 0.8 : 0;
-      const mx = dx * away - dz * e.weave, mz = dz * away + dx * e.weave, ml = Math.hypot(mx, mz) || 1;
-      if (e.lookWait === 0.2) { // just looked: would going that way lose sight of the player? Then hold this spot
-        const eye = this.eye(e);
-        eye.x += (mx / ml) * 1.8; eye.z += (mz / ml) * 1.8;
-        e.hold = !this.canSee(eye, player);
-        if (e.hold) e.weave = -e.weave; // try the other side at the next look
-      }
-      if (!this.floorAhead(b, mx / ml, mz / ml, 1.8)) e.weaveWait = 0;
-      else if (!e.hold) this.steer(e, mx, mz);
-      this.facePlayer(e, player, dt);
+      this.strafe(e, dt, player, dist, 13, 26);
       return;
     }
     this.go(e, this.chase(e, player, dist, rise), dt);
+  }
+  /** Circles the player, between `near` and `far` metres away, without losing sight of them or falling off. */
+  strafe(e, dt, player, dist, near, far) {
+    const b = e.body;
+    e.weaveWait -= dt;
+    if (e.weaveWait <= 0) { e.weaveWait = 0.8 + Math.random(); e.weave = Math.random() < 0.5 ? -1 : 1; }
+    const dx = (player.x - b.x) / (dist || 1), dz = (player.z - b.z) / (dist || 1);
+    const away = dist < near ? -1.4 : dist > far ? 0.8 : 0;
+    const mx = dx * away - dz * e.weave, mz = dz * away + dx * e.weave, ml = Math.hypot(mx, mz) || 1;
+    if (e.lookWait === 0.2) { // just looked: would going that way lose sight of the player? Then hold this spot
+      const eye = this.eye(e);
+      eye.x += (mx / ml) * 1.8; eye.z += (mz / ml) * 1.8;
+      e.hold = !this.canSee(eye, player);
+      if (e.hold) e.weave = -e.weave; // try the other side at the next look
+    }
+    if (!this.floorAhead(b, mx / ml, mz / ml, 1.8)) e.weaveWait = 0;
+    else if (!e.hold) this.steer(e, mx, mz);
+    this.facePlayer(e, player, dt);
   }
   /** Fires at where the player will be, so running in a straight line gets you hit. */
   shoot(e, player) {
@@ -238,11 +258,11 @@ export class Horde {
     from.x += Math.sin(e.facing) * 0.6; from.z += Math.cos(e.facing) * 0.6;
     const chest = { x: player.x, y: player.y + 0.9, z: player.z };
     let t = 0;
-    for (let i = 0; i < 3; i++) t = Math.min(1.6, Math.hypot(chest.x + player.vx * t - from.x, chest.y - from.y, chest.z + player.vz * t - from.z) / SHOT_SPEED);
+    for (let i = 0; i < 3; i++) t = Math.min(1.6, Math.hypot(chest.x + player.vx * t - from.x, chest.y - from.y, chest.z + player.vz * t - from.z) / SHOTS.dart.speed);
     const rise = player.grounded ? 0 : Math.max(-6, Math.min(6, player.vy * t * 0.5));
     const miss = () => (Math.random() - 0.5) * 0.05;
     const dx = chest.x + player.vx * t - from.x, dy = chest.y + rise - from.y, dz = chest.z + player.vz * t - from.z, len = Math.hypot(dx, dy, dz) || 1;
-    this.shots.push({ ...from, vx: (dx / len + miss()) * SHOT_SPEED, vy: (dy / len + miss()) * SHOT_SPEED, vz: (dz / len + miss()) * SHOT_SPEED, life: 4, damage: e.damage, burn: e.lava });
+    this.fire(e, 'dart', from, { x: dx / len + miss(), y: dy / len + miss(), z: dz / len + miss() });
     this.api.sound('spit', from);
   }
 
@@ -302,20 +322,26 @@ export class Horde {
   }
   stepShots(dt, player) {
     for (const s of this.shots) {
+      if (s.health <= 0) { s.life = 0; continue; } // shot down: gone, without bursting
       s.life -= dt;
-      const speed = Math.hypot(s.vx, s.vy, s.vz), far = speed * dt;
-      const wall = raycast(this.map.solids, s, { x: s.vx / speed, y: s.vy / speed, z: s.vz / speed }, far);
+      if (s.seek) this.home(s, dt, player);
+      if (this.hitsWall(s, dt)) {
+        s.life = 0; this.api.splash(s);
+        if (s.fuse) this.burst(s, player);
+        continue;
+      }
       s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-      if (wall) { s.life = 0; this.api.splash(s); continue; }
-      if (flat(s, player) < 0.4 + SHOT_RADIUS && s.y > player.y - SHOT_RADIUS && s.y < player.y + player.height + SHOT_RADIUS) {
+      if (s.split && (s.life <= 0 || this.passed(s, player))) { s.life = 0; this.burst(s, player); continue; }
+      const r = s.r ?? SHOTS.dart.r;
+      if (flat(s, player) < 0.4 + r && s.y > player.y - r && s.y < player.y + player.height + r) {
         s.life = 0;
         this.api.hurt(s.damage, { x: s.x - s.vx, z: s.z - s.vz }, { burn: s.burn });
       }
     }
     if (this.shots.some((s) => s.life <= 0)) this.shots = this.shots.filter((s) => s.life > 0);
   }
-  /** Closest enemy along a ray: { t, target, crit, blocked } or null. */
-  hit(o, d, far) {
+  /** Closest enemy along a ray: { t, target, crit, blocked } or null. withShots: homing shots and orbs count too. */
+  hit(o, d, far, withShots = false) {
     let best = null;
     for (const e of this.list) {
       if (!e.alive) continue;
@@ -327,7 +353,13 @@ export class Horde {
       const blocked = this.blocks(e, d);
       best = { t, target: e, blocked, crit: !blocked && (e.kind === 'shieldy' || t === top) }; // Shieldy's back is all weak spot
     }
+    if (withShots) for (const s of this.shots) {
+      if (!(s.health > 0) || s.life <= 0) continue;
+      const t = raySphere(o, d, s, s.r + 0.2); // a little generous, they're small and quick
+      if (t !== null && t < (best?.t ?? far)) best = { t, target: s, blocked: false, crit: false };
+    }
     return best;
   }
 }
+Object.assign(Horde.prototype, gunners);
 export { BLAST, FUSE };
