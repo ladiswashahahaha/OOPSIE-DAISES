@@ -43,7 +43,7 @@ const SHOTS = {
     const l = Math.hypot(mark.x, mark.z), f = { x: mark.x / l, z: mark.z / l }, at = (out, side, y) => ({ x: f.x * out + f.z * side, y, z: f.z * out - f.x * side });
     return [
       { until: 2.4, fov: 50, view: (t, k) => ({ at: at(mix(27, 22, ease(k)), mix(4, 2, k), 1.8), look: at(0, 0, mix(9, 8.6, k)) }) },
-      { until: 4, fov: 66, view: (t, k) => ({ at: at(mix(20, 21, k), -9, 1.3), look: at(5, -3, mix(3, 9, ease(k))), roll: 0.07 }) },
+      { until: 4, fov: 66, view: (t, k) => ({ at: at(mix(20, 21, k), -9, 1.9), look: at(5, -3, mix(3, 9, ease(k))), roll: 0.07 }) },
       { until: 5.6, fov: 64, view: (t, k) => ({ at: at(l + mix(3.6, 4.6, k), 1.4, mark.y + mix(0.8, 1.2, k)), look: at(0, 0, mix(8, 15, ease(k))) }) },
       { until: 6.8, fov: 60, view: (t, k) => ({ at: at(mix(24, 20, k), 3.5, mix(12, 14, k)), look: { ...boss.centre() }, roll: -0.08 }) },
     ];
@@ -54,7 +54,7 @@ const SHOTS = {
     return [
       { until: 2.7, fov: 70, view: (t, k) => ({ at: at(17, 5, 1.4), look: { x: 0, y: Math.min(40, boss.y), z: 0 }, roll: 0.06 }) },
       { until: 4.6, fov: 48, view: (t, k) => ({ at: at(mix(17, 12.5, ease(k)), 0, mix(9, 9.8, k)), look: boss.centre() }) },
-      { until: 5.6, fov: 64, view: (t, k) => ({ at: at(l + mix(3.6, 4.4, k), 1.2, mark.y + 1), look: at(0, 0, mix(6, 9, k)) }) },
+      { until: 5.6, fov: 64, view: (t, k) => ({ at: at(l + mix(3.6, 4.4, k), 1.2, mark.y + 1.8), look: at(0, 0, mix(6, 9, k)) }) },
       { until: 6.9, fov: 58, view: (t, k) => ({ at: at(mix(18, 15, k), -5, 5), look: boss.centre(), roll: 0.09 }) },
     ];
   },

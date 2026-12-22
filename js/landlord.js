@@ -5,7 +5,7 @@ import { markFor } from './entrances.js';
 import { Boss, TAU, apart, clamp, ease, flat, gap, list, mix, spot, unit } from './boss.js';
 
 const HEALTH = 5600;
-const KNEE = 420;             // damage that breaks a knee. Every time it gets up, that one is stronger
+const KNEE = 650;             // damage that breaks a knee. Every time it gets up, that one is stronger
 export const STAND = 12.5;    // from the ground to its underside
 export const HIP = { x: 5.6, y: 3.4, z: 4.8 };
 const HOME = { x: 13.5, z: 12.5 }; // where its feet like to be, from its middle
@@ -257,7 +257,7 @@ export class Landlord extends Boss {
       for (let i = 0; i < n; i++) { const a = (i / n) * TAU + off; this.shoot({ x: this.x + Math.sin(a) * 8, y: player.y + 1, z: this.z + Math.cos(a) * 8 }, { x: Math.sin(a), y: 0, z: Math.cos(a) }, 13, 7, 4); }
       this.api.sound('bloom', this);
     }
-    if (this.clock > 4) { f.most *= 1.5; f.health = f.most; this.broken = null; this.enter('stalk'); }
+    if (this.clock > 4) { for (const o of this.feet) { const more = o.most * (o === f ? 0.5 : 0.15); o.most += more; if (o !== f && o.health > 0) o.health += more; } f.health = f.most; this.broken = null; this.enter('stalk'); }
   }
   dying(dt) {
     this.ball = null; this.vent = null; this.api.shake(0.5);

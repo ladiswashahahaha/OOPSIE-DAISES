@@ -1,5 +1,5 @@
 // The regular enemies: what they are and how they think. The four that fill the air with bullets
-// think in gunners.js. No graphics in here; see enemymodels.js for their looks.
+// think in gunners.js, and the five that make you play differently in specials.js. No graphics in here; see enemymodels.js for their looks.
 // Everything they do to the player goes through `api`:
 //   hurt(amount, from, { burn, shove })   explosion(at, radius, enemy)   sound(name, at)
 // With friends, one computer does the thinking (lead) and every computer checks what hits its own player
@@ -7,6 +7,7 @@
 import { raycast, raySphere, launchVelocity } from './world.js';
 import { createPlayer, stepPlayer, pushPlayer } from './player.js';
 import { gunners, SHOTS } from './gunners.js';
+import { specials } from './specials.js';
 
 // weight: how hard it is to shove. head: a hit here counts 1.5x. half/tall: body size. flies: never touches the ground.
 export const KINDS = {
@@ -18,12 +19,19 @@ export const KINDS = {
   spinny: { name: 'Spinny McSpinface', health: 80, speed: 6.2, weight: 1.3, damage: 6, half: 0.6, tall: 1.5, head: { y: 1.65, r: 0.36 } },
   splitty: { name: 'Splitty McSplitface', health: 120, speed: 4.8, weight: 1.8, damage: 8, half: 0.7, tall: 1.9, head: null },
   seeky: { name: 'Seeky McSeekface', health: 65, speed: 6.6, weight: 1.1, damage: 10, half: 0.5, tall: 1.5, head: { y: 1.5, r: 0.38 } },
+  stompy: { name: 'Stompy McStompface', health: 130, speed: 5.2, weight: 2, damage: 18, half: 0.7, tall: 1.7, head: { y: 1.95, r: 0.4 } },
+  yoinky: { name: 'Yoinky McYoinkface', health: 125, speed: 5.4, weight: 2, damage: 22, half: 0.6, tall: 1.8, head: { y: 2, r: 0.38 } },
+  snipey: { name: 'Snipey McSnipeface', health: 55, speed: 6.4, weight: 1, damage: 32, half: 0.45, tall: 1.9, head: { y: 2.1, r: 0.4 } },
+  healy: { name: 'Healy McHealface', health: 70, speed: 7.8, weight: 0.9, damage: 0, half: 0.5, tall: 1.5, head: { y: 1.7, r: 0.38 } },
+  sneaky: { name: 'Sneaky McSneakface', health: 45, speed: 10, weight: 0.8, damage: 22, half: 0.45, tall: 1.4, head: { y: 1.5, r: 0.38 } },
 };
+const BIG = { size: 1.45, health: 2.6, damage: 1.25, speed: 0.92, weight: 2 }; // now and then a wave brings a big one
+const NEVER_BIG = new Set(['healy', 'sneaky']);
 const LAVA = { health: 1.5, damage: 1.25, speed: 1.15 }; // the Demolisher's own versions
-const TURN = { zoomy: 14, shooty: 9, shieldy: 1.7, explody: 9, floaty: 6, spinny: 7, splitty: 4, seeky: 8 }; // radians per second
+const TURN = { zoomy: 14, shooty: 9, shieldy: 1.7, explody: 9, floaty: 6, spinny: 7, splitty: 4, seeky: 8, stompy: 6, yoinky: 6, snipey: 5, healy: 9, sneaky: 12 }; // radians per second
 const FUSE = 0.7, BLAST = 5.5;
 
-const RANGED = new Set(['shooty', 'spinny', 'splitty', 'seeky']); // happy to stand still while they can see you
+const RANGED = new Set(['shooty', 'spinny', 'splitty', 'seeky', 'snipey']); // happy to stand still while they can see you
 
 const still = { forward: 0, right: 0, jump: false, slide: false, yaw: 0 };
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -37,16 +45,16 @@ let made = 0; // every enemy has its own number, so computers can agree on which
 export class Horde {
   constructor(map, nav, api) {
     this.map = map; this.nav = nav; this.api = api;
-    this.list = []; this.shots = [];
+    this.list = []; this.shots = []; this.rings = [];
     this.aimWait = 0;
     this.follows = false; // true when another computer does the thinking
   }
-  /** scale: { health, damage, speed } from waveSpec */
-  add(kind, at, scale, lava = false) {
-    const k = KINDS[kind], more = lava ? LAVA : { health: 1, damage: 1, speed: 1 };
+  /** scale: { health, damage, speed, haste } from waveSpec. haste: how much shorter it waits between attacks. */
+  add(kind, at, scale, lava = false, big = false) {
+    const k = KINDS[kind], more = lava ? LAVA : { health: 1, damage: 1, speed: 1 }, grown = big && !NEVER_BIG.has(kind) ? BIG : { size: 1, health: 1, damage: 1, speed: 1, weight: 1 };
     const e = {
-      id: ++made, kind, lava, body: { ...createPlayer(at), passesPads: false }, weight: k.weight, alive: true,
-      health: k.health * scale.health * more.health, damage: k.damage * scale.damage * more.damage, speed: k.speed * scale.speed * more.speed,
+      id: ++made, kind, lava, body: { ...createPlayer(at), passesPads: false }, weight: k.weight * grown.weight, alive: true, size: grown.size, haste: scale.haste ?? 1, extra: 0,
+      health: k.health * scale.health * more.health * grown.health, damage: k.damage * scale.damage * more.damage * grown.damage, speed: k.speed * scale.speed * more.speed * grown.speed,
       facing: Math.random() * 6.28, appear: 0.5, flash: 0, phase: Math.random() * 6,
       act: 'chase', clock: 0, wait: 0.6 + Math.random(), weave: 1, weaveWait: 0,
       sees: false, lookWait: Math.random() * 0.2, leap: null, stuck: 0, stuckAt: { x: at.x, y: at.y, z: at.z }, shotsLeft: 0,
@@ -62,8 +70,8 @@ export class Horde {
     e.leap = { x: v.x, z: v.z, time: 6 };
     e.appear = 0;
   }
-  eye(e) { return { x: e.body.x, y: e.body.y + KINDS[e.kind].tall * 0.9, z: e.body.z }; }
-  centre(e) { return { x: e.body.x, y: e.body.y + KINDS[e.kind].tall * 0.6, z: e.body.z }; }
+  eye(e) { return { x: e.body.x, y: e.body.y + KINDS[e.kind].tall * 0.9 * (e.size ?? 1), z: e.body.z }; }
+  centre(e) { return { x: e.body.x, y: e.body.y + KINDS[e.kind].tall * 0.6 * (e.size ?? 1), z: e.body.z }; }
 
   step(dt, player, floor) {
     this.lead(dt, [{ body: player, way: 0 }], floor);
@@ -112,17 +120,17 @@ export class Horde {
     }
     this.spread(dt);
   }
-  /** What touches this player: Zoomy's bite and Shieldy's bash. */
+  /** What touches this player: a bite, a stab, a bash, or a Stompy on your head. */
   harm(player) {
     for (const e of this.list) {
       if (!e.alive || e.appear > 0) continue;
-      if (e.act === 'pounce') this.bite(e, player);
+      if (e.act === 'pounce' || e.act === 'stomp') this.bite(e, player);
       else if (e.act !== 'bash') e.got = false;
       else if (e.clock >= 0.5 && !e.got) {
         e.got = true;
         const dx = player.x - e.body.x, dz = player.z - e.body.z, dist = Math.hypot(dx, dz);
         const ahead = (dx * Math.sin(e.facing) + dz * Math.cos(e.facing)) / (dist || 1);
-        if (dist < 3.6 && Math.abs(player.y - e.body.y) < 2.2 && ahead > 0.5) this.api.hurt(e.damage, e.body, { burn: e.lava, shove: 15 });
+        if (dist < 3.6 * (e.size ?? 1) && Math.abs(player.y - e.body.y) < 2.2 && ahead > 0.5) this.api.hurt(e.damage, e.body, { burn: e.lava, shove: 15 });
       }
     }
   }
@@ -172,7 +180,7 @@ export class Horde {
   look(e, dt, player) {
     e.lookWait -= dt;
     if (e.lookWait <= 0) { e.lookWait = 0.2; e.sees = this.canSee(this.eye(e), player); }
-    e.wait -= dt; e.clock += dt;
+    e.wait -= dt * (e.haste ?? 1); e.clock += dt;
   }
   think(e, dt, player) {
     const b = e.body, dist = flat(b, player), rise = player.y - b.y;
@@ -213,18 +221,7 @@ export class Horde {
     const b = e.body;
     e.weaveWait -= dt;
     if (e.weaveWait <= 0) { e.weaveWait = 0.18 + Math.random() * 0.4; e.weave = (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.8); }
-    if (e.act === 'crouch') { // a blink of warning before it jumps at you
-      this.facePlayer(e, player, dt);
-      if (e.clock < 0.24) { this.steer(e, -b.vx, -b.vz, 0.5); return; } // skids to a stop
-      const lead = 0.25, dx = player.x + player.vx * lead - b.x, dz = player.z + player.vz * lead - b.z, len = Math.hypot(dx, dz) || 1;
-      const safe = this.floorAlong(b, dx / len, dz / len, 12);
-      e.careful = !safe;
-      const pace = safe ? Math.min(19, len / 0.4) : Math.min(12, dist / 0.55); // near an edge it lands on you, not past you
-      pushPlayer(b, (dx / len) * pace - b.vx, 5.5 + Math.max(0, Math.min(4, rise * 2)), (dz / len) * pace - b.vz);
-      e.act = 'pounce'; e.wait = 0.9 + Math.random() * 0.5;
-      this.api.sound('zoom', b);
-      return;
-    }
+    if (e.act === 'crouch') { if (this.spring(e, dt, player, dist, rise, 0.24)) e.wait = 0.9 + Math.random() * 0.5; return; }
     if (dist < 7 && Math.abs(rise) < 3 && e.wait <= 0 && e.sees && this.nav.ground(player.x, player.z, player.y) > b.y - 3) { e.act = 'crouch'; e.clock = 0; return; }
     const way = this.chase(e, player, dist, rise), len = Math.hypot(way.x, way.z) || 1;
     let dx = way.x / len, dz = way.z / len;
@@ -239,8 +236,22 @@ export class Horde {
     }
     this.go(e, { x: dx, z: dz, slow: way.slow }, dt);
   }
+  /** A blink of warning, then it jumps at you. Returns whether it has jumped. */
+  spring(e, dt, player, dist, rise, warning) {
+    const b = e.body;
+    this.facePlayer(e, player, dt);
+    if (e.clock < warning) { this.steer(e, -b.vx, -b.vz, 0.5); return false; } // skids to a stop
+    const lead = 0.25, dx = player.x + player.vx * lead - b.x, dz = player.z + player.vz * lead - b.z, len = Math.hypot(dx, dz) || 1;
+    const safe = this.floorAlong(b, dx / len, dz / len, 12);
+    e.careful = !safe;
+    const pace = safe ? Math.min(19, len / 0.4) : Math.min(12, dist / 0.55); // near an edge it lands on you, not past you
+    pushPlayer(b, (dx / len) * pace - b.vx, 5.5 + Math.max(0, Math.min(4, rise * 2)), (dz / len) * pace - b.vz);
+    e.act = 'pounce';
+    this.api.sound('zoom', b);
+    return true;
+  }
   bite(e, player) {
-    if (e.got || !this.touching(e.body, player, 1.15)) return;
+    if (e.got || !this.touching(e.body, player, 1.15 * (e.size ?? 1))) return;
     e.got = true;
     this.api.hurt(e.damage, e.body, { burn: e.lava });
     this.api.sound('bite', e.body);
@@ -350,6 +361,7 @@ export class Horde {
     }
   }
   stepShots(dt, player) {
+    if (this.rings.length) this.stepRings(dt, player);
     for (const s of this.shots) {
       if (s.health <= 0) { s.life = 0; this.api.spent?.(s); continue; } // shot down: gone, without bursting
       s.life -= dt;
@@ -365,7 +377,7 @@ export class Horde {
       const r = s.r ?? SHOTS.dart.r;
       if (flat(s, player) < 0.4 + r && s.y > player.y - r && s.y < player.y + player.height + r) {
         s.life = 0; this.api.spent?.(s);
-        this.api.hurt(s.damage, { x: s.x - s.vx, z: s.z - s.vz }, { burn: s.burn });
+        this.api.hurt(s.damage, { x: s.x - s.vx, z: s.z - s.vz }, { burn: s.burn, shove: s.shove }); // a hook shoves the wrong way: towards whoever threw it
       }
     }
     if (this.shots.some((s) => s.life <= 0)) this.shots = this.shots.filter((s) => s.life > 0);
@@ -375,9 +387,9 @@ export class Horde {
     let best = null;
     for (const e of this.list) {
       if (!e.alive) continue;
-      const { half, tall, head } = KINDS[e.kind], b = e.body;
+      const { head } = KINDS[e.kind], b = e.body, size = e.size ?? 1, half = KINDS[e.kind].half * size, tall = KINDS[e.kind].tall * size;
       const box = raycast([{ x0: b.x - half, x1: b.x + half, y0: b.y, y1: b.y + tall, z0: b.z - half, z1: b.z + half, ramp: null }], o, d, far);
-      const top = head && raySphere(o, d, { x: b.x, y: b.y + head.y, z: b.z }, head.r);
+      const top = head && raySphere(o, d, { x: b.x, y: b.y + head.y * size, z: b.z }, head.r * size);
       const t = Math.min(box?.t ?? Infinity, top ?? Infinity);
       if (t >= (best?.t ?? far)) continue;
       const blocked = this.blocks(e, d);
@@ -391,5 +403,5 @@ export class Horde {
     return best;
   }
 }
-Object.assign(Horde.prototype, gunners);
+Object.assign(Horde.prototype, gunners, specials);
 export { BLAST, FUSE };

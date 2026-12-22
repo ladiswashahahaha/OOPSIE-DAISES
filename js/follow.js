@@ -40,6 +40,7 @@ export class Follow {
     if (!t.body) { if (battle.boss) { battle.boss.flash = 0.1; this.send({ k: 'hurt', part: battle.boss.nameOf(t), n: amount }); } return false; }
     if (!t.alive) return false;
     this.send({ k: 'hurt', id: t.id, n: r3(amount) });
+    if (battle.horde.guarded(t)) amount = Math.min(amount, Math.max(0, t.health - 1)); // a Healy won't let it die
     t.flash = 0.12; t.health -= amount;
     (t.owed ??= []).push([this.coop.clock() + TRUST + this.behind, amount]);
     if (t.health > 0) return false;
@@ -104,7 +105,7 @@ export class Follow {
       let e = known.get(id);
       if (!e) {
         if (b && !rows.has(id)) continue; // about to go: its end is in the news
-        e = battle.horde.add(kindOf(row), { x: row[3], y: row[4], z: row[5] }, ONE, !!row[2]);
+        e = battle.horde.add(kindOf(row), { x: row[3], y: row[4], z: row[5] }, ONE, !!(row[2] & 1), !!(row[2] & 2));
         battle.horde.list.pop();
         Object.assign(e, { id, maxHealth: row[10] });
         known.set(id, e);

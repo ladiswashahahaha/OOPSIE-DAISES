@@ -218,6 +218,12 @@ export const RECIPES = {
     k.growl(0, 42, 165, 0.9, 0.1, { cut: 600, cutTo: 2600, rough: 36, depth: 0.7, attack: 0.65 });
     for (let t = 0, gap = 0.12; t < 0.68; t += gap, gap = Math.max(0.028, gap * 0.82)) k.clack(t, 1100, 0.35 + t * 0.5);
   }, { drive: 3.5, takes: 2 }),
+  aimed: sound(0.45, -14, (k) => { k.clack(0, 1900, 1.2); k.metal(0, 640, 0.5, 0.35); k.growl(0.02, 210, 330, 0.6, 0.06, { cut: 2600, rough: 70, depth: 0.8, attack: 0.02, hold: 0.22 }); }, { drive: 4, takes: 2, wander: 0 }), // the laser has stopped moving: now
+  slug: sound(1.1, -11, (k) => { k.crack(0, 2, 0.04); k.hiss(0, 'lowpass', 5200, 260, 2.4, 0.3); k.thump(0, 170, 32, 2.6, 0.35); k.metal(0, 210, 0.5, 0.6); }, { drive: 5, takes: 2, room: 0.34 }),
+  hook: sound(0.8, -14, (k) => { k.crack(0, 1.2, 0.03); k.thump(0, 140, 45, 1.8, 0.18); k.whoosh(0, 380, 1500, 1, 0.08, 0.3); for (let i = 0; i < 9; i++) k.clack(0.04 + i * 0.045, 700 + (i % 3) * 130, 0.45); }, { drive: 4, takes: 2 }), // and the chain after it
+  quake: sound(1.4, -10, (k) => { k.crack(0, 1.6, 0.05); k.hiss(0, 'lowpass', 2400, 110, 2.6, 0.6, { over: 0.3 }); k.thump(0, 105, 25, 3, 0.7); for (let i = 0; i < 7; i++) k.hiss(some(0.08, 0.6), 'bandpass', some(300, 1300), 260, some(0.2, 0.5), 0.07); }, { drive: 4.5, takes: 2, room: 0.3 }),
+  mend: sound(0.7, -21, (k) => { k.growl(0, 72, 118, 0.8, 0.15, { cut: 900, cutTo: 2300, rough: 23, depth: 0.7, attack: 0.18, hold: 0.12 }); k.clack(0, 620, 0.5); k.wet(0.1, 0.5, 0.3, 5); }, { drive: 3, takes: 2 }),
+  hiss: sound(0.6, -13, (k) => { k.hiss(0, 'bandpass', 3400, 1700, 1.8, 0.1, { q: 1.2, attack: 0.05, hold: 0.28 }); k.growl(0, 88, 140, 0.7, 0.1, { cut: 1200, rough: 34, attack: 0.05, hold: 0.25 }); k.clack(0, 1300, 0.8); }, { drive: 4, takes: 2, wander: 0.05 }), // it is right next to you
   lock: sound(0.55, -20, (k) => { for (let i = 0; i < 3; i++) { k.clack(i * 0.17, 1500, 1); k.tone(i * 0.17, 'square', 185, 185, 0.4, 0.02, { hold: 0.05 }); } }, { drive: 3.5, takes: 2 }),
   launch: sound(0.6, -17, (k) => { k.crack(0, 1, 0.03); k.thump(0, 150, 45, 1.6, 0.16); k.hiss(0, 'bandpass', 500, 2300, 1.4, 0.32, { attack: 0.03, q: 0.9 }); k.growl(0.01, 80, 130, 0.4, 0.25, { cut: 1500, rough: 49 }); }, { drive: 4, takes: 3, wander: 0.05 }),
   gulp: sound(1, -17, (k) => { k.voice(0, 46, 74, 0.8, 0.12, { mouth: [260, 520, 1100], shut: 1.5, rough: 17, attack: 0.5, hold: 0.15 }); k.wet(0.05, 0.7, 0.65, 11); }, { drive: 3.5, takes: 2 }),

@@ -27,7 +27,7 @@ export function buildObservatory() {
     b.box(0, 40, 9, 7, 2, 3, 'plate'); b.box(0, 40, 4, 4, -5, 2, 'rock');
     b.pad([0, 0, 28.3], [0, 3, 40]); b.pad([0, 3, 42], [0, 0, 24]);
     for (const [x, y, z] of [[-13, 0, 28], [5, 0, 23], [13, 0, 22], [22, high, 24], [0, 3, 39.5]]) b.spot(x, y, z);
-    const [sx, sz] = b.point(4, 27.5);
+    const [sx, sz] = b.point(2, 27.5);
     map.spawns.push({ x: sx, y: 0, z: sz, yaw: Math.atan2(sx, sz) });
   }
   // Broken arches, hanging in the storm all around.

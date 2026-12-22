@@ -86,6 +86,7 @@ export class Overseer extends Boss {
     if (!this.lenses.some((l) => l.health > 0)) { this.enter('blind'); return; }
     if (!this.enraged && this.health < this.maxHealth * 0.45) { this.enraged = true; this.enter('rage'); return; }
     if ((this.crowd ?? [player]).some((p) => flat(p, this) < 9) && this.lastMove !== 'blink') { this.lastMove = 'blink'; this.enter('blink'); return; } // keep your distance
+    if (this.blocked(this, player) && !['storm', 'blink'].includes(this.lastMove)) { this.lastMove = Math.random() < 0.6 ? 'storm' : 'blink'; this.enter(this.lastMove); return; } // a pillar is for catching your breath, not for staying behind
     this.choose(['petals', 'petals', 'spiral', 'spin', 'spin', 'stare', 'storm', 'blink']);
   }
   rage(dt, player) {
@@ -173,8 +174,8 @@ export class Overseer extends Boss {
     if (this.clock < 0.35) { this.lid = clamp(1 - this.clock / 0.25, 0, 1); return; }
     if (this.at(0, 0.35)) {
       this.api.sound('blink', this); this.api.burst(this, 30, 14, 2); this.hidden = true;
-      let best = this, d = -1;
-      for (let i = 0; i < 6; i++) { const a = Math.random() * TAU, r = Math.random() * RANGE, p = { x: Math.cos(a) * r, z: Math.sin(a) * r }, far = Math.min(flat(p, player), 20) + Math.min(flat(p, this), 12); if (far > d) { best = p; d = far; } }
+      let best = this, d = -99;
+      for (let i = 0; i < 6; i++) { const a = Math.random() * TAU, r = Math.random() * RANGE, p = { x: Math.cos(a) * r, z: Math.sin(a) * r }, far = Math.min(flat(p, player), 20) + Math.min(flat(p, this), 12) - (this.blocked({ ...p, y: footing.y + 6 }, player) ? 20 : 0); if (far > d) { best = p; d = far; } }
       this.next = { x: best.x, y: footing.y + 6, z: best.z };
       this.api.burst(this.next, 14, 9, 1.4); this.api.sound('charge', this.next);
     }
@@ -214,6 +215,8 @@ export class Overseer extends Boss {
   }
 
   // ---------- What hits this player ----------
+  /** Is there something between this place and somebody's chest? */
+  blocked(from, player) { const x = player.x - from.x, y = player.y + 0.9 - from.y, z = player.z - from.z, d = Math.hypot(x, y, z); return this.reach(from, unit(x, y, z), d) < d; }
   /** How far a beam goes before something solid stops it. */
   reach(from, dir, most) { return raycast(this.map.solids, from, dir, most)?.t ?? most; }
   carry(dt, player) {
