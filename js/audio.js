@@ -39,6 +39,54 @@ function hiss(cutoff, length, gain, type = 'lowpass') {
   s.start(0, Math.random() * 0.3); s.stop(ctx.currentTime + length);
 }
 
+// ---------- The parry ----------
+// Tones that start on a clean chime sound like a doorbell. Struck metal is a hard crack first, then
+// overtones that don't line up with each other, the high ones dying first, in a big stone room.
+const METAL = [[1, 0.55, 0.6], [1.013, 0.4, 0.55], [2.76, 1, 0.5], [2.81, 0.7, 0.45], [5.4, 0.9, 0.3], [5.52, 0.5, 0.26], [8.93, 0.7, 0.16], [13.3, 0.4, 0.08]]; // pitch, loudness, seconds
+let room = null;
+function buildRoom() {
+  const length = Math.round(ctx.sampleRate * 0.9), echo = ctx.createBuffer(2, length, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const data = echo.getChannelData(c);
+    let soft = 0;
+    for (let i = 0; i < length; i++) { const k = i / length; soft += (Math.random() * 2 - 1 - soft) * (0.6 - 0.5 * k); data[i] = soft * (1 - k) ** 3; } // gets duller as it fades
+  }
+  room = ctx.createConvolver();
+  room.buffer = echo;
+  room.connect(master);
+}
+/** A sound source with its own volume curve: up in a blink, then fading away. */
+function strike(source, to, start, gain, length, attack = 0.001) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, start);
+  g.gain.linearRampToValueAtTime(gain, start + attack);
+  g.gain.setTargetAtTime(0, start + attack, length / 4);
+  source.connect(g).connect(to);
+  source.start(start); source.stop(start + attack + length * 2);
+}
+function parried(strength) {
+  if (!room) buildRoom();
+  const now = ctx.currentTime, out = ctx.createGain(), dirt = ctx.createWaveShaper(), send = ctx.createGain();
+  out.gain.value = 0.62 * strength * loudness;
+  dirt.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.4) / Math.tanh(2.4)); // drives everything a little, so it bites
+  send.gain.value = 0.3;
+  out.connect(dirt).connect(master);
+  dirt.connect(send).connect(room);
+  const osc = (type, from, to = from, over = 0) => { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(from, now); if (over) o.frequency.exponentialRampToValueAtTime(to, now + over); return o; };
+  const hissing = (type, cutoff, q = 0.7) => { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(); s.buffer = noise; s.loop = true; f.type = type; f.frequency.value = cutoff; f.Q.value = q; s.connect(f); return { source: s, filter: f, start: (t) => s.start(t, Math.random() * 0.5), stop: (t) => s.stop(t), connect: (n) => f.connect(n) }; };
+  strike(hissing('highpass', 2200), out, now, 2.6, 0.045, 0.0004);              // the crack
+  strike(hissing('bandpass', 1100, 0.9), out, now, 1.6, 0.1);          // and its body
+  const pitch = 520 * (0.97 + Math.random() * 0.06);                   // never quite the same twice
+  for (const [ratio, loud, length] of METAL) strike(osc('sine', pitch * ratio * 1.03, pitch * ratio, 0.03), out, now, loud * 0.42, length * (0.4 + 0.6 * strength));
+  if (strength < 1) return;
+  const low = ctx.createGain();                                        // kept apart, or it would drown the metal
+  low.gain.value = loudness; low.connect(master);
+  strike(osc('sine', 230, 48, 0.09), low, now, 0.6, 0.26, 0.002);      // the weight behind it
+  const launch = hissing('bandpass', 500, 1.1);                        // and off it goes when the pause ends
+  launch.filter.frequency.setValueAtTime(500, now + 0.2); launch.filter.frequency.exponentialRampToValueAtTime(3800, now + 0.36);
+  strike(launch, out, now + 0.2, 0.22, 0.22, 0.07);
+}
+
 const SOUNDS = {
   rifle: () => { tone('square', 210 + Math.random() * 30, 55, 0.08, 0.28); hiss(4200, 0.07, 0.5); hiss(700, 0.12, 0.4); },
   shotgun: () => {
@@ -49,10 +97,8 @@ const SOUNDS = {
   air: () => { tone('sine', 340, 45, 0.3, 0.7); hiss(1500, 0.38, 0.9, 'bandpass'); hiss(5000, 0.15, 0.3, 'highpass'); },
   swing: () => { hiss(1100, 0.13, 0.55, 'bandpass'); tone('sine', 210, 90, 0.1, 0.2); },
   punch: () => { hiss(900, 0.14, 1.2); tone('sine', 170, 38, 0.2, 1.1); tone('square', 120, 45, 0.08, 0.4); },
-  parry: () => { // a bright ring over a heavy thump
-    hiss(5200, 0.09, 0.9, 'highpass'); tone('sine', 140, 40, 0.3, 1);
-    for (const [f, g] of [[1318, 0.4], [1976, 0.3], [2637, 0.2], [3322, 0.12]]) tone('triangle', f, f * 0.985, 0.7, g);
-  },
+  parry: () => parried(1),
+  parryMore: () => parried(0.35), // the rest of a burst: the same metal, further back
   shoved: () => tone('sine', 180, 90, 0.18, 0.5),
   empty: () => tone('square', 900, 700, 0.03, 0.08),
   reload: () => { tone('triangle', 300, 620, 0.09, 0.25); },
