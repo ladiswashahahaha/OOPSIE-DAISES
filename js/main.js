@@ -191,7 +191,7 @@ const arsenal = new Arsenal({
     if (gun === g.slot) reloadTime = 0;
   },
   streak: (a, b, colour) => effects.tracer(new THREE.Vector3(a.x, a.y, a.z), new THREE.Vector3(b.x, b.y, b.z), colour),
-  nuke: goNuclear, scorch(at) { if (foes !== battle) return false; battle.scorch(at); return true; },
+  nuke(at, left) { goNuclear(at, left); if (!left) earned(closet.add('nukes')); }, scorch(at) { if (foes !== battle) return false; battle.scorch(at); return true; },
   landed(g, at, hit) { if (g.pop && ++podCount % g.pop.every === 0) popPod(new THREE.Vector3(at.x, at.y, at.z), g.pop, hit); },
 });
 const arsenalView = new ArsenalView(scene), nukeView = new NukeView(scene), loaded = []; // loaded: the weapons that were last filled up
@@ -276,10 +276,11 @@ const versus = coop.game.versus = new Versus({
   fell(f, killer) {
     if (f !== versus.you) { effects.burst({ x: f.body.x, y: f.body.y + 1, z: f.body.z }, [...GORE, TEAMS[f.team].petal, TEAMS[f.team].petal], 46, 10, 1.8); battle.game.play('pop', f.body); }
     if (killer !== versus.you || f === versus.you) return;
-    gadgets.killed(); play('pop');
+    gadgets.killed(); play('pop'); earned(closet.add('duels'));
     $('hitmark').animate([{ opacity: 1, transform: 'scale(1.7)' }, { opacity: 0, transform: 'scale(.8)' }], 320);
   },
   show(by, name, args) { battle.by = by; try { battle.acts[name](...args); } finally { battle.by = 0; } },
+  scored: () => earned(closet.add('rounds')),
   title: showTitle, announce: (text) => announce(text), sound: (name) => play(name),
 });
 const lobby = new Lobby(coop, {
@@ -540,6 +541,7 @@ function startVersus(invite = null) {
 }
 function matchOver(score) {
   const { team } = versus.you, won = score[team] > score[1 - team], { kills } = versus;
+  if (won) { earned(closet.add('wins')); if (!score[1 - team]) earned(closet.add('flawless')); }
   leaveRun(won ? `You won, ${score[team]} to ${score[1 - team]}` : `You lost, ${score[team]} to ${score[1 - team]}`, `${kills} ${kills === 1 ? 'player' : 'players'} uprooted by you. ${won ? `The ${TEAMS[team].name} are in full bloom.` : 'Dust off your petals and try again.'}`);
 }
 const begin = {
@@ -1011,6 +1013,7 @@ function landPunch() {
   const { punch } = build.stats, damage = PUNCH.damage * punch.damage, shove = PUNCH.shove * punch.shove;
   const hits = punchHits(foes, map.solids, from, aim, punch.reach);
   if (!hits.length) return false;
+  earned(closet.add('punches'));
   for (const { target, at, dir, boss } of hits) {
     effects.burst(at, ['#ffffff', '#ffd23f'], 8, 8, 0.9);
     if (boss) { hurtTarget(target, damage, false, at); continue; }

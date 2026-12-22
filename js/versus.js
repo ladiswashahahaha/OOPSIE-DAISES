@@ -258,6 +258,7 @@ const HAPPENS = {
     const points = `${score[0]} : ${score[1]}`, final = this.done;
     this.game.title(team === null ? 'NOBODY LEFT' : `${TEAMS[team].name.toUpperCase()} WIN${final ? '!' : ''}`, team === null ? 'Nobody gets the point' : final ? `The match, ${points}` : this.round % RULES.garden === 0 ? `${points}. Off to The Garden` : points);
     this.game.sound(final ? 'allDone' : 'clear');
+    if (team !== null && team === this.you.team && this.playing) this.game.scored?.();
   },
   garden() {
     this.phase = 'garden'; this.clock = 0; this.back = new Set(); this.away = [...this.players.keys()].filter((id) => id < FIRST_BOT);
