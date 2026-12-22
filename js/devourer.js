@@ -236,7 +236,7 @@ export class Devourer {
   crush(player, from) {
     this.touchWait = 0.9;
     this.api.hurt(TOUCH.head * this.power, from, { shove: 9 });
-    player.vy = Math.max(player.vy, 15);
+    player.vy = Math.max(player.vy, 15); player.flight = null;
     Object.assign(player, { grounded: false, jumped: true, support: null });
   }
   eat(s, forever = false) {
