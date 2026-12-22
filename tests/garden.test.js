@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ALL, BODY, EQUIPMENT, MODS, Build, offer } from '../js/upgrades.js';
 import { Gadgets } from '../js/gadgets.js';
 import { GUNS } from '../js/guns.js';
-import { waveSpec } from '../js/waves.js';
+import { waveSpec, BOSS_EVERY, GARDEN_EVERY } from '../js/waves.js';
 import { TUNING, createPlayer, stepPlayer } from '../js/player.js';
 import { GRAVITY } from '../js/world.js';
 import { Horde } from '../js/enemies.js';
@@ -65,22 +65,25 @@ test('the guns keep their own rules: no hovering with the rifle or the shotgun',
   assert.equal(guns[2].damage, undefined);
 });
 
-test('random picks roughly keep up with the enemies, and never run away from them', () => {
+test('random picks fall slowly behind the enemies, and never run away from them', () => {
   const rng = makeRng('balance'), power = {};
   for (let run = 0; run < 60; run++) {
     const b = new Build();
     for (let wave = 1; wave <= 30; wave++) {
-      for (const list of Object.values(offer(b, () => rng.next()))) b.take(rng.pick(list).id);
+      if (wave % GARDEN_EVERY === 0) for (const list of Object.values(offer(b, () => rng.next()))) b.take(rng.pick(list).id);
       const [r, s] = b.stats.guns;
       const more = Math.max(r.damage / r.delay / (GUNS[0].damage / GUNS[0].delay), (s.damage * s.pellets) / (GUNS[1].damage * GUNS[1].pellets));
       (power[wave] ??= []).push(more / waveSpec(wave + 1).health);
     }
   }
+  // Two waves per Garden visit is a wanted nerf: late waves are meant to outgrow you.
   for (const [wave, list] of Object.entries(power)) {
     const mean = list.reduce((a, v) => a + v, 0) / list.length;
-    assert.ok(mean > 0.6 && mean < 1.35, `after wave ${wave} guns are ${mean.toFixed(2)} times as strong against enemies as at the start`);
+    assert.ok(mean > 0.5 && mean < 1.35, `after wave ${wave} guns are ${mean.toFixed(2)} times as strong against enemies as at the start`);
   }
 });
+
+test('the Garden follows every boss', () => assert.equal(BOSS_EVERY % GARDEN_EVERY, 0));
 
 test('Leaf Wings: a fresh press flaps once per level, holding the key does not', () => {
   const flaps = (airJumps, press) => {
