@@ -76,6 +76,7 @@ export class Lead {
       else if (m.k === 'punt' && e) battle.punted(e, vector(m.d, 1));
       else if (m.k === 'chill' && e) this.gadgets.chill(e, number(m.n, 10));
       else if (m.k === 'mark' && e) this.gadgets.mark(e, number(m.n, 1));
+      else if (m.k === 'scorch') battle.scorch(vector(m.at, 1e4));
       else if (m.k === 'air') battle.airBlast(vector(m.from, 1e4), vector(m.aim, 1));
       else if (m.k === 'blade') battle.boss?.stoppedByFriend?.();
       else if (m.k === 'bat') { const { body } = this.coop.members.get(from) ?? {}; if (body) battle.boss?.bat?.(body); }

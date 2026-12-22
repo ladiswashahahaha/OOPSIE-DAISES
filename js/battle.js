@@ -2,6 +2,7 @@
 // main.js owns the player and passes in `game`, the few things a battle needs from it.
 // With friends there is a `link` to the other computers. The host's (lead.js) runs the fight and tells the rest
 // what it does; the others (follow.js) act that out, and tell the host what they hit.
+import { Fallout } from './fallout.js';
 import { Horde, BLAST } from './enemies.js';
 import { HordeView, SHOT_COLOURS } from './enemymodels.js';
 import { Demolisher } from './demolisher.js';
@@ -57,6 +58,7 @@ export class Battle {
     for (const kind of ['demolisher', 'devourer']) traceable(this.bossViews[kind]); // not The Oopsie: he is meant to vanish
     this.on = false; this.horde = null; this.boss = null; this.returned = new Returned();
     this.dream = new Nightmare(this, game); this.dreamView = new NightmareView(scene);
+    this.fallout = new Fallout(this);
     this.scene = new Cutscene(); this.entrances = new Entrances(this, game, BOSSES);
     this.link = null;    // to the other computers, when playing with friends
     this.by = 0;         // whose doing it is, while showing something a friend did
@@ -157,7 +159,7 @@ export class Battle {
     this.arrive(map);
   }
   stop() {
-    this.on = false; this.phase = null; this.horde = null; this.boss = null; this.queue = [];
+    this.on = false; this.phase = null; this.horde = null; this.boss = null; this.queue = []; this.fallout.clear();
     this.view.clear(); for (const v of Object.values(this.bossViews)) v.update(null, 0, 0);
     this.returned.list = []; this.effects.showReturned([]);
     this.dream.clear(); this.dreamView.clear(); this.scene.clear(); this.entrances.met = null;
@@ -173,7 +175,7 @@ export class Battle {
     this.nav = map.nav ??= new Nav(map);
     this.horde = new Horde(map, this.nav, this.api);
     this.horde.follows = !!this.link?.guest;
-    this.boss = null; this.queue = []; this.returned.list = [];
+    this.boss = null; this.queue = []; this.fallout.clear(); this.returned.list = [];
     const p = this.game.player();
     this.footing = { x: p.x, y: p.y, z: p.z };
     this.nav.aimAt(this.nav.locate(p.x, p.y, p.z, 5));
@@ -234,6 +236,7 @@ export class Battle {
       this.link.step(dt); this.returned.step(dt, this, this.map.solids, (shot, hit) => this.landReturned(shot, hit)); this.each(() => this.own(dt, yours));
       return;
     }
+    this.fallout.step(dt);
     this.timer -= dt;
     if (this.phase === 'calm' && this.link?.waiting) this.timer = Math.max(this.timer, 2.5);
     if (this.phase === 'calm' && !this.link && this.scene.holds) this.timer = Math.max(this.timer, 1.5); // nothing starts behind a scene's back
@@ -251,7 +254,7 @@ export class Battle {
         const spot = this.pickSpot();
         if (spot) { this.horde.add(this.queue.shift(), spot, this.spec); this.arriveAt(spot); }
       }
-      if (!this.left) this.waveDone();
+      if (!this.left && !this.fallout.fires.length) this.waveDone(); // nobody goes home before the smoke clears
     }
     this.returned.step(dt, this, this.map.solids, (shot, hit) => this.landReturned(shot, hit));
     const team = this.team.length ? this.team : [this.solo];
@@ -309,6 +312,8 @@ export class Battle {
       pushPlayer(p, dx * push, Math.abs(dy) * push + 4, dz * push);
     }
   }
+  /** A nuclear bomb went off. */
+  scorch(at) { this.fallout.drop(at); }
   kill(e, sunk = false) {
     if (!e.alive) return;
     e.alive = false;
