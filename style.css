@@ -152,6 +152,8 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 #t-wardrobe small { margin-left: 8px; padding: 0 7px; font: 17px/1.2 var(--funny); background: var(--scarf); color: #fff; vertical-align: middle; }
 #racks { display: flex; gap: 6px; margin-bottom: 8px; } #racks button { flex: 1; white-space: nowrap; padding: 1px 4px; font-size: 22px; font-weight: 700; line-height: 1.15; } #racks small { margin-left: 8px; font: 17px/1 var(--hud); opacity: .75; }
 #racks [aria-pressed="true"] { --key: url("assets/ui-key-yolk.png"); color: var(--ink); } #racks .new::after { content: "new"; margin-left: 8px; padding: 0 6px; font: 17px/1.2 var(--funny); background: var(--scarf); color: #fff; }
+#outfitpages { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 6px; font: 18px/1 var(--hud); } #outfitpages[hidden] { display: none; }
+#outfitpages button { padding: 0 16px; font-size: 18px; line-height: 1.2; } #outfitpages .new { --key: url("assets/ui-key-red.png"); color: #fff; }
 #outfits { gap: 6px; } #outfits canvas { aspect-ratio: 100 / 46; border-width: 4px; } #outfits b { white-space: nowrap; overflow: hidden; }
 #outfits .locked canvas { filter: grayscale(.7) brightness(.8); } #outfits .secret canvas, .secret #outfitpicture { filter: brightness(0); }
 #outfits button.on:not(:hover) { --key: url("assets/ui-key-leaf.png"); color: var(--ink); } #outfits button.on small { color: inherit; } #outfits button[aria-pressed="true"] { outline: 3px solid var(--yolk); outline-offset: -2px; }
