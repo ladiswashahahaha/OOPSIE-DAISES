@@ -83,7 +83,7 @@ input[type=range] { display: block; width: 100%; margin-top: 4px; accent-color: 
 #health.low { animation: blink .4s steps(2) infinite; } @keyframes blink { 50% { opacity: .5; } }
 #health b { position: relative; font-weight: 400; font-size: 24px; line-height: 32px; padding-left: 8px; }
 #ammo { font-size: 46px; line-height: 1; } #ammo small { font-size: 23px; }
-#guns { list-style: none; padding: 0; margin-top: 8px; } #guns li { color: #b9b4c8; } #guns li.on { color: var(--blue); }
+#guns { list-style: none; padding: 0; margin-top: 8px; } #guns li { color: #b9b4c8; } #punchkey { color: #b9b4c8; } #guns li.on { color: var(--blue); }
 #crosshair { --gap: 6px; position: absolute; left: 50%; top: 50%; }
 #crosshair i { position: absolute; width: 3px; height: 9px; margin: -4.5px -1.5px; background: #fff; box-shadow: 0 0 0 1px #000; }
 #crosshair i:nth-child(1) { transform: translateY(calc(-1 * var(--gap) - 4px)); }

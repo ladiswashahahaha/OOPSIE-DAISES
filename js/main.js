@@ -19,6 +19,7 @@ import { Bestiary, ENTRIES, GOALS } from './bestiary.js';
 import { Progress } from './progress.js';
 import { Controls, makeTabs } from './menu.js';
 import { actionFor } from './keybinds.js';
+import { Fist, punchHits, PUNCH, PARRY } from './punch.js';
 import { play, wakeAudio, setVolume } from './audio.js';
 
 checkForUpdate();
@@ -74,6 +75,7 @@ const battle = new Battle(scene, art.tiles, effects, {
   play: (name, at) => play(name, at && at !== player ? Math.min(1, 14 / (6 + Math.hypot(at.x - player.x, at.z - player.z))) : 1),
   announce: (text) => announce(text),
   title: showTitle,
+  struck: (...a) => hurtTarget(...a),
   fade(on) { $('fade').classList.toggle('on', on); },
   defeated,
   enter(next) { enterMap(next); placePlayer(); battle.arrive(next); },
@@ -148,6 +150,9 @@ let gun = 0, reloadTime = 0, reloadRounds = 0, swapTime = 0;
 let recoil = 0, stepSmooth = 0, bob = 0, tilt = 0, eye = 1.6;
 const ammo = GUNS.map((g) => g.clip);
 const fireWait = GUNS.map(() => 0); // each gun waits for its own next shot, so swapping never slows you down
+const fist = new Fist();
+let freeze = 0, parryFlash = 0; // seconds the game still holds, and how long it has shown the impact frame
+const spark = new THREE.Vector3();
 const keys = new Set();
 let firing = false, firePressed = false;
 
@@ -215,6 +220,7 @@ if (best > BOSS_EVERY && !progress.unlocked('demolisher')) progress.add('demolis
 function spawn() {
   placePlayer();
   health = 100; burning = 0;
+  fist.reset(); freeze = 0;
 }
 function placePlayer() {
   const at = map.spawns[Math.floor(Math.random() * map.spawns.length)];
@@ -264,6 +270,7 @@ function showKeys() {
   // Runs once while `controls` is still being made, before there is anything to show.
   queueMicrotask(() => {
     GUNS.forEach((g, i) => { $('guns').children[i].textContent = `${controls.binds[`gun${i + 1}`].some(Boolean) ? controls.keyFor(`gun${i + 1}`) : ''}  ${g.name}`; });
+    $('punchkey').textContent = `${controls.binds.punch.some(Boolean) ? controls.keyFor('punch') : ''}  Punch / parry`;
     $('newmapkey').textContent = controls.keyFor('newmap');
   });
 }
@@ -276,6 +283,7 @@ function press(code, again = false) {
   keys.add(code);
   if (again) return true;
   if (action === 'fire') firing = firePressed = true;
+  if (action === 'punch') fist.press();
   if (action === 'reload') reload();
   if (action === 'newmap' && mode === 'practice') { loadMap(randomSeedName()); started = true; }
   if (/^gun\d$/.test(action)) swapGun(Number(action.slice(3)) - 1);
@@ -455,6 +463,51 @@ function showNumber(amount, crit, at) {
   el.animate([{ transform: `translate(${x}px,${y}px)`, opacity: 1 }, { transform: `translate(${x + 12}px,${y - 55}px)`, opacity: 0 }], { duration: 650, easing: 'ease-out' }).onfinish = () => el.remove();
 }
 
+// ---------- Punch and parry ----------
+function lookAlong() {
+  aim.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+  from.set(player.x, player.y + eyeHeight(player), player.z);
+}
+function stepFist(dt) {
+  lookAlong();
+  const news = fist.step(dt, parry, landPunch);
+  if (news === 'swing') play('swing');
+  if (news === 'hit') { play('punch'); freeze = PUNCH.stop; }
+  if (news === 'parry') { play('parry'); freeze = PARRY.stop; parryFlash = PARRY.stop; }
+}
+/** Sends back any enemy shots in reach. */
+function parry() {
+  const caught = foes.parry?.(from, aim) ?? [];
+  if (!caught.length) return false;
+  const at = caught[0];
+  spark.set(at.x, at.y, at.z);
+  if (fist.parried) play('clang'); // the rest of a burst: no second pause
+  effects.burst(at, ['#ffffff', '#fff3a0', '#ffd23f'], 26, 14, 1.1);
+  shake = Math.max(shake, 0.5);
+  return true;
+}
+/** The fist arrives: hurts and throws everything near, and throws you back. */
+function landPunch() {
+  const hits = punchHits(foes, map.solids, from, aim);
+  if (!hits.length) return false;
+  for (const { target, at, dir, boss } of hits) {
+    effects.burst(at, ['#ffffff', '#ffd23f'], 8, 8, 0.9);
+    if (boss) { hurtTarget(target, PUNCH.damage, false, at); continue; }
+    if (foes.punted?.(target, dir)) continue;
+    const blocked = foes.shielded?.(target, dir);
+    if (blocked) play('clang');
+    const away = { x: dir.x, y: 0.3, z: dir.z };
+    if (foes === battle) battle.shove(target, away, PUNCH.shove); else boostPlayer(target.body, away, PUNCH.shove);
+    hurtTarget(target, PUNCH.damage * (blocked ? PUNCH.shielded : 1), false, at);
+  }
+  // A boss is a wall you bounce off; smaller things you can still punch your way through at speed.
+  if (hits.some((h) => h.boss)) boostPlayer(player, { x: -aim.x, y: -aim.y, z: -aim.z }, PUNCH.push);
+  else pushPlayer(player, -aim.x * PUNCH.push, 0, -aim.z * PUNCH.push);
+  pushPlayer(player, 0, hits.some((h) => h.boss) ? PUNCH.lift : Math.max(PUNCH.lift, -aim.y * PUNCH.push), 0);
+  shake = Math.max(shake, 0.35);
+  return true;
+}
+
 function blastAir(spec) {
   effects.airBlast(muzzlePoint(), aim, spec.range);
   if (foes === battle) battle.airBlast(from, aim);
@@ -491,6 +544,7 @@ function readInput() {
 }
 
 function simulate(dt) {
+  if (outTime <= 0) stepFist(dt); // before the shots move, so a parry in time always counts
   if (mode === 'waves') battle.step(dt, fallLimit); else targets.step(dt, map, fallLimit, lostTarget);
   if (outTime > 0) {
     outTime -= dt;
@@ -565,10 +619,11 @@ function placeCamera(dt) {
   const g = GUNS[gun];
   const pump = g.pellets > 1 && fireWait[gun] > 0.3 && fireWait[gun] < 0.7 ? Math.sin((Math.PI * (fireWait[gun] - 0.3)) / 0.4) : 0;
   hand.position.set(0.15 + Math.cos(bob) * 0.008 * running, -0.13 + Math.abs(Math.sin(bob)) * 0.01 * running - swapTime * 1.4 + Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)), -0.62 + recoil * 0.08 + pump * 0.07);
+  hand.position.x += fist.out * 0.05; hand.position.y -= fist.out * 0.05; // the gun makes room for the fist
   hand.rotation.set(recoil * 0.13 - pump * 0.12, 0.04, (player.sliding ? 0.35 : 0));
   viewModel.update(dt, {
     gun, reload: reloadTime > 0 ? 1 - reloadTime / g.reload : null, rounds: reloadRounds, pump,
-    charges: ammo[2], full: GUNS[2].clip,
+    charges: ammo[2], full: GUNS[2].clip, punch: fist.out,
   });
   flashTime -= dt;
   muzzleFlash.visible = flashTime > 0;
@@ -646,10 +701,16 @@ function showBattle() {
 }
 
 function advance(dt) {
+  if (playing && freeze > 0) { // everything holds still, but you can already look around
+    freeze -= dt; parryFlash -= dt;
+    if (freeze > 0) { placeCamera(0); return; }
+    dt = -freeze; freeze = 0;
+  }
+  parryFlash = 0;
   time += dt;
   if (playing) {
     leftover += dt;
-    while (leftover >= STEP && playing) { simulate(STEP); leftover -= STEP; }
+    while (leftover >= STEP && playing && freeze <= 0) { simulate(STEP); leftover -= STEP; }
     if (!playing) { leftover = 0; return; } // the run just ended
     placeCamera(dt);
     watchFall(dt);
@@ -684,6 +745,10 @@ function drawPicture(what, eyes, canvas) {
   canvas.getContext('2d').drawImage(renderer.domElement, 0, size.y - h, w, h, 0, 0, w, h);
 }
 function render() {
+  if (playing && parryFlash > 0) {
+    const v = spark.clone().project(camera), on = v.z < 1;
+    screen.setImpact(parryFlash > PARRY.stop - 0.035 ? 2 : 1, on ? Math.max(0.25, Math.min(0.75, (v.x + 1) / 2)) : 0.5, on ? Math.max(0.25, Math.min(0.75, (v.y + 1) / 2)) : 0.5);
+  } else screen.setImpact(0);
   if (!playing && tabs.current === 'play') drawPicture(portrait.scene, portrait.camera, portrait.canvas);
   screen.begin();
   renderer.render(scene, camera);
@@ -709,7 +774,7 @@ $('play').firstElementChild.textContent = 'Survive the waves';
 
 // Handy in the browser console while testing.
 window.oopsie = {
-  get state() { return { mode, battle, burning, map, player, yaw, pitch, health, popped, oopsies, gun, ammo: [...ammo], playing, targets: targets.list }; },
+  get state() { return { mode, battle, burning, map, player, yaw, pitch, health, popped, oopsies, gun, ammo: [...ammo], playing, fist, freeze, targets: targets.list }; },
   look(y, p) { yaw = y; pitch = p; },
   place(x, y, z) { Object.assign(player, { x, y, z, vx: 0, vy: 0, vz: 0, grounded: false }); Object.assign(previous, { x, y, z }); },
   begin(what) { wanted = null; begin[what](); setPlaying(true); }, // without needing the mouse

@@ -6,6 +6,7 @@ import { POSES, REST, REST_LEFT, REST_RIGHT, BLASTER_GRIP, blasterPull, cues } f
 
 const ELBOWS = { left: new THREE.Vector3(-0.3, -0.62, 0.05), right: new THREE.Vector3(0.36, -0.55, 0.3) };
 const SCALE = 0.55;
+const FIST = new THREE.Vector3(-0.05, -0.085, -0.6), PUNCH_ELBOW = new THREE.Vector3(-0.34, -0.46, 0.05); // where a punch ends, in front of your eyes
 
 export class ViewModel {
   constructor(scene, sheet, playSound) {
@@ -52,8 +53,9 @@ export class ViewModel {
   /**
    * reload: 0 to 1, or null when not reloading. rounds: how many are going in.
    * pump: 0 to 1, racking after a shot. charges: air blaster charges, with the part-filled one.
+   * punch: 0 to 1, how far your left fist is stretched out.
    */
-  update(dt, { gun, reload, rounds, pump, charges, full }) {
+  update(dt, { gun, reload, rounds, pump, charges, full, punch = 0 }) {
     const pose = reload === null ? REST : POSES[gun](reload, rounds);
     this.guns.forEach((g, i) => { g.model.visible = i === gun; });
     if (reload !== null) {
@@ -108,7 +110,13 @@ export class ViewModel {
     this.hand.updateMatrixWorld(true);
     this.reach(this.arms.left, ELBOWS.left, gun, left);
     this.reach(this.arms.right, ELBOWS.right, gun, REST_RIGHT[gun]);
-    this.arms.left.userData.curl?.(pose.curl);
+    if (punch > 0) { // the left hand lets go of whatever it was doing
+      const { left: arm } = this.arms;
+      arm.position.lerp(FIST, punch);
+      arm.lookAt(PUNCH_ELBOW);
+      arm.rotateZ(Math.PI * Math.min(1, punch * 1.6)); // knuckles up
+    }
+    this.arms.left.userData.curl?.(punch > 0 ? 1 : pose.curl);
 
     if (this.dropNext) {
       this.dropNext = false;
