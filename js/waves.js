@@ -45,3 +45,12 @@ export function waveEnemies(n, random = Math.random) {
   }
   return list;
 }
+
+/** What each step on the way to the next boss is. */
+export function waveTrack(wave) {
+  const first = Math.floor((wave - 1) / BOSS_EVERY) * BOSS_EVERY + 1;
+  return Array.from({ length: BOSS_EVERY }, (_, i) => {
+    const n = first + i;
+    return [n % BOSS_EVERY === 0 ? 'boss' : n % GARDEN_EVERY === 0 ? 'garden' : '', n < wave ? 'past' : n === wave ? 'now' : ''].filter(Boolean).join(' ');
+  });
+}
