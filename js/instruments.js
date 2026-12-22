@@ -262,12 +262,12 @@ export function record(voice, midi, style) {
   return wide ? [make(midi, style, 0), make(midi, style, 1)] : [make(midi, style, 0)];
 }
 
-/** The hall the band plays in. */
-export function hall() {
+/** The hall the band plays in. rate: the speed the computer's sound runs at; browsers refuse an echo made for any other. */
+export function hall(rate) {
   return [0, 1].map((side) => {
-    const d = noise(1.6, 70 + side);
+    const d = noise((1.6 * rate) / RATE, 70 + side);
     let soft = 0;
-    for (let i = 0; i < d.length; i++) { const k = i / d.length; soft += (d[i] - soft) * (0.55 - 0.48 * k); d[i] = soft * (1 - k) ** 3.2 * min(1, i / 300); }
+    for (let i = 0; i < d.length; i++) { const k = i / d.length; soft += (d[i] - soft) * (0.55 - 0.48 * k); d[i] = soft * (1 - k) ** 3.2 * min(1, i / (rate * 0.007)); }
     let sum = 0;
     for (const x of d) sum += x * x;
     return d.map((x) => x / sqrt(sum));

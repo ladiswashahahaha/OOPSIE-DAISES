@@ -103,7 +103,7 @@ export class Band {
     const hold = ctx.createDynamicsCompressor(), lows = ctx.createBiquadFilter(), echo = ctx.createConvolver();
     this.desk.gain.value = 0.3; this.wall.type = 'lowpass'; this.wall.frequency.value = 20000; this.wall.Q.value = 0.5;
     hold.threshold.value = -15; hold.ratio.value = 4; hold.attack.value = 0.004; hold.release.value = 0.14; hold.knee.value = 8;
-    const sides = hall(), room = ctx.createBuffer(2, sides[0].length, RATE);
+    const sides = hall(ctx.sampleRate), room = ctx.createBuffer(2, sides[0].length, ctx.sampleRate);
     sides.forEach((d, i) => room.copyToChannel(d, i));
     lows.type = 'lowshelf'; lows.frequency.value = 95; lows.gain.value = -4; // leaves room for the guns
     echo.normalize = false; echo.buffer = room;
@@ -128,6 +128,7 @@ export class Band {
     this.end(0.5);
     if (!song?.ready) { this.playing = null; return; } // still being made: follow() asks again
     const bus = this.ctx.createGain(), send = this.ctx.createGain();
+    bus.gain.value = send.gain.value = song.loud ?? 1;
     bus.connect(this.desk); send.connect(this.hall);
     this.playing = { name, song, bus, send, step: 0, bar: 0, at: now + 0.12, level: this.cue.level, held: new Map(), quiet: 0 };
   }

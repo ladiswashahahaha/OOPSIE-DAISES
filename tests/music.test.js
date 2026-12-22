@@ -67,7 +67,7 @@ test('the music follows the game', () => {
 /** Just enough of a browser to count the bars. */
 function pretend() {
   const node = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : (t[k] = ['gain', 'frequency', 'Q', 'threshold', 'ratio', 'attack', 'release', 'knee'].includes(k) ? { value: 0, setTargetAtTime() {}, cancelScheduledValues() {} } : k === 'connect' ? (n) => n : () => {})) });
-  return { currentTime: 0, createGain: node, createBiquadFilter: node, createDynamicsCompressor: node, createConvolver: node, createBuffer: () => ({ copyToChannel() {} }) };
+  return { currentTime: 0, sampleRate: 48000, createGain: node, createBiquadFilter: node, createDynamicsCompressor: node, createConvolver: node, createBuffer: (_, length, sampleRate) => ({ length, sampleRate, copyToChannel() {} }) };
 }
 test('a fight starts on the beat with the first riff, and only calms down after a while', () => {
   const ctx = pretend(), band = new Band(ctx, {}), song = SONGS.weedkiller, bar = 240 / song.bpm;
@@ -87,6 +87,17 @@ test('a fight starts on the beat with the first riff, and only calms down after 
   ctx.currentTime += 5; // the browser froze
   band.write();
   assert.ok(band.playing.at >= ctx.currentTime && band.playing.at < ctx.currentTime + 1);
+});
+
+test('the echo is made for the speed the computer runs its sound at', () => {
+  // Browsers refuse any other, and then there is no music at all. Most Windows computers use 48000.
+  for (const rate of [44100, 48000, 96000]) {
+    let echo;
+    const ctx = pretend(), made = ctx.createConvolver;
+    new Band({ ...ctx, sampleRate: rate, createConvolver: () => (echo = made()) }, {});
+    assert.equal(echo.buffer.sampleRate, rate);
+    assert.ok(Math.abs(echo.buffer.length / rate - 1.6) < 0.01);
+  }
 });
 
 test('music has its own slider', () => {
