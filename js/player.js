@@ -34,6 +34,7 @@ export function createPlayer(spawn) {
     grounded: true, support: null,
     sliding: false, boostWait: 0,
     airTime: 0, groundTime: 1, jumpBuffer: 0, jumped: false,
+    airJumps: 0, flapped: 0, jumpHeld: false, // jumps in the air: how many you have, how many you used
     stepUp: 0,
     events: [],
   };
@@ -78,10 +79,13 @@ function findGround(p, solids, from, to) {
   return best && { solid: best, top: bestTop };
 }
 
+/** About to touch down anyway? Then a press of jump is for the next hop, not for a flap. */
+const landsWithin = (p, solids, time) => p.vy < 0 && !!findGround(p, solids, p.y, p.y + p.vy * time - 0.05);
+
 /** input: { forward, right (-1..1), jump, slide, yaw, speed (running speed, if not the player's) } */
 export function stepPlayer(p, input, dt, map) {
   const { solids, pads } = map;
-  const T = TUNING;
+  const T = p.tuning ?? TUNING; // upgrades give a body numbers of its own
   const runSpeed = input.speed ?? T.runSpeed;
   p.boostWait -= dt;
 
@@ -112,7 +116,14 @@ export function stepPlayer(p, input, dt, map) {
     p.jumpBuffer = 0;
     p.sliding = false;
     p.events.push('jump');
+  } else if (input.jump && !p.jumpHeld && !p.grounded && p.flapped < p.airJumps && !landsWithin(p, solids, 0.1)) {
+    p.flapped++;
+    p.vy = Math.max(p.vy, 0) + T.jumpSpeed;
+    p.jumped = true; p.jumpBuffer = 0;
+    p.events.push('flap');
   }
+  p.jumpHeld = !!input.jump;
+  if (p.grounded) p.flapped = 0;
 
   let speed = Math.hypot(p.vx, p.vz);
   if (p.grounded) {

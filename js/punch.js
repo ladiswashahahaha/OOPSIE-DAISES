@@ -87,15 +87,15 @@ function reachable(solids, eye, aim, at, reach) {
   return raycast(solids, eye, dir, far - 0.3) ? null : dir;
 }
 
-/** Everything a punch hits: [{ target, at, dir, boss }] */
-export function punchHits(foes, solids, eye, aim) {
+/** Everything a punch hits: [{ target, at, dir, boss }]. longer: 1.1 reaches a tenth further. */
+export function punchHits(foes, solids, eye, aim, longer = 1) {
   const found = [];
   for (const target of foes.list) {
     if (!target.alive) continue;
-    const at = foes.centre(target), dir = reachable(solids, eye, aim, at, PUNCH.reach);
+    const at = foes.centre(target), dir = reachable(solids, eye, aim, at, PUNCH.reach * longer);
     if (dir) found.push({ target, at, dir, boss: false });
   }
-  const wall = raycast(solids, eye, aim, PUNCH.bossReach), big = foes.hit(eye, aim, wall?.t ?? PUNCH.bossReach);
+  const far = PUNCH.bossReach * longer, wall = raycast(solids, eye, aim, far), big = foes.hit(eye, aim, wall?.t ?? far);
   if (big && !foes.list.includes(big.target)) found.push({ target: big.target, at: { x: eye.x + aim.x * big.t, y: eye.y + aim.y * big.t, z: eye.z + aim.z * big.t }, dir: aim, boss: true });
   return found;
 }

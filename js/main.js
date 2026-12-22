@@ -21,10 +21,15 @@ import { Controls, makeTabs } from './menu.js';
 import { actionFor } from './keybinds.js';
 import { Fist, punchHits, swingPose, PUNCH, PARRY } from './punch.js';
 import { Dials } from './dials.js';
+import { Build } from './upgrades.js';
+import { Gadgets } from './gadgets.js';
+import { GadgetView } from './gadgetview.js';
+import { Outfit, Bolts, dressHands } from './parts.js';
+import { Garden } from './garden.js';
 import { play, wakeAudio, setVolume } from './audio.js';
 
 checkForUpdate();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !playing) checkForUpdate(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !playing && !gardening) checkForUpdate(); });
 
 const STEP = 1 / 120;
 const FALL_DAMAGE = 35; // waves mode: a fall hurts and puts you back, instead of ending the run
@@ -71,7 +76,8 @@ const targets = new Targets(scene, TARGET_COUNT);
 const battle = new Battle(scene, art.tiles, effects, {
   player: () => player,
   hurt: hurtPlayer,
-  heal() { health = 100; burning = 0; },
+  heal() { health = build.stats.maxHealth; burning = 0; },
+  cleared(wave) { gardenWait = (wave % BOSS_EVERY ? 1.1 : 2.8); }, // time to see the last one fall
   shake(amount) { shake = Math.max(shake, amount); },
   play: (name, at) => play(name, at && at !== player ? Math.min(1, 14 / (6 + Math.hypot(at.x - player.x, at.z - player.z))) : 1),
   announce: (text) => announce(text),
@@ -108,12 +114,59 @@ const portrait = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera
   portrait.camera.lookAt(0, 1.4, 0);
 }
 
+// ---------- The Garden: upgrades between waves ----------
+let build = new Build(), guns = build.stats.guns; // guns: GUNS from guns.js with this run's mods on
+let gardening = false, gardenWait = 0;
+const gadgets = new Gadgets({
+  foes: () => foes, solids: () => map.solids, player: () => player, yaw: () => yaw,
+  eye() { lookAlong(); return from; }, aim: () => aim,
+  strike(target, damage, at, quiet = false) { if (target.alive !== false) hurtTarget(target, damage, false, { x: at.x, y: at.y, z: at.z }, quiet); },
+  sound: (name, at) => battle.game.play(name, at),
+  burst: (at, colours, count, speed) => effects.burst(at, colours, count, speed),
+  boom(at, radius, look) { gadgetView.boom(at, radius, look); shake = Math.max(shake, 0.2); },
+  beam(a, b) { effects.tracer(new THREE.Vector3(a.x, a.y, a.z), new THREE.Vector3(b.x, b.y, b.z)); },
+  heal(amount) { if (outTime <= 0 && health > 0) health = Math.min(build.stats.maxHealth, health + amount); },
+});
+const gadgetView = new GadgetView(scene);
+const wardrobe = [new Outfit(figure), new Outfit(portrait.figure), new Bolts(viewModel.guns)], dressArms = dressHands(viewModel.arms);
+const garden = new Garden({ tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => lockMouse(), $ });
+/** Puts everything in `build` to work. Call it whenever the build changes. */
+function applyBuild() {
+  guns = build.stats.guns;
+  gadgets.equip(build.stats);
+  for (const w of wardrobe) w.set(build.levels);
+  dressArms(build.level('arms'));
+  shapeBody();
+}
+function shapeBody() { if (player) Object.assign(player, { tuning: build.stats.tuning, airJumps: build.stats.airJumps }); }
+function newBuild() { build = new Build(); gardenWait = 0; gadgets.reset(); gadgetView.clear(); applyBuild(); }
+function openGarden(wave) {
+  gardening = true;
+  setPlaying(false);
+  document.exitPointerLock?.();
+  garden.open(build, wave);
+}
+function closeGarden() {
+  garden.close(() => {
+    applyBuild();
+    health = build.stats.maxHealth; burning = 0;
+    guns.forEach((g, i) => { ammo[i] = g.clip; });
+    reloadTime = 0;
+    battle.timer = Math.max(battle.timer, 2.5);
+    gardening = false;
+    // If the mouse was let go of while the shutter moved, the menu is there to resume from.
+    setPlaying(document.pointerLockElement === document.body || !garden.needsMouse);
+    garden.needsMouse = true;
+  });
+}
+
 // ---------- The Index: what you've beaten ----------
 let storage = null;
 try { storage = localStorage; } catch { /* storage may be blocked */ }
 const progress = new Progress(GOALS, storage);
 const bestiary = new Bestiary(art.tiles, progress, drawPicture, (wave) => launch(() => startWaves(wave)), $);
 function defeated(kind) {
+  if (mode === 'waves') gadgets.killed();
   if (!progress.add(kind)) return;
   const toast = $('toast');
   toast.replaceChildren('New in the Index: ', Object.assign(document.createElement('b'), { textContent: ENTRIES.find((e) => e.kind === kind).name }));
@@ -175,6 +228,8 @@ function enterMap(next) {
 /** Practice on a named map. Ends a run in waves mode, if there was one. */
 function loadMap(seed) {
   mode = 'practice'; foes = targets; started = false;
+  newBuild();
+  GUNS.forEach((g, i) => { ammo[i] = Math.min(ammo[i], g.clip); });
   battle.stop();
   enterMap(generateMap(seed));
   targets.reset(map);
@@ -187,7 +242,8 @@ function startWaves(wave) {
   targets.reset({ spots: [] });
   mode = 'waves'; foes = battle; started = true;
   oopsies = 0;
-  GUNS.forEach((g, i) => { ammo[i] = g.clip; });
+  newBuild();
+  guns.forEach((g, i) => { ammo[i] = g.clip; });
   spawn();
   battle.stop();
   battle.start(wave, map);
@@ -220,12 +276,13 @@ if (best > BOSS_EVERY && !progress.unlocked('demolisher')) progress.add('demolis
 
 function spawn() {
   placePlayer();
-  health = 100; burning = 0;
+  health = build.stats.maxHealth; burning = 0;
   fist.reset(); freeze = 0;
 }
 function placePlayer() {
   const at = map.spawns[Math.floor(Math.random() * map.spawns.length)];
   player = createPlayer(at);
+  shapeBody();
   previous = { x: player.x, y: player.y, z: player.z };
   yaw = at.yaw; pitch = 0;
   outTime = 0; stepSmooth = 0;
@@ -249,15 +306,21 @@ function showTitle(big, small) {
   $('title').animate([{ opacity: 0, letterSpacing: '.4em' }, { opacity: 1, letterSpacing: '.05em', offset: 0.15 }, { opacity: 1, letterSpacing: '.05em', offset: 0.8 }, { opacity: 0, letterSpacing: '.05em' }], 2600);
 }
 
-/** from: where it came from, for the red marker. burn: sets you alight. shove: throws you away from it. */
-function hurtPlayer(amount, from, { burn = false, shove = 0 } = {}) {
+/**
+ * from: where it came from, for the red marker. burn: sets you alight. shove: throws you away from it.
+ * raw: falls and lava, which no upgrade softens.
+ */
+function hurtPlayer(amount, from, { burn = false, shove = 0, raw = false } = {}) {
   if (outTime > 0 || !playing) return;
+  if (!raw && gadgets.guard()) { effects.burst({ x: player.x, y: player.y + 1, z: player.z }, ['#ece6d8', '#f0b020'], 16, 6); return; }
+  if (!raw) amount *= build.stats.armour;
   health -= amount; sinceHurt = 0;
   if (burn) burning = 2.5;
   play('hurt');
   $('hurt').animate([{ opacity: 0.9 }, { opacity: 0 }], 380);
   const dx = from.x - player.x, dz = from.z - player.z, len = Math.hypot(dx, dz) || 1;
   if (shove) pushPlayer(player, (-dx / len) * shove, 5, (-dz / len) * shove);
+  if (!raw) gadgets.hurt(player);
   const ahead = -dx * Math.sin(yaw) - dz * Math.cos(yaw), side = dx * Math.cos(yaw) - dz * Math.sin(yaw);
   $('hurtfrom').style.rotate = `${Math.atan2(side, ahead)}rad`;
   $('hurtfrom').animate([{ opacity: 1 }, { opacity: 0 }], 700);
@@ -320,7 +383,7 @@ function setPlaying(on) {
   playing = on;
   keys.clear();
   firing = firePressed = false;
-  $('menu').hidden = on;
+  $('menu').hidden = on || gardening;
   $('hud').hidden = !on;
   showMenuButtons();
   if (!on && tabs.current === 'index') bestiary.fill();
@@ -337,7 +400,7 @@ async function lockMouse() {
     await document.body.requestPointerLock();
   } catch {
     // Browsers refuse for about a second after Esc.
-    $('notice').textContent = "The browser wouldn't hand over the mouse. Wait a second and try again. You need a computer with a mouse or trackpad.";
+    $(gardening ? 'gardennote' : 'notice').textContent = "The browser wouldn't hand over the mouse. Wait a second and try again. You need a computer with a mouse or trackpad.";
   }
 }
 /** what: a function that starts a game, or null to carry on with the one that is paused. */
@@ -347,6 +410,7 @@ $('play').addEventListener('click', () => launch(begin.waves));
 $('practice').addEventListener('click', () => launch(begin.practice));
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === document.body;
+  if (gardening) { if (locked) closeGarden(); return; }
   if (locked) {
     $('result').hidden = true;
     wanted?.();
@@ -365,9 +429,9 @@ function swapGun(index) {
   play('reload');
 }
 function reload() {
-  if (GUNS[gun].air || reloadTime > 0 || ammo[gun] === GUNS[gun].clip) return;
-  reloadTime = GUNS[gun].reload;
-  reloadRounds = GUNS[gun].clip - ammo[gun];
+  if (guns[gun].air || reloadTime > 0 || ammo[gun] === guns[gun].clip) return;
+  reloadTime = guns[gun].reload;
+  reloadRounds = guns[gun].clip - ammo[gun];
 }
 const aim = new THREE.Vector3(), from = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
 
@@ -376,8 +440,8 @@ function muzzlePoint() {
 }
 
 function updateGun(dt) {
-  const g = GUNS[gun];
-  GUNS.forEach((other, i) => { // charges refill even while the gun is put away
+  const g = guns[gun];
+  guns.forEach((other, i) => { // charges refill even while the gun is put away
     if (other.air) ammo[i] = Math.min(other.clip, ammo[i] + dt / (player.grounded ? other.air.refillGround : other.air.refillAir));
   });
   for (let i = 0; i < GUNS.length; i++) fireWait[i] -= dt;
@@ -406,7 +470,7 @@ function fire(g) {
   from.copy(camera.position);
   if (g.air) blastAir(g.air);
   else {
-    const hits = new Map();
+    const hits = new Map(), power = gadgets.boost(Math.hypot(player.vx, player.vz));
     for (let i = 0; i < g.pellets; i++) {
       const angle = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * g.spread;
       const dir = aim.clone().addScaledVector(right, Math.cos(angle) * r).addScaledVector(up, Math.sin(angle) * r).normalize();
@@ -419,14 +483,16 @@ function fire(g) {
         if (i < 3) battle.game.play('clang', hit.target.body);
       } else if (hit) {
         const sum = hits.get(hit.target) ?? { damage: 0, crit: false, at: end, shots: 0 };
-        sum.damage += g.damage * (hit.crit ? 1.5 : 1); sum.crit ||= hit.crit; sum.shots++;
+        sum.damage += g.damage * power * (hit.crit ? 1.5 : 1); sum.crit ||= hit.crit; sum.shots++;
         hits.set(hit.target, sum);
-      } else if (wall) effects.burst(end, ['#ffffff', '#ffb13d', '#77748a'], 3, 3, 0.6);
+      } else if (wall) { effects.burst(end, ['#ffffff', '#ffb13d', '#77748a'], 3, 3, 0.6); if (g.bounce) bounceOff(end.addScaledVector(dir, -0.15), g, power); }
+      if (g.pop && ++podCount % g.pop.every === 0) popPod(end.addScaledVector(dir, -0.2), g.pop, hit);
     }
     for (const [target, sum] of hits) {
       const shove = (g.shove * sum.shots) / (target.weight ?? 1);
       if (target.body) pushPlayer(target.body, aim.x * shove, 0, aim.z * shove);
       hurtTarget(target, sum.damage, sum.crit, sum.at);
+      if (g.burn && !target.look && target.alive !== false) gadgets.ignite(target, g.burn, sum.at);
     }
   }
   const back = { x: -aim.x, y: -aim.y, z: -aim.z };
@@ -440,16 +506,40 @@ function fire(g) {
   muzzleFlash.rotation.z = Math.random() * 6;
   flashTime = 0.045;
 }
-let flashTime = 0;
+let flashTime = 0, podCount = 0;
+/** Bouncing Beans: a bullet that hit a wall goes on to the closest enemy it can reach. */
+function bounceOff(at, g, power) {
+  let best = null, far = g.bounce.range;
+  for (const t of foes.list) {
+    if (!t.alive) continue;
+    const c = foes.centre(t), d = Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z);
+    if (d < far && gadgets.clear(at, c)) { best = { t, c }; far = d; }
+  }
+  if (!best) return;
+  const to = new THREE.Vector3(best.c.x, best.c.y, best.c.z), d = to.clone().sub(at).normalize();
+  if (foes === battle && battle.horde.blocks(best.t, d)) return;
+  effects.tracer(at, to);
+  play('bounce');
+  hurtTarget(best.t, g.damage * g.bounce.damage * power, false, to);
+}
+/** Popping Pods: this bullet explodes where it ended up. */
+function popPod(at, pod, hit) {
+  gadgetView.boom(at, pod.radius, 'pop');
+  battle.game.play('podPop', at);
+  gadgets.blast(at, pod.radius, pod.damage, 5);
+  if (hit && !hit.target.body && !hit.target.look) hurtTarget(hit.target, pod.damage, false, at, true); // a boss
+}
 
 const GORE = ['#c1121f', '#8a0a14', '#e9e0d2', '#e9e0d2', '#e0a020', '#3d7a34'];
-function hurtTarget(target, damage, crit, at) {
+/** quiet: no hit marker or click, for things that hurt on their own. */
+function hurtTarget(target, damage, crit, at, quiet = false) {
+  damage *= 1 + (target.marked || 0);
   const centre = foes.centre(target);
   const died = foes.damage(target, damage);
-  play(died ? 'pop' : crit ? 'crit' : 'hit');
+  if (died || !quiet) play(died ? 'pop' : crit ? 'crit' : 'hit');
   effects.burst(at, ['#c1121f', '#8a0a14', '#e9e0d2'], 6, 4);
   if (died && foes === targets) { popped++; effects.burst(centre, GORE, 46, 10, 1.8); }
-  $('hitmark').animate([{ opacity: 1, transform: `scale(${died ? 1.7 : 1})` }, { opacity: 0, transform: 'scale(.8)' }], died ? 280 : 150);
+  if (died || !quiet) $('hitmark').animate([{ opacity: 1, transform: `scale(${died ? 1.7 : 1})` }, { opacity: 0, transform: 'scale(.8)' }], died ? 280 : 150);
   showNumber(Math.round(damage), crit, at);
 }
 
@@ -474,10 +564,10 @@ function stepFist(dt) {
   const news = fist.step(dt, parry, landPunch);
   if (news === 'swing') play('swing');
   if (news === 'hit') { play('punch'); freeze = PUNCH.stop; }
-  if (news === 'parry') { play('parry'); freeze = PARRY.stop; parryFlash = PARRY.stop; healed(PARRY.heal); }
+  if (news === 'parry') { play('parry'); freeze = PARRY.stop; parryFlash = PARRY.stop; healed((PARRY.heal / 100) * build.stats.maxHealth); }
 }
 function healed(amount) {
-  health = Math.min(100, health + amount); burning = 0;
+  health = Math.min(build.stats.maxHealth, health + amount); burning = 0;
   $('health').animate([{ filter: 'brightness(3) saturate(0)' }, { filter: 'none' }], 700);
 }
 /** Sends back any enemy shots in reach. */
@@ -493,17 +583,18 @@ function parry() {
 }
 /** The fist arrives: hurts and throws everything near, and throws you back. */
 function landPunch() {
-  const hits = punchHits(foes, map.solids, from, aim);
+  const { punch } = build.stats, damage = PUNCH.damage * punch.damage, shove = PUNCH.shove * punch.shove;
+  const hits = punchHits(foes, map.solids, from, aim, punch.reach);
   if (!hits.length) return false;
   for (const { target, at, dir, boss } of hits) {
     effects.burst(at, ['#ffffff', '#ffd23f'], 8, 8, 0.9);
-    if (boss) { hurtTarget(target, PUNCH.damage, false, at); continue; }
+    if (boss) { hurtTarget(target, damage, false, at); continue; }
     if (foes.punted?.(target, dir)) continue;
     const blocked = foes.shielded?.(target, dir);
     if (blocked) play('clang');
     const away = { x: dir.x, y: 0.3, z: dir.z };
-    if (foes === battle) battle.shove(target, away, PUNCH.shove); else boostPlayer(target.body, away, PUNCH.shove);
-    hurtTarget(target, PUNCH.damage * (blocked ? PUNCH.shielded : 1), false, at);
+    if (foes === battle) battle.shove(target, away, shove); else boostPlayer(target.body, away, shove);
+    hurtTarget(target, damage * (blocked ? PUNCH.shielded : 1), false, at);
   }
   // A boss is a wall you bounce off; smaller things you can still punch your way through at speed.
   if (hits.some((h) => h.boss)) boostPlayer(player, { x: -aim.x, y: -aim.y, z: -aim.z }, PUNCH.push);
@@ -515,7 +606,15 @@ function landPunch() {
 
 function blastAir(spec) {
   effects.airBlast(muzzlePoint(), aim, spec.range);
-  if (foes === battle) battle.airBlast(from, aim);
+  if (foes === battle) {
+    battle.airBlast(from, aim);
+    if (spec.sweep) for (const s of battle.horde.shots) {
+      const to = new THREE.Vector3(s.x - from.x, s.y - from.y, s.z - from.z), dist = to.length();
+      if (dist > spec.range || (dist > 1.5 && to.dot(aim) / dist < spec.width)) continue;
+      s.health = 0; // gone without bursting
+      effects.burst(s, ['#ffffff', '#8fe6ff'], 2, 4, 0.7);
+    }
+  }
   for (const t of foes.list) {
     if (!t.alive) continue;
     const c = foes.centre(t);
@@ -526,6 +625,8 @@ function blastAir(spec) {
     const force = spec.force * (1 - 0.5 * (dist / spec.range));
     if (foes === battle) battle.shove(t, aim, force); else { boostPlayer(t.body, aim, force); t.flashTime = 0.12; }
     pushPlayer(t.body, 0, 6, 0);
+    if (spec.chill) gadgets.chill(t, spec.chill);
+    if (spec.mark) gadgets.mark(t, spec.mark);
     play('shoved');
   }
 }
@@ -556,16 +657,19 @@ function simulate(dt) {
     if (outTime <= 0) { if (mode === 'waves') endRun(); else spawn(); }
     return;
   }
+  if (gardenWait > 0 && (gardenWait -= dt) <= 0) { openGarden(battle.wave - 1); return; }
   previous.x = player.x; previous.y = player.y; previous.z = player.z;
   stepPlayer(player, readInput(), dt, map);
   for (const e of player.events) {
     play(e);
     if (e === 'pad') effects.burst(player, ['#4fd0ff', '#ffffff'], 16, 6);
-    if (e === 'landHard') { stepSmooth -= 0.35; effects.burst(player, ['#8d8aa0', '#5b586e'], 10, 4); }
+    if (e === 'flap') effects.burst(player, ['#5fae2e', '#c8ff5a'], 14, 5);
+    if (e === 'landHard') { gadgets.landed(player); stepSmooth -= 0.35; effects.burst(player, ['#8d8aa0', '#5b586e'], 10, 4); }
   }
   player.events.length = 0;
   stepSmooth -= player.stepUp; player.stepUp = 0;
 
+  if (mode === 'waves') gadgets.step(dt);
   sinceHurt += dt;
   burnTick -= dt;
   if (player.grounded && player.support?.hazard && burnTick <= 0) {
@@ -578,21 +682,38 @@ function simulate(dt) {
     burning -= dt; burnWait -= dt;
     if (burnWait <= 0) { burnWait = 0.5; health -= 4; sinceHurt = 0; play('burn'); effects.burst(player, ['#ff5a1f', '#ffd23f'], 8, 4); }
   }
-  if (sinceHurt > 3) health = Math.min(100, health + 15 * dt);
+  const { regenWait, regenRate, maxHealth } = build.stats;
+  if (sinceHurt > regenWait) health = Math.min(maxHealth, health + regenRate * dt);
   if (player.y < fallLimit && health > 0) {
     if (map.boss) { // bounce off the lava, burnt but with a chance to get back
-      hurtPlayer(LAVA_DAMAGE, player);
+      hurtPlayer(LAVA_DAMAGE, player, { raw: true });
       player.vy = LAVA_BOUNCE; player.y = fallLimit; player.grounded = false; player.jumped = true;
       play('burn');
       effects.burst(player, map.sea === 'acid' ? ['#7dff2a', '#d8ff5a'] : ['#ff5a1f', '#ffd23f'], 24, 9, 1.4);
     } else if (mode === 'waves' && health > FALL_DAMAGE) {
-      hurtPlayer(FALL_DAMAGE, player);
+      hurtPlayer(FALL_DAMAGE, player, { raw: true });
       announce('OOPSIE!'); play('oopsie');
       oopsies++;
       placePlayer();
-    } else { health = 0; knockOut('OOPSIE!'); }
+    } else if (!springBack(true)) { health = 0; knockOut('OOPSIE!'); }
   }
-  if (health <= 0) { health = 0; knockOut(mode === 'waves' ? 'DEAD!' : 'MELTED!'); }
+  if (health <= 0 && !springBack()) { health = 0; knockOut(mode === 'waves' ? 'DEAD!' : 'MELTED!'); }
+}
+
+/** Second Spring: one more chance, if you picked it. Returns whether it was used. */
+function springBack(fell = false) {
+  const { spring } = build.stats.gadgets;
+  if (!spring || outTime > 0) return false;
+  build.spend('spring');
+  applyBuild();
+  health = build.stats.maxHealth * spring.health; burning = 0; sinceHurt = 0;
+  gadgets.grace = 2;
+  if (fell) placePlayer();
+  play('springBack');
+  announce('REGROWN!');
+  effects.burst({ x: player.x, y: player.y + 1, z: player.z }, ['#ff5fa8', '#5fae2e', '#ffffff'], 60, 12, 1.4);
+  gadgets.blast({ x: player.x, y: player.y + 1, z: player.z }, 9, 30, 18);
+  return true;
 }
 
 function placeCamera(dt) {
@@ -622,14 +743,14 @@ function placeCamera(dt) {
 
   // Gun sway, recoil and swap. The view model does the reload on top.
   recoil -= recoil * ease(13);
-  const g = GUNS[gun];
+  const g = guns[gun];
   const pump = g.pellets > 1 && fireWait[gun] > 0.3 && fireWait[gun] < 0.7 ? Math.sin((Math.PI * (fireWait[gun] - 0.3)) / 0.4) : 0;
   hand.position.set(0.15 + Math.cos(bob) * 0.008 * running, -0.13 + Math.abs(Math.sin(bob)) * 0.01 * running - swapTime * 1.4 + Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)), -0.62 + recoil * 0.08 + pump * 0.07);
   hand.position.x += lean * 0.055; hand.position.y -= lean * 0.045; hand.position.z += lean * 0.05; // the gun swings back as the fist goes forward
   hand.rotation.set(recoil * 0.13 - pump * 0.12 + lean * 0.05, 0.04 - lean * 0.1, (player.sliding ? 0.35 : 0) - lean * 0.12);
   viewModel.update(dt, {
     gun, reload: reloadTime > 0 ? 1 - reloadTime / g.reload : null, rounds: reloadRounds, pump,
-    charges: ammo[2], full: GUNS[2].clip, punch,
+    charges: ammo[2], full: guns[2].clip, punch,
   });
   flashTime -= dt;
   muzzleFlash.visible = flashTime > 0;
@@ -667,14 +788,33 @@ function updateHud(dt) {
   if (mode === 'waves') showBattle();
   show('popped', mode === 'waves' ? battle.kills : popped, (v) => { $('popped').textContent = v; });
   show('oopsies', oopsies, (v) => { $('oopsies').textContent = v; });
-  dials.update({ health, maxHealth: 100, burning, speed: speed * 3.6 }, dt);
-  show('ammo', reloadTime > 0 ? 'RELOADING' : `${Math.floor(ammo[gun])}/${GUNS[gun].clip}`, (v) => {
+  dials.update({ health, maxHealth: build.stats.maxHealth, burning, speed: speed * 3.6 }, dt);
+  show('ammo', reloadTime > 0 ? 'RELOADING' : `${Math.floor(ammo[gun])}/${guns[gun].clip}`, (v) => {
     const [now, clip] = v.split('/');
     $('ammo').replaceChildren(clip ? now : Object.assign(document.createElement('small'), { textContent: now }), clip ? Object.assign(document.createElement('small'), { textContent: ` / ${clip}` }) : '');
   });
+  showGear();
   show('gun', gun, (v) => [...$('guns').children].forEach((li, i) => li.classList.toggle('on', i === v)));
-  show('gap', Math.round(4 + (GUNS[gun].spread ?? 0.05) * 260 + recoil * 7), (v) => $('crosshair').style.setProperty('--gap', `${v}px`));
+  show('gap', Math.round(4 + (guns[gun].spread ?? 0.05) * 260 + recoil * 7), (v) => $('crosshair').style.setProperty('--gap', `${v}px`));
   show('lines', Math.round(Math.max(0, Math.min(1, (speed - 13) / 18)) * 20) / 40, (v) => { $('speedlines').style.opacity = v; });
+}
+
+/** The gadgets that need time to refill, with how far along they are. */
+function showGear() {
+  const { own } = gadgets, rows = [];
+  if (own.perfume) rows.push(['Perfume', gadgets.bottles.reduce((a, b) => a + Math.floor(b), 0) + '/' + gadgets.bottles.length, Math.max(...gadgets.bottles.map((b) => (b < 1 ? b : 0)), +gadgets.bottles.every((b) => b >= 1))]);
+  if (own.petals) rows.push(['Petals', gadgets.petals >= 1 ? 'ready' : 'growing', gadgets.petals]);
+  if (own.cactus) rows.push(['Cactus', gadgets.needles <= 0 ? 'ready' : 'growing', 1 - Math.max(0, gadgets.needles) / own.cactus.wait]);
+  if (own.dynamo) rows.push(['Dynamo', `+${Math.round((gadgets.boost(Math.hypot(player.vx, player.vz)) - 1) * 100)}%`, (gadgets.boost(Math.hypot(player.vx, player.vz)) - 1) / own.dynamo.most]);
+  if (own.spring) rows.push(['Second Spring', 'ready', 1]);
+  show('gear', rows.map((r) => `${r[0]}|${r[1]}|${Math.round(r[2] * 20) / 20}`).join(';'), (v) => {
+    $('gear').replaceChildren(...(v ? v.split(';') : []).map((row) => {
+      const [name, note, full] = row.split('|'), li = document.createElement('li'), bar = document.createElement('i');
+      bar.style.transform = `scaleX(${full})`; li.classList.toggle('on', full === '1');
+      li.append(bar, name, Object.assign(document.createElement('b'), { textContent: note }));
+      return li;
+    }));
+  });
 }
 
 const marks = Array.from({ length: 3 }, () => { const m = document.createElement('i'); $('marks').append(m); return m; });
@@ -710,6 +850,7 @@ function advance(dt) {
   }
   parryFlash = 0;
   time += dt;
+  if (gardening) { garden.update(dt); return; } // the fight stands still
   if (playing) {
     leftover += dt;
     while (leftover >= STEP && playing && freeze <= 0) { simulate(STEP); leftover -= STEP; }
@@ -717,7 +858,10 @@ function advance(dt) {
     placeCamera(dt);
     watchFall(dt);
     if (outTime <= 0) updateGun(dt);
-    if (mode === 'waves') battle.update(dt, time); else targets.update(dt, time, player);
+    if (mode === 'waves') {
+      battle.update(dt, time);
+      if (outTime <= 0) gadgetView.update(dt, gadgets, { x: camera.position.x, y: camera.position.y - eye - stepSmooth, z: camera.position.z }, yaw); else gadgetView.clear();
+    } else targets.update(dt, time, player);
     updateHud(dt);
   } else { // slow fly-around behind the menu
     camera.position.set(Math.sin(time * 0.08) * 78, 34, Math.cos(time * 0.08) * 78);
@@ -751,10 +895,11 @@ function render() {
     const v = spark.clone().project(camera), on = v.z < 1;
     screen.setImpact(parryFlash > PARRY.stop - 0.035 ? 2 : 1, on ? Math.max(0.25, Math.min(0.75, (v.x + 1) / 2)) : 0.5, on ? Math.max(0.25, Math.min(0.75, (v.y + 1) / 2)) : 0.5);
   } else screen.setImpact(0);
-  if (!playing && tabs.current === 'play') drawPicture(portrait.scene, portrait.camera, portrait.canvas);
+  if (garden.inside) { screen.begin(); renderer.render(garden.garage.scene, garden.garage.camera); screen.end(); return; }
+  if (!playing && !gardening && tabs.current === 'play') drawPicture(portrait.scene, portrait.camera, portrait.canvas);
   screen.begin();
   renderer.render(scene, camera);
-  if (playing && outTime <= 0) { renderer.clearDepth(); renderer.render(handScene, handCamera); }
+  if ((playing || gardening) && outTime <= 0) { renderer.clearDepth(); renderer.render(handScene, handCamera); }
   screen.end();
 }
 
@@ -784,6 +929,7 @@ window.oopsie = {
   hold(...codes) { keys.clear(); codes.forEach((c) => keys.add(c)); },
   trigger(on) { firing = firePressed = on; },
   swapGun, reload, press, release, defeated, progress, tabs,
+  get build() { return build; }, gadgets, garden, gadgetView, openGarden, closeGarden, applyBuild,
   setAmmo(v) { ammo[gun] = v; },
   stopLoop() { renderer.setAnimationLoop(null); },
   advance, render,
