@@ -1,5 +1,6 @@
 // Draws what arsenal.js keeps track of: things in the air, mushrooms and clouds on the ground, and the vine.
 import * as THREE from 'three';
+import { NUKE } from './arsenal.js';
 import { Sculpt, SECTION, skin } from './sculpt.js';
 
 const ring = (count, make) => { for (let i = 0; i < count; i++) make((i / count) * Math.PI * 2, i); };
@@ -36,12 +37,18 @@ const SHAPES = {
     s.loft([[-0.2, 0.26, 0.26], [-0.14, 0.36, 0.36], [0.08, 0.36, 0.36], [0.14, 0.24, 0.24]], { ...lit('#e08a1a', 0.8), section: SECTION.round });
     s.loft([[0.14, 0.3, 0.3], [0.22, 0.3, 0.3]], { cell: 'armour', tint: '#8f8ba6', section: SECTION.round });
   },
+  nuke(s) { // a fat bomb standing on its nose, with petals for fins
+    s.loft([[0, 0.1, 0.1], [0.12, 0.34, 0.34], [0.45, 0.46, 0.46], [0.8, 0.4, 0.4], [1.12, 0.17, 0.17]], { cell: 'armour', tint: '#5f7a3a', section: SECTION.round });
+    s.limb([0, 0.42, 0], [0, 0.56, 0], [[0, 0.49, 0.49], [1, 0.48, 0.48]], { ...lit('#ffd23f', 0.6), section: SECTION.round });
+    ring(6, (a, i) => s.slab([[-0.06, 0], [0.06, 0], [0.16, 0.28], [0, 0.5], [-0.16, 0.28]], 0.04, { cell: 'bone', tint: i % 2 ? '#fff6e0' : '#e9e0d2', at: [Math.sin(a) * 0.14, 1.02, Math.cos(a) * 0.14], turn: [0, a, 0], tip: 0.3, peak: 0.02 }));
+    s.limb([0, 1.08, 0], [0, 1.26, 0], [[0, 0.17, 0.17], [1, 0.11, 0.11]], { ...lit('#ff2a1a', 2), section: SECTION.round });
+  },
   claw(s) {
     s.limb([0, 0, -0.15], [0, 0, 0.08], [[0, 0.08, 0.08], [1, 0.12, 0.12]], { cell: 'armour', tint: '#8f8ba6' });
     ring(3, (a) => s.limb([Math.sin(a) * 0.05, Math.cos(a) * 0.05, 0.05], [Math.sin(a) * 0.17, Math.cos(a) * 0.17, 0.26], [[0, 0.06, 0.06], [0.5, 0.05, 0.05], [1, 0.01, 0.01]], { cell: 'bone', tint: '#ece6d8', section: SECTION.edge }));
   },
 };
-const COUNT = { wasp: 32, saw: 8, pumpkin: 6, tulip: 8, shroom: 9, jar: 8, claw: 1 };
+const COUNT = { wasp: 32, saw: 8, pumpkin: 6, tulip: 8, shroom: 9, jar: 8, claw: 1, nuke: 5 };
 const LINKS = 26; // leaves along the vine
 
 export class ArsenalView {
@@ -87,9 +94,16 @@ export class ArsenalView {
         m.scale.setScalar(f.radius * (0.2 + 0.8 * Math.sqrt(open)) * (0.97 + 0.03 * Math.sin(time * 4))); m.material.opacity = 0.26 * end;
         continue;
       }
+      if (f.kind === 'nuke' && f.age >= NUKE.fuse) continue; // nuke.js has it from here
       const g = next(f.kind);
       if (!g) continue;
       g.position.set(f.x, f.y, f.z);
+      if (f.kind === 'nuke') { // swells with every tick, once a second, and a ring runs out from it
+        const tick = f.age % 1, m = this.hoops[hoops++];
+        g.rotation.set(0, f.age * 1.5, 0); g.scale.setScalar(1.7 * open * (1 + 0.16 * (1 - tick) ** 3));
+        if (m) { m.visible = true; m.position.set(f.x, f.y + 0.2, f.z); m.rotation.set(Math.PI / 2, 0, 0); m.scale.setScalar(0.5 + tick * 14); m.material.color.set('#ff3a1a'); m.material.opacity = 1 - tick; }
+        continue;
+      }
       if (f.kind === 'shroom') { // squashes flat when something lands on it, and springs back
         const since = f.age - (f.squash ?? -9), wobble = since < 0.5 ? Math.cos(since * 26) * (1 - since * 2) * 0.45 : 0;
         g.quaternion.setFromUnitVectors(this.up, this.n.set(f.normal.x, f.normal.y, f.normal.z));
@@ -99,7 +113,7 @@ export class ArsenalView {
         for (let i = 0; i < 3; i++) { // rings falling inwards
           const m = this.hoops[hoops++]; if (!m) break;
           const k = (time * 1.5 + i / 3) % 1;
-          m.visible = true; m.position.set(f.x, f.y, f.z); m.rotation.set(Math.PI / 2 + (i - 1) * 0.5, (i - 1) * 0.5, 0);
+          m.visible = true; m.material.color.set('#c23cff'); m.position.set(f.x, f.y, f.z); m.rotation.set(Math.PI / 2 + (i - 1) * 0.5, (i - 1) * 0.5, 0);
           m.scale.setScalar(Math.max(0.05, f.radius * (1 - k) * open)); m.material.opacity = k * 0.8 * end;
         }
       }

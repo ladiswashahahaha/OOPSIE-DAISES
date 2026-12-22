@@ -173,8 +173,15 @@ def molasses():
     g = Gun(15); gadget_stock(g, WOOD); g.box(13, 6, 44, 14, GOLD).cells('#ffe9a0', '#ff9a1f'); gadget_grip(g, WOOD)
     g.box(38, 1, 50, 3, STEEL).box(36, 4, 52, 17, PAPER).glow(38, 6, 50, 15, '#ffc24a', '#b85a0c').line([(39, 5), (39, 14)], '#fff0c0', GLOW).box(43, 18, 53, 21, DARK)
     return g.box(53, 8, 58, 13, DARK).poly([(58, 7), (66, 4), (70, 4), (70, 17), (66, 17), (58, 14)], GOLD).box(69, 6, 70, 15, [INK] * 5)
+def nuke():
+    g = Gun(16); gadget_stock(g, GREEN); g.box(13, 5, 42, 14, GREEN).cells('#fff3a0', '#ff5a1f'); gadget_grip(g, DARK)
+    for x in (34, 38): g.poly([(x, 5), (x + 2, 5), (x, 14), (x - 2, 14)], GOLD)
+    g.box(42, 3, 47, 16, DARK).box(43, 17, 53, 20, DARK).box(47, 5, 52, 14, STEEL)
+    g.poly([(51, 9), (54, 3), (61, 1), (68, 3), (73, 8), (73, 11), (68, 16), (61, 18), (54, 16), (51, 10)], GREEN).box(60, 1, 62, 18, GOLD)
+    for x, y in ((49, 1), (51, 17)): g.poly([(x, y), (x + 5, y - 1), (x + 7, y + 2), (x + 2, y + 3)], PALE)
+    return g.glow(66, 7, 69, 11, '#fff3a0', '#ff3a1a')
 
-GUNS = [whacker, thorn, sprinkler, sunlamp, wasps, double, pumpkin, lightning, saw, dragon, vine, hummingbird, tulip, shroom, molasses]
+GUNS = [whacker, thorn, sprinkler, sunlamp, wasps, double, pumpkin, lightning, saw, dragon, vine, hummingbird, tulip, shroom, molasses, nuke]
 old = Image.open(SHEET).convert('RGBA').crop((0, 0, W, H * 3))
 sheet = Image.new('RGBA', (W, H * (3 + len(GUNS))))
 sheet.paste(old, (0, 0))

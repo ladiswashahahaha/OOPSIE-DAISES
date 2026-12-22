@@ -37,7 +37,7 @@ export const WEAPONS = [
   { ...secondary, id: 'dragon', row: 12, zoom: 1.25, name: 'Snapdragon', text: 'A flamethrower. Hold it down and everything close in front of you burns.', auto: true, delay: 0.1, pellets: 1, damage: 14, cone: { range: 13, width: 0.86 }, burn: { dps: 25, time: 3 }, spread: 0.2, clip: 50, reload: 1.6, kick: 0.002, push: 0.15, shove: 0.5, skip: ['choke'], sound: 'dragon' },
 
   // ---------- Gadgets ----------
-  // None of these do damage: they move you, or they move enemies. air holds what the upgrades change:
+  // None of these do damage: they move you, or they move enemies. The Atom Blossom is the one exception. air holds what the upgrades change:
   // range (metres), force (how hard it throws or pulls) and seconds per charge, on the ground and in the air.
   { ...gadget, id: 'blaster', row: 2, zoom: 1.25, thick: 6, name: 'Air Blaster', text: 'A blast that throws enemies one way and you the other.', clip: 3, kick: 0.03, push: 17, sound: 'air', use: 'blast', air: { range: 9, width: 0.75, force: 24, refillGround: 0.8, refillAir: 2.2 } },
   { ...gadget, id: 'vine', row: 13, zoom: 1.5, name: 'Grapevine', text: 'Pulls you to a wall, or an enemy to you. Jump to let go.', clip: 2, push: 0, sound: 'vine', use: 'hook', skip: ['gust'], air: { range: 38, force: 24, refillGround: 1, refillAir: 2.4 } },
@@ -45,6 +45,8 @@ export const WEAPONS = [
   { ...gadget, id: 'tulip', row: 15, zoom: 1.35, name: 'Black Tulip', text: 'A flower that sucks enemies in. Lovely next to an edge.', clip: 1, push: 0, sound: 'toss', use: 'tulip', air: { range: 8, force: 11, hold: 2.2, refillGround: 5, refillAir: 6 } },
   { ...gadget, id: 'shroom', row: 16, zoom: 1.35, name: 'Bounce Shroom', text: 'Grows on any surface. Whatever touches it bounces, you too.', clip: 2, push: 0, sound: 'toss', use: 'shroom', skip: ['gust'], air: { range: 1.5, force: 19, hold: 12, refillGround: 2, refillAir: 3.5 } },
   { ...gadget, id: 'molasses', row: 17, zoom: 1.35, name: 'Molasses Jar', text: 'A sticky cloud. Enemies and bullets crawl, you don\'t.', clip: 1, push: 0, sound: 'toss', use: 'jar', skip: ['gust'], air: { range: 6, force: 1, hold: 5, refillGround: 6, refillAir: 7 } },
+  // nuke: damage to every enemy on the map, and the share of its full health that a boss loses. It starts empty.
+  { ...gadget, id: 'nuke', row: 18, zoom: 1.35, name: 'Atom Blossom', text: 'A nuclear bomb. Takes forever to charge, then hits the whole map.', clip: 1, push: 0, sound: 'toss', use: 'nuke', nuke: { damage: 2000, boss: 0.35 }, skip: ['bell', 'gust'], air: { range: 3, force: 26, hold: 6, refillGround: 120, refillAir: 120 } },
 ];
 export const weapon = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 /** What you start every run with, by slot. */

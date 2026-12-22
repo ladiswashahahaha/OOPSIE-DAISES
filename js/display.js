@@ -50,11 +50,12 @@ export class GunPanel {
       this.slots.forEach((li, i) => li.classList.toggle('on', i === gun));
     });
     this.show('all', g.clip, (v) => clip.style.setProperty('--all', v));
-    this.show('rounds', reload !== null ? 'RELOADING' : `${left}/${g.clip}`, (v) => {
+    const slow = g.nuke && !left; // so slow that you want to know how far along it is
+    this.show('rounds', reload !== null ? 'RELOADING' : slow ? `${Math.floor(ammo * 100)}%` : `${left}/${g.clip}`, (v) => {
       const [now, all] = v.split('/'), box = $('rounds');
       box.replaceChildren(now, ...(all ? [el('small', '', `/${all}`)] : []));
-      box.className = !all ? 'busy' : now <= all / 4 ? 'low' : '';
-      clip.classList.toggle('busy', !all);
+      box.className = reload !== null ? 'busy' : slow || now <= all / 4 ? 'low' : '';
+      clip.classList.toggle('busy', reload !== null);
     });
     // Rounds go one by one; charges and reloads fill up smoothly.
     this.show('now', Math.round((reload ?? (g.air ? ammo : left) / g.clip) * 200) / 200, (v) => clip.style.setProperty('--now', v));

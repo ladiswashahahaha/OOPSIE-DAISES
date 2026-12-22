@@ -10,7 +10,8 @@ const TOSS = { speed: 26, lift: 4 };
 const HOOK = { speed: 27, time: 1.7, close: 2.4, heavy: 1.5 }; // heavy: enemies weighing more than this pull you instead
 const DASH = { time: 0.26, grace: 0.32 };
 const SLOW = 0.35;                                            // how fast things still move in molasses
-const OPENING = { tulip: 'tulipOpen', jar: 'jarBreak', shroom: 'shroomGrow' };
+export const NUKE = { fuse: 3, speed: 95, reach: 280 };        // fuse: seconds from landing until it goes off. speed: of the wave that hurts
+const OPENING = { nuke: 'nukeArm', tulip: 'tulipOpen', jar: 'jarBreak', shroom: 'shroomGrow' };
 const SHROOMS = 2;                                            // more than this and the oldest one wilts
 
 const size = (v) => Math.hypot(v.x, v.y, v.z);
@@ -22,10 +23,14 @@ const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 export class Arsenal {
   /**
    * game: { foes(), solids(), player(), floor(), strike(target, damage, at, crit, quiet), shove(e, dir, force), nudge(e, x, y, z), sound(name, at), burst,
-   *   boom(at, radius, look), beam(from, to, colour), landed(g, at, hit), gadgets, guest()?: true if a friend's computer moves the enemies }
+   *   boom(at, radius, look), beam(from, to, colour), landed(g, at, hit), gadgets, guest()?: true if a friend's computer moves the enemies,
+   *   nuke(at, left): a nuclear bomb ticks, left seconds to go, or goes off at 0 }
    */
   constructor(game) { this.game = game; this.shrooms = SHROOMS; this.reset(); }
   reset() { this.shots = []; this.fields = []; this.hook = null; this.dash = null; }
+
+  /** A nuclear bomb is out there that hasn't gone off yet. */
+  get armed() { return this.shots.some((s) => s.kind === 'nuke') || this.fields.some((f) => f.kind === 'nuke' && f.age < NUKE.fuse); }
 
   // ---------- Primaries and secondaries ----------
   /** Lets something fly. dir: a unit vector. power: how much harder it hits right now. */
@@ -154,7 +159,7 @@ export class Arsenal {
     const flying = this.shots;
     this.shots = [];
     for (const s of flying) { s.age += dt; if (this[s.kind](s, dt, p)) this.shots.push(s); }
-    for (const f of this.fields) { f.age += dt; f.left -= dt; if (f.kind === 'tulip') this.suck(f, dt); if (f.kind === 'shroom') this.bounce(f, p); }
+    for (const f of this.fields) { f.age += dt; f.left -= dt; if (f.kind === 'tulip') this.suck(f, dt); if (f.kind === 'shroom') this.bounce(f, p); if (f.kind === 'nuke') this.countdown(f, dt); }
     this.fields = this.fields.filter((f) => f.left > 0);
   }
   pull(dt, p, jump) {
@@ -272,6 +277,11 @@ export class Arsenal {
   }
   tulip(s, dt) { const met = this.fly(s, dt); return met || s.age > 0.9 ? this.grow('tulip', s.g, met ? along(met.at, met.normal, 1.1) : s, { x: 0, y: 1, z: 0 }) : true; }
   jar(s, dt) { const met = this.fly(s, dt); return met ? this.grow('jar', s.g, along(met.at, met.normal, 0.6), met.normal) : s.y > this.game.floor(); }
+  /** Falls down next to an enemy it hits. Over the edge or high in the air it goes off where it is. */
+  nuke(s, dt) {
+    const met = this.fly(s, dt);
+    return met || s.age > 2.5 || s.y < this.game.floor() + 8 ? this.grow('nuke', s.g, met ? along(met.at, met.normal, 0.1) : s, { x: 0, y: 1, z: 0 }) : true;
+  }
   shroom(s, dt) {
     const met = this.fly(s, dt);
     if (!met) return s.y > this.game.floor();
@@ -295,6 +305,25 @@ export class Arsenal {
       if (!f.met.has(e)) { f.met.set(e, 0); this.touch(e, f.g); }
     }
     if (sweep) this.sweep(f, f.radius);
+  }
+  /** Ticks, goes off, and then hurts everyone as the wave gets to them. */
+  countdown(f, dt) {
+    const left = Math.ceil(NUKE.fuse - f.age), foes = this.game.foes(), { nuke, air } = f.g;
+    if (left > 0) { if (left !== f.tick) { f.tick = left; this.game.nuke?.(f, left); } return; }
+    if (f.tick) { f.tick = 0; this.game.nuke?.(f, 0); }
+    const far = (f.age - NUKE.fuse) * NUKE.speed;
+    if (far > NUKE.reach) return;
+    this.sweep(f, far);
+    for (const e of [...foes.list]) {
+      if (!e.alive || f.met.has(e)) continue;
+      const c = foes.centre(e), to = minus(c, f), d = size(to);
+      if (d > far || d < far - NUKE.speed * dt - 6) continue; // whoever turns up behind the wave is safe
+      f.met.set(e, 0);
+      if (e.body) { this.touch(e, f.g); this.game.shove(e, unit({ x: to.x, y: Math.abs(to.y) + d * 0.4, z: to.z }), air.force); }
+      this.game.strike(e, nuke.damage, c, false, f.met.size > 1);
+    }
+    const boss = foes.heart;
+    if (boss && !f.boss && size(minus(foes.centre(boss), f)) < far) { f.boss = true; this.game.strike(boss, foes.boss.maxHealth * nuke.boss, foes.centre(boss)); }
   }
   bounce(f, p) {
     if (f.age < 0.08) return;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WEAPONS, GUNS, START, weapon } from '../js/guns.js';
 import { ALL, MODS, Build, fits, offerMods, offerWeapons } from '../js/upgrades.js';
-import { Arsenal } from '../js/arsenal.js';
+import { Arsenal, NUKE } from '../js/arsenal.js';
 import { Gadgets } from '../js/gadgets.js';
 import { Horde } from '../js/enemies.js';
 import { createPlayer, stepPlayer } from '../js/player.js';
@@ -17,14 +17,14 @@ const maxed = (id) => { const b = armed(id); for (const u of ALL) if (!u.spare) 
 
 /** A player, some enemies that stand still, and a log of what got hurt. */
 function range({ build = new Build(), walls = [], health = 1000 } = {}) {
-  const solids = [box(-60, 60, -2, 0, -60, 60), ...walls], map = { solids, pads: [], spots: [], spawns: [] }, player = createPlayer({ x: 0, y: 0, z: 0 }), log = { hits: [], sounds: [], swept: 0 };
+  const solids = [box(-60, 60, -2, 0, -60, 60), ...walls], map = { solids, pads: [], spots: [], spawns: [] }, player = createPlayer({ x: 0, y: 0, z: 0 }), log = { hits: [], sounds: [], swept: 0, nuke: [] };
   const horde = new Horde(map, { aimAt() {}, locate: () => null, ground: () => 0, canWalk: () => true, next: {} }, new Proxy({}, { get: () => () => {} }));
   const foes = {
     horde, get list() { return horde.list; }, centre: (e) => (e.body ? horde.centre(e) : e), hit: (...a) => horde.hit(...a), shielded: (e, d) => horde.blocks(e, d),
     shove(e, dir, force) { e.leap = null; const k = force / e.weight; e.body.vx += dir.x * k; e.body.vy += dir.y * k; e.body.vz += dir.z * k; e.body.grounded = false; }, punted: () => false,
   };
   const strike = (target, damage) => { log.hits.push([target, damage]); target.health -= damage; if (target.health <= 0) target.alive = false; };
-  const game = { foes: () => foes, solids: () => solids, player: () => player, yaw: () => 0, eye: () => ({ x: player.x, y: 1.6, z: player.z }), aim: () => AHEAD, floor: () => -20, strike, shove: foes.shove, nudge(e, x, y, z) { e.body.vx += x; e.body.vy += y; e.body.vz += z; }, sound: (n) => log.sounds.push(n), burst() {}, boom() {}, beam() {}, heal() {}, landed() {} };
+  const game = { foes: () => foes, solids: () => solids, player: () => player, yaw: () => 0, eye: () => ({ x: player.x, y: 1.6, z: player.z }), aim: () => AHEAD, floor: () => -20, strike, shove: foes.shove, nudge(e, x, y, z) { e.body.vx += x; e.body.vy += y; e.body.vz += z; }, sound: (n) => log.sounds.push(n), burst() {}, boom() {}, beam() {}, heal() {}, landed() {}, nuke: (at, left) => log.nuke.push(left) };
   const gadgets = game.gadgets = new Gadgets(game), arsenal = new Arsenal(game);
   gadgets.equip(build.stats);
   return {
@@ -165,6 +165,22 @@ test('the Snapdragon burns what is close and in front, not what is behind or far
   assert.ok(held > 110, `did ${held} in a second`);
   f.run(3.2, { still: true });
   assert.ok(f.hurt(near) > held + 50, 'keeps burning'); assert.equal(f.hurt(far) + f.hurt(behind), 0);
+});
+
+test('the Atom Blossom counts down, then wipes out the whole map and takes a third of a boss', () => {
+  const f = range({ build: armed('nuke'), health: 300 }), far = [f.add('shieldy', 50, -55), f.add('shooty', -55, 50), f.add('zoomy', 2, 3)], boss = { alive: true, state: 'idle', maxHealth: 4200, health: 4200, x: 0, y: 20, z: -30 };
+  const foes = f.arsenal.game.foes(); Object.assign(foes, { boss, heart: boss });
+  f.shoot(); assert.ok(f.arsenal.armed);
+  f.run(NUKE.fuse, { still: true });
+  assert.equal(f.log.hits.length, 0, 'gives you time');
+  f.run(3.5, { still: true });
+  assert.deepEqual(f.log.nuke, [3, 2, 1, 0]);
+  assert.ok(far.every((e) => !e.alive));
+  assert.ok(boss.health < 4200 * 0.7 && boss.health > 4200 * 0.6, `boss has ${boss.health}`);
+  assert.equal(f.log.hits.length, 4, 'everyone once');
+  assert.ok(!f.arsenal.armed); f.run(3, { still: true }); assert.equal(f.arsenal.fields.length, 0);
+  const over = range({ build: armed('nuke') }); over.shoot({ x: 0, y: 1, z: 0 }); over.player.y = 200; over.run(6.5); assert.equal(over.log.nuke.at(-1), 0, 'goes off in the air too');
+  assert.ok(weapon.nuke.air.refillGround >= 90 && maxed('nuke').stats.guns[2].air.refillGround > 60, 'takes incredibly long');
 });
 
 test('the Grapevine pulls you to a wall, reels in a light enemy and keeps its charge when it misses', () => {

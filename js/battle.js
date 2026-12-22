@@ -320,6 +320,8 @@ export class Battle {
   get list() { return this.horde?.list ?? []; }
   /** What a parried shot looks for: every enemy, and a boss small enough to miss. */
   get marks() { return this.boss?.small && this.boss.alive ? [...this.list, this.boss] : this.list; }
+  /** The boss itself, for something that hits it wherever it is. Not while it is still arriving. */
+  get heart() { const b = this.boss; return b?.alive && b.state !== 'intro' && b.open !== false ? b.worms?.[0] ?? b : null; }
   hit(o, d, far, withShots) {
     const a = this.horde.hit(o, d, far, withShots), b = this.boss?.hit(o, d, a?.t ?? far);
     return b ?? a;

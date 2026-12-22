@@ -174,6 +174,15 @@ export const RECIPES = {
   }, { drive: 4, takes: 2, room: 0.18 }),
   shoved: sound(0.4, -17, (k) => { k.hiss(0, 'lowpass', 900, 200, 1.6, 0.16); k.thump(0, 120, 42, 1.8, 0.2); k.whoosh(0.01, 500, 200, 0.7, 0.03, 0.2); }, { takes: 2 }),
   clang: sound(0.8, -18, (k) => { k.crack(0, 1.6, 0.025); k.hiss(0, 'bandpass', 1300, 900, 1.2, 0.07); k.metal(0, 395, 0.8, 0.7); k.thump(0, 180, 70, 0.7, 0.09); }, { drive: 2.8, takes: 3, room: 0.24, wander: 0.07 }),
+  // The Atom Blossom: it lands, it counts, it goes off. nukeReady is the gun telling you it is full at last.
+  nukeReady: sound(1.3, -13, (k) => { k.clack(0, 380, 1.2); k.thump(0, 95, 34, 2, 0.3); k.growl(0.05, 46, 92, 1, 0.5, { cut: 500, cutTo: 1500, rough: 17, depth: 0.7, attack: 0.3, hold: 0.2 }); k.clack(0.55, 300, 1.3); k.metal(0.55, 150, 0.6, 0.8); }, { drive: 3.5, room: 0.25, wander: 0 }),
+  nukeArm: sound(1, -11, (k) => { k.crack(0, 1.4, 0.03); k.thump(0, 110, 30, 2.6, 0.4); k.metal(0, 120, 0.9, 0.9); k.clack(0.16, 340, 1.1); }, { drive: 3.5, room: 0.25 }),
+  nukeTick: sound(0.95, -10, (k) => { k.growl(0, 196, 188, 1.2, 0.2, { cut: 1700, cutTo: 900, rough: 43, depth: 0.7, attack: 0.02, hold: 0.32 }); k.growl(0, 98, 94, 1, 0.2, { cut: 900, rough: 21, depth: 0.6, attack: 0.02, hold: 0.32 }); k.clack(0, 420, 0.9); k.thump(0, 90, 40, 1.4, 0.2); }, { drive: 4.5, room: 0.3, wander: 0 }), // an old air raid horn
+  nukeBoom: sound(6.5, -4, (k) => {
+    k.crack(0, 3, 0.12); k.hiss(0, 'lowpass', 7000, 60, 3.4, 4.4, { over: 1.8, hold: 0.15 }); k.thump(0, 105, 19, 3.4, 2.6); k.thump(0.35, 62, 17, 2.8, 3.4);
+    k.growl(0.1, 44, 21, 1.4, 3, { cut: 420, cutTo: 90, rough: 9, depth: 0.7, attack: 0.15, hold: 0.8 });
+    for (let i = 0; i < 26; i++) k.hiss(some(0.5, 4.2), 'bandpass', some(200, 1500), 160, some(0.15, 0.5), 0.14);
+  }, { drive: 5.5, room: 0.45, wander: 0 }),
   boom: sound(1.8, -9, (k) => {
     k.crack(0, 2, 0.06); k.hiss(0, 'lowpass', 4200, 110, 3, 0.95, { over: 0.4 }); k.thump(0, 120, 26, 3, 0.75);
     for (let i = 0; i < 9; i++) k.hiss(some(0.08, 0.75), 'bandpass', some(500, 2400), 400, some(0.1, 0.4), 0.06); // bits coming down

@@ -70,7 +70,7 @@ export class Lead {
     this.hand = from;
     try {
       if (m.k === 'hurt' && e) battle.damage(e, Math.max(0, number(m.n, 5000)));
-      else if (m.k === 'hurt' && m.part !== undefined && battle.boss) { const p = battle.boss.part(String(m.part)); if (p) battle.damage(p, Math.max(0, number(m.n, 5000))); }
+      else if (m.k === 'hurt' && m.part !== undefined && battle.boss) { const p = battle.boss.part(String(m.part)); if (p) battle.damage(p, Math.max(0, number(m.n, 50000))); }
       else if (m.k === 'shove' && e) battle.shove(e, vector(m.d, 1.5), number(m.f, 100));
       else if (m.k === 'push' && e) battle.push(e, number(m.x, 60), number(m.y, 60), number(m.z, 60));
       else if (m.k === 'punt' && e) battle.punted(e, vector(m.d, 1));
