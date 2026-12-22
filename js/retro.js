@@ -9,16 +9,30 @@ export class RetroScreen {
     this.scene = new THREE.Scene();
     this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false, fog: false,
-      uniforms: this.uniforms = { picture: { value: this.target.texture }, impact: { value: 0 }, middle: { value: new THREE.Vector2(0.5, 0.5) }, shape: { value: 1 }, scope: { value: 0 }, size: { value: new THREE.Vector2(1, 1) } },
+      uniforms: this.uniforms = { picture: { value: this.target.texture }, impact: { value: 0 }, sad: { value: 0 }, glitch: { value: 0 }, faint: { value: 0 }, clock: { value: 0 }, middle: { value: new THREE.Vector2(0.5, 0.5) }, shape: { value: 1 }, scope: { value: 0 }, size: { value: new THREE.Vector2(1, 1) } },
       vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: `uniform sampler2D picture; uniform float impact, shape, scope; uniform vec2 middle, size; varying vec2 at;
+      fragmentShader: `uniform sampler2D picture; uniform float impact, shape, scope, sad, glitch, faint, clock; uniform vec2 middle, size; varying vec2 at;
+        float hash(float n){ return fract(sin(n * 127.1) * 43758.5453); }
         float bayer2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
         float bayer4(vec2 a){ return bayer2(.5 * a) * .25 + bayer2(a); }
         void main(){
-          vec3 c = texture2D(picture, at).rgb;
+          vec2 from = at;
+          if (glitch > 0.) {                                      // strips of the picture that slip sideways
+            float tick = floor(clock * 16.), strip = floor(at.y * 26. + hash(tick) * 9.);
+            if (hash(strip + tick * 3.7) > 1. - glitch * .45) from.x += (hash(strip * 1.7 + tick) - .5) * .22 * glitch;
+          }
+          vec2 split = vec2(.007 * glitch, 0.);
+          vec3 c = vec3(texture2D(picture, from + split).r, texture2D(picture, from).g, texture2D(picture, from - split).b);
           c = pow(clamp(c, 0., 1.), vec3(1. / 2.2));
+          if (sad > 0.) {                                         // the nightmare: only blood red, daisy gold and jump pads keep their colour
+            float grey = dot(c, vec3(.3, .55, .15));
+            float red = smoothstep(.16, .34, c.r - max(c.g, c.b)) * (1. - smoothstep(.1, .2, c.g - c.b));
+            float gold = step(.68, c.g) * smoothstep(.2, .35, c.g - c.b), blue = step(.6, c.b) * smoothstep(.25, .4, c.b - c.r);
+            c = mix(c, mix(grey * vec3(.9, .92, 1.04), c, max(red, max(gold, blue))), sad);
+          }
           c = mix(c, smoothstep(0., 1., c), .35);               // a bit more punch
           vec2 v = at - .5; c *= 1. - dot(v, v) * .55;           // darker corners
+          c *= 1. - faint * smoothstep(.05, .75, length(v)) - faint * .15;   // your eyes closing
           if (scope > 0.) {                                       // looking through a scope, one screen pixel at a time
             vec2 p = floor(gl_FragCoord.xy) - floor(size * .5), q = abs(p);
             float glass = floor(size.y * .43), r = length(p), far = max(q.x, q.y), thin = min(q.x, q.y);
@@ -61,6 +75,8 @@ export class RetroScreen {
     this.uniforms.middle.value.set(x, y);
     this.uniforms.shape.value = this.target.width / this.target.height;
   }
+  /** sad: how far the colours are gone. glitch: how broken the picture is. faint: how close you are to passing out. All 0 to 1. */
+  setMood({ sad = 0, glitch = 0, faint = 0, clock = 0 } = {}) { this.uniforms.sad.value = sad; this.uniforms.glitch.value = glitch; this.uniforms.faint.value = faint; this.uniforms.clock.value = clock % 60; }
   /** Looking through a scope. on: 0 no, up to 1 yes; in between, the glass is still dark. */
   setScope(on) { this.uniforms.scope.value = on; }
   begin() { this.renderer.setRenderTarget(this.target); this.renderer.clear(); }

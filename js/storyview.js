@@ -58,7 +58,7 @@ export class PageCard {
     const page = this.queue.shift();
     if (!page) return;
     this.left = 5 + page.text.join(' ').split(/\s+/).length * 0.27;
-    this.box.replaceChildren(el('small', '', `Page ${PAGES.indexOf(page) + 1} of ${PAGES.length}`), el('b', '', page.title), el('i', '', page.from), ...paragraphs(page));
+    this.box.replaceChildren(el('small', '', page.secret ? 'A page that is not in the story' : `Page ${PAGES.indexOf(page) + 1} of ${PAGES.filter((p) => !p.secret).length}`), el('b', '', page.title), el('i', '', page.from), ...paragraphs(page));
     this.box.hidden = false; this.box.style.opacity = 1;
     this.box.animate([{ transform: 'translateX(115%) rotate(6deg)' }, { transform: 'rotate(1deg)' }], { duration: 260, easing: 'ease-out' });
   }
@@ -72,7 +72,7 @@ export class StoryTab {
     this.chosen = null;
     this.rows = PAGES.map((page, i) => {
       const b = el('button');
-      b.append(el('small', '', i + 1), el('span'));
+      b.append(el('small', '', page.secret ? '?' : i + 1), el('span'));
       b.addEventListener('click', () => { this.chosen = page; this.fill(); });
       $('pagelist').append(b);
       return b;
@@ -89,9 +89,10 @@ export class StoryTab {
     const { story, chosen, $ } = this, have = story.has(chosen.id);
     story.open(chosen.id);
     this.badge();
-    $('pagecount').textContent = `${story.found.size} of ${PAGES.length} pages found`;
+    $('pagecount').textContent = `${story.count.have} of ${story.count.all} pages found`;
     PAGES.forEach((page, i) => {
       const b = this.rows[i], open = story.has(page.id);
+      b.hidden = !!page.secret && !open;
       b.lastElementChild.textContent = open ? page.title : '???';
       b.classList.toggle('locked', !open); b.classList.toggle('new', open && !story.read.has(page.id));
       b.setAttribute('aria-pressed', page === chosen);

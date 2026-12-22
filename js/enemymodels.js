@@ -486,8 +486,8 @@ export function poseEnemy(m, e, dt, time) {
 
 // ---------- Bullets ----------
 /** What colour each shot is. The same colour as whoever fires it, with a pale heart so it reads against anything. */
-export const SHOT_COLOURS = { dart: '#ff7a2a', spiral: '#10e0b8', rain: '#3f8cff', seeker: '#9be021', orb: '#ff4fa0', shard: '#ff4fa0', bit: '#ff7ab8' };
-const LONG = { dart: 2.2, seeker: 1.9, shard: 1.4 }; // drawn stretched along their flight
+export const SHOT_COLOURS = { dart: '#ff7a2a', spiral: '#10e0b8', rain: '#3f8cff', seeker: '#9be021', orb: '#ff4fa0', shard: '#ff4fa0', bit: '#ff7ab8', petal: '#ff1f3a', pellet: '#ff1f3a', thorn: '#ff1f3a' };
+const LONG = { dart: 2.2, seeker: 1.9, shard: 1.4, thorn: 4, pellet: 1.8 }; // drawn stretched along their flight
 const MOST = 500;
 /** Two shapes for every bullet: a pale heart, and a bright shell that only shows around its edge. */
 class BulletView {

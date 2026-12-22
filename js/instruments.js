@@ -135,6 +135,14 @@ function finger(midi) {
 /** A clean, dull string that rings in the dark. */
 const pluck = (midi, _, take) => finish(eq(string(hertz(midi) * (take ? 1.002 : 0.998), 3, { ring: 4, bright: 0.28, pick: take ? 0.3 : 0.22, seed: 21 + take }), 'low', 2400), 0.7, 0.5);
 
+/** A harpsichord with nobody left to tune it: two bright strings an octave apart, and the click of the quill. */
+function harpsi(midi, _, take) {
+  const f = hertz(midi) * (take ? 1.004 : 0.997), s = string(f, 1.4, { ring: 1.8, bright: 0.95, pick: 0.07, seed: 71 + take });
+  mix(s, string(f * 2.003, 1.4, { ring: 1.2, bright: 0.95, pick: 0.09, seed: 74 + take }), 0.55);
+  even(s, 0.2); eq(s, 'high', 240); dirt(s, 1.6); eq(s, 'peak', 3100, 0.9, 5); eq(s, 'low', 8200);
+  return finish(fade(s, 0.55, 0.0008), 0.65, 0.2);
+}
+
 // ---------- Machines ----------
 /** A lead that sounds like a siren being strangled. */
 function lead(midi, _, take) {
@@ -251,7 +259,7 @@ export const PLAYERS = {
   guitar: { make: chord, wide: true, solo: true },
   bass: { make: bass, solo: true }, finger: { make: finger, solo: true }, acid: { make: acid, solo: true },
   lead: { make: lead, wide: true, solo: true },
-  pluck: { make: pluck, wide: true }, choir: { make: choir, wide: true, solo: true }, drone: { make: drone, wide: true }, keys: { make: keys, wide: true },
+  pluck: { make: pluck, wide: true }, harpsi: { make: harpsi, wide: true }, choir: { make: choir, wide: true, solo: true }, drone: { make: drone, wide: true }, keys: { make: keys, wide: true },
 };
 for (const name in DRUMS) PLAYERS[name] = { make: DRUMS[name], drum: true, takes: ['snare', 'hat', 'crash', 'clank'].includes(name) ? 2 : 1 };
 

@@ -13,10 +13,10 @@ test('every page is short enough to read in a fight and has a picture, and every
   assert.equal(new Set(PAGES.map((p) => p.id)).size, PAGES.length);
   for (const p of PAGES) {
     assert.ok(p.text.join(' ').split(/\s+/).length <= 75, p.title);
-    assert.ok(['player', 'daisy', 'fortress'].includes(p.photo) || p.photo in KINDS || BOSS_ORDER.includes(p.photo), p.title);
+    assert.ok(['player', 'daisy', 'fortress'].includes(p.photo) || p.photo in KINDS || BOSS_ORDER.includes(p.photo) || p.photo === p.boss, p.title);
   }
-  assert.deepEqual(PAGES.filter((p) => p.boss).map((p) => p.boss).sort(), [...BOSS_ORDER].sort());
-  assert.equal(PAGES.at(-1).how, 'end');
+  assert.deepEqual(PAGES.filter((p) => p.boss && !p.secret).map((p) => p.boss).sort(), [...BOSS_ORDER].sort());
+  assert.equal(PAGES.filter((p) => !p.secret).at(-1).how, 'end');
 });
 
 test('pages turn up in order, are remembered, and the ending comes last', () => {
@@ -29,7 +29,10 @@ test('pages turn up in order, are remembered, and the ending comes last', () => 
   assert.equal(story.beaten('devourer').length, 1);
   assert.equal(story.has('home'), false);
   assert.deepEqual(story.beaten('demolisher').map((p) => p.id), ['whistle', 'home']);
-  assert.equal(new Story(store).found.size, PAGES.length);
+  story = new Story(store);
+  assert.deepEqual(story.count, { have: 16, all: 16 }); // the secret page is not missed, and doesn't count
+  assert.deepEqual(story.beaten('oopsie').map((p) => p.id), ['first']);
+  assert.deepEqual(story.count, { have: 16, all: 16 });
 });
 
 test('opening a page marks it as read, and broken or blocked saves do no harm', () => {

@@ -101,9 +101,17 @@ const battle = new Battle(scene, art.tiles, effects, {
   announce: (text) => announce(text),
   title: showTitle,
   struck: (...a) => hurtTarget(...a),
-  fade(on) { $('fade').classList.toggle('on', on); },
+  fade(on) { $('fade').classList.remove('slow'); $('fade').classList.toggle('on', on); },
   defeated,
-  enter(next) { enterMap(next); placePlayer(); battle.arrive(next); },
+  enter(next) { enterMap(next); placePlayer(); burning = 0; battle.arrive(next); },
+  // The rest is for the nightmare (see nightmare.js).
+  blackout(on) { if (on) pageCard.clear(); $('fade').classList.add('slow'); $('fade').classList.toggle('blackout', on); },
+  white(on) { $('white').classList.toggle('on', on); },
+  eyes: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw, pitch }),
+  ready() { health = build.stats.maxHealth; burning = 0; loadGuns(); },
+  wake(left) { health = left; burning = 0; sinceHurt = 0; loadGuns(); },
+  reward: takeScarf,
+  rematchOver(won) { leaveRun(won ? 'You beat The Oopsie' : 'The Oopsie won', won ? 'It gets to rest now. Until you wake it up again.' : 'It says you can try again whenever you like.'); },
 });
 
 // Your gun is drawn on top in its own little scene, so it never pokes into walls.
@@ -168,9 +176,19 @@ function applyBuild() {
   for (const w of wardrobe) w.set(build.levels, build.loadout);
   showKeys();
   dressArms(build.level('arms'));
+  battle.echoes = build.stats.echoes;
   shapeBody();
 }
 function shapeBody() { if (player) Object.assign(player, { tuning: build.stats.tuning, airJumps: build.stats.airJumps }); }
+/** Fresh magazines all round. */
+function loadGuns() { guns.forEach((g, i) => { ammo[i] = g.clip; }); reloadTime = 0; arsenal.reset(); spun = 0; }
+/** What you get for beating The Oopsie, for the rest of the run. The Garden never has it. */
+function takeScarf() {
+  if (!build.take('scarf')) return;
+  applyBuild();
+  play('page');
+  toast('You kept its scarf: ', 'Torn Scarf', '. Parried shots come back as three.');
+}
 function newBuild() { build = new Build(); gardenWait = 0; gadgets.reset(); arsenal.reset(); gadgetView.clear(); applyBuild(); }
 function openGarden(wave) {
   gardening = true;
@@ -182,8 +200,7 @@ function closeGarden() {
   garden.close(() => {
     applyBuild();
     health = build.stats.maxHealth; burning = 0;
-    guns.forEach((g, i) => { ammo[i] = g.clip; });
-    reloadTime = 0; arsenal.reset(); spun = 0;
+    loadGuns();
     battle.timer = Math.max(battle.timer, 2.5);
     gardening = false;
     // If the mouse was let go of while the shutter moved, the menu is there to resume from.
@@ -196,15 +213,17 @@ function closeGarden() {
 let storage = null;
 try { storage = localStorage; } catch { /* storage may be blocked */ }
 const progress = new Progress(GOALS, storage);
-const bestiary = new Bestiary(art.tiles, progress, drawPicture, (wave) => launch(() => startWaves(wave)), $);
+const bestiary = new Bestiary(art.tiles, progress, drawPicture, (wave) => launch(wave === 'oopsie' ? begin.oopsie : () => startWaves(wave)), $);
 function defeated(kind) {
   if (mode === 'waves') { gadgets.killed(); foundPages(story.beaten(kind)); }
   if (!progress.add(kind)) return;
-  const toast = $('toast');
+  toast('New in the Index: ', ENTRIES.find((e) => e.kind === kind).name);
+}
+function toast(before, name, after = '') {
   const note = document.createElement('span');
-  note.append('New in the Index: ', Object.assign(document.createElement('b'), { textContent: ENTRIES.find((e) => e.kind === kind).name }));
-  toast.replaceChildren(note);
-  toast.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none', offset: 0.06 }, { opacity: 1, transform: 'none', offset: 0.92 }, { opacity: 0, transform: 'none' }], 4500);
+  note.append(before, Object.assign(document.createElement('b'), { textContent: name }), after);
+  $('toast').replaceChildren(note);
+  $('toast').animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none', offset: 0.06 }, { opacity: 1, transform: 'none', offset: 0.92 }, { opacity: 0, transform: 'none' }], 4500);
 }
 
 // ---------- The story: pages left behind in the fortress ----------
@@ -327,7 +346,8 @@ function loadMap(seed) {
   for (const t of targets.list) targets.grow(t, player);
   showMenuButtons();
 }
-function startWaves(wave) {
+/** nightmare: go straight to The Oopsie instead. */
+function startWaves(wave, nightmare = false) {
   if (map.boss) enterMap(generateMap(randomSeedName()));
   targets.reset({ spots: [] });
   mode = 'waves'; foes = battle; started = true;
@@ -336,14 +356,15 @@ function startWaves(wave) {
   guns.forEach((g, i) => { ammo[i] = g.clip; });
   spawn();
   battle.stop();
-  battle.start(wave, map);
+  if (nightmare) battle.startNightmare(map); else battle.start(wave, map);
   pages.clear(); pageCard.clear();
-  foundPages(story.add('grew'));
+  if (!nightmare) foundPages(story.add('grew'));
 }
 const begin = {
   waves: () => startWaves(1),
   boss: () => startWaves(BOSS_EVERY),
   boss2: () => startWaves(BOSS_EVERY * 2),
+  oopsie: () => startWaves(1, true),
   practice() { popped = oopsies = 0; loadMap(map.boss ? randomSeedName() : map.seed); started = true; },
 };
 /** The run is over: hand the mouse back and show how it went. */
@@ -351,15 +372,15 @@ function endRun() {
   const { wave, kills, startWave } = battle;
   const full = startWave === 1, old = best;
   if (full && wave > best) { best = wave; showBest(); try { localStorage.setItem('oopsie-best-wave', best); } catch { /* fine */ } }
+  leaveRun(`You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed. ${!full ? 'Runs that start at the boss don\'t count for your best.' : wave > old ? 'New best!' : `Your best is wave ${old}.`}`);
+}
+function leaveRun(title, text) {
   loadMap(map.boss ? randomSeedName() : map.seed);
   document.exitPointerLock?.();
   setPlaying(false);
   tabs.open('play');
   $('result').hidden = false;
-  $('result').replaceChildren(
-    Object.assign(document.createElement('b'), { textContent: `You reached wave ${wave}` }),
-    Object.assign(document.createElement('span'), { textContent: `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed. ${!full ? 'Runs that start at the boss don\'t count for your best.' : wave > old ? 'New best!' : `Your best is wave ${old}.`}` }),
-  );
+  $('result').replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: text }));
 }
 let best = 0;
 try { best = Number(localStorage.getItem('oopsie-best-wave')) || 0; } catch { /* fine */ }
@@ -408,7 +429,7 @@ function showTitle(big, small) {
  * raw: falls and lava, which no upgrade softens.
  */
 function hurtPlayer(amount, from, { burn = false, shove = 0, raw = false } = {}) {
-  if (outTime > 0 || !playing) return;
+  if (outTime > 0 || !playing || battle.dream.holds) return;
   if (!raw && gadgets.guard()) { effects.burst({ x: player.x, y: player.y + 1, z: player.z }, ['#ece6d8', '#f0b020'], 16, 6); return; }
   if (!raw) amount *= build.stats.armour;
   health -= amount; sinceHurt = 0;
@@ -443,8 +464,8 @@ function press(code, again = false) {
   keys.add(code);
   if (again) return true;
   if (action === 'fire') firing = firePressed = true;
-  if (action === 'punch') fist.press();
-  if (action === 'reload') reload();
+  if (action === 'punch' && !battle.dream.touch()) fist.press();
+  if (action === 'reload' && !battle.dream.holds) reload();
   if (action === 'newmap' && mode === 'practice') { loadMap(randomSeedName()); started = true; }
   if (/^gun\d$/.test(action)) swapGun(Number(action.slice(3)) - 1);
   if (action === 'nextgun') swapGun((gun + 1) % GUNS.length);
@@ -786,10 +807,13 @@ function readInput() {
 
 let jumpWas = false;
 function simulate(dt) {
-  if (outTime <= 0) stepFist(dt); // before the shots move, so a parry in time always counts
+  const { dream } = battle;
+  if (outTime <= 0 && !dream.holds) stepFist(dt); // before the shots move, so a parry in time always counts
   arsenal.before();
   if (mode === 'waves') battle.step(dt, fallLimit); else targets.step(dt, map, fallLimit, lostTarget);
   arsenal.after();
+  if (!playing) return; // that was the end of a rematch
+  if (dream.holds) { previous.x = player.x; previous.y = player.y; previous.z = player.z; firePressed = false; return; }
   if (outTime > 0) {
     outTime -= dt;
     if (outTime <= 0) { if (mode === 'waves') endRun(); else spawn(); }
@@ -824,7 +848,8 @@ function simulate(dt) {
   const { regenWait, regenRate, maxHealth } = build.stats;
   if (sinceHurt > regenWait) health = Math.min(maxHealth, health + regenRate * dt);
   if (player.y < fallLimit && health > 0) {
-    if (map.boss) { // bounce off the lava, burnt but with a chance to get back
+    if (dream.inside && dream.phase !== 'duel') placePlayer(); // nothing can hurt you there yet
+    else if (map.boss && map.lavaLevel > -30) { // bounce off the lava, burnt but with a chance to get back
       hurtPlayer(LAVA_DAMAGE, player, { raw: true });
       player.vy = LAVA_BOUNCE; player.y = fallLimit; player.grounded = false; player.jumped = true; player.flight = null;
       play('burn');
@@ -834,8 +859,10 @@ function simulate(dt) {
       announce('OOPSIE!'); play('oopsie');
       oopsies++;
       placePlayer();
-    } else if (!springBack(true)) { health = 0; knockOut('OOPSIE!'); }
+    } else if (dream.inside) health = 0; // sorted out below
+    else if (!springBack(true)) { health = 0; knockOut('OOPSIE!'); }
   }
+  if (health <= 0 && dream.fall()) { health = 1; burning = 0; return; } // The Oopsie has other plans
   if (health <= 0 && !springBack()) { health = 0; knockOut(mode === 'waves' ? 'DEAD!' : 'MELTED!'); }
 }
 
@@ -874,12 +901,15 @@ function placeCamera(dt) {
   const jolt = () => (Math.random() - 0.5) * shake * 0.06;
   const punch = swingPose(fist.time + leftover), lean = punch?.lean ?? 0;
   camera.rotation.set(pitch + jolt(), yaw + jolt(), tilt + jolt() - lean * 0.022);
+  film = battle.dream.film({ x: player.x, y: player.y, z: player.z, yaw });
+  if (film) { camera.position.set(film.x, film.y, film.z); camera.rotation.set(film.pitch + jolt(), film.yaw + jolt(), film.roll + jolt()); }
   backdrop.sky.position.copy(camera.position);
 
   const widen = Math.min(28, Math.max(0, Math.hypot(speed, player.vy * 0.5) - 11) * 0.7);
   speedView += (widen - speedView) * ease(6);
   // Reloading needs both hands and your eyes, and so does punching if you're looking through a scope.
-  aiming.step(dt, held('aim') && outTime <= 0 && reloadTime <= 0 && !(guns[gun].scope && punch), guns[gun], settings.zoomonly);
+  if (battle.dream.holds) aiming.reset(); // a scene never plays through a scope
+  aiming.step(dt, held('aim') && !battle.dream.holds && outTime <= 0 && reloadTime <= 0 && !(guns[gun].scope && punch), guns[gun], settings.zoomonly);
   applyView();
 
   // Gun sway, recoil and swap. The view model does the reload on top.
@@ -904,6 +934,7 @@ function placeCamera(dt) {
   muzzleFlash.position.set(0, (16 - g.barrel) * PIXEL, -0.05);
 }
 
+let film = null; // where your eyes are while a scene plays
 /** Where the vine leaves the gun, in the world. */
 function vineStart() {
   camera.updateMatrixWorld();
@@ -959,6 +990,7 @@ function showGear() {
   if (own.cactus) rows.push(['Cactus', gadgets.needles <= 0 ? 'ready' : 'growing', 1 - Math.max(0, gadgets.needles) / own.cactus.wait]);
   if (own.dynamo) rows.push(['Dynamo', `+${Math.round((gadgets.boost(Math.hypot(player.vx, player.vz)) - 1) * 100)}%`, (gadgets.boost(Math.hypot(player.vx, player.vz)) - 1) / own.dynamo.most]);
   if (own.spring) rows.push(['Second Spring', 'ready', 1]);
+  if (build.level('scarf')) rows.push(['Torn Scarf', 'parry x3', 1]);
   show('gear', rows.map((r) => `${r[0]}|${r[1]}|${Math.round(r[2] * 20) / 20}`).join(';'), (v) => {
     $('gear').replaceChildren(...(v ? v.split(';') : []).map((row) => {
       const [name, note, full] = row.split('|'), li = document.createElement('li'), bar = document.createElement('i');
@@ -972,10 +1004,16 @@ function showGear() {
 const marks = Array.from({ length: 3 }, () => { const m = document.createElement('i'); $('marks').append(m); return m; });
 const spot = new THREE.Vector3();
 function showBattle() {
-  show('wave', battle.wave, (v) => {
-    $('wave').textContent = `WAVE ${v}`;
+  const { dream } = battle, asleep = dream.inside;
+  show('wave', asleep ? 0 : battle.wave, (v) => {
+    $('wave').textContent = v ? `WAVE ${v}` : 'WAVE ???';
     $('track').replaceChildren(...waveTrack(v).map((className) => Object.assign(document.createElement('li'), { className })));
   });
+  show('film', dream.holds, (v) => $('hud').classList.toggle('film', v));
+  show('dream', asleep, (v) => $('hud').classList.toggle('dream', v));
+  show('saying', dream.voice.text, (v) => { $('subtitle').textContent = v; });
+  show('shouting', /[A-Z]{3}/.test(dream.voice.text), (v) => $('subtitle').classList.toggle('loud', v));
+  show('prompt', dream.near ? (controls.binds.punch.some(Boolean) ? controls.keyFor('punch') : 'Punch') : '', (v) => { $('prompt').hidden = !v; $('prompt').firstElementChild.textContent = v; });
   show('left', battle.phase === 'fight' ? `${battle.left} left` : battle.phase === 'calm' ? 'Get ready' : battle.left && battle.phase === 'boss' ? `${battle.left} left` : '', (v) => { $('left').textContent = v; });
   const { boss } = battle;
   show('boss', !!boss && boss.state !== 'gone' && (boss.state !== 'intro' || boss.clock > 5.8), (v) => { $('boss').hidden = !v; });
@@ -999,7 +1037,7 @@ function showBattle() {
 
 /** Tells the band what is going on. */
 function conduct() {
-  tune = cueFor({ garden: gardening, menu: !playing && !started, paused: !playing, waves: mode === 'waves', wave: battle.wave, phase: battle.phase, arena: map.boss, boss: battle.boss, alive: battle.list.length, out: mode === 'waves' && outTime > 0 }, tune);
+  tune = cueFor({ garden: gardening, menu: !playing && !started, paused: !playing, waves: mode === 'waves', wave: battle.wave, phase: battle.phase, hush: battle.dream.hush, arena: map.boss, boss: battle.boss, alive: battle.list.length, out: mode === 'waves' && outTime > 0 }, tune);
   setMusic(tune);
 }
 function advance(dt) {
@@ -1018,10 +1056,10 @@ function advance(dt) {
     if (!playing) { leftover = 0; return; } // the run just ended
     placeCamera(dt);
     watchFall(dt);
-    if (outTime <= 0) updateGun(dt);
+    if (outTime <= 0 && !battle.dream.holds) updateGun(dt);
     if (mode === 'waves') {
       battle.update(dt, time);
-      if (outTime <= 0) gadgetView.update(dt, gadgets, { x: camera.position.x, y: camera.position.y - eye - stepSmooth, z: camera.position.z }, yaw, 1, pitch); else gadgetView.clear();
+      if (outTime <= 0 && !film) gadgetView.update(dt, gadgets, { x: camera.position.x, y: camera.position.y - eye - stepSmooth, z: camera.position.z }, yaw, 1, pitch); else gadgetView.clear();
       gadgetView.group.visible = !aiming.scoped; // or a floating bottle fills the scope
     } else targets.update(dt, time, player);
     lookAlong();
@@ -1066,15 +1104,17 @@ function render() {
   if (garden.inside) { screen.begin(); renderer.render(garden.garage.scene, garden.garage.camera); screen.end(); return; }
   const inMenu = !playing && !gardening && tabs.current === 'play';
   if (inMenu && ++posterFrame % 3 === 0) drawPicture(poster.scene, poster.camera, $('poster'));
+  screen.setMood({ sad: battle.dream.sad, glitch: battle.dream.glitch, faint: film?.faint, clock: time });
   screen.begin();
   renderer.render(scene, camera);
-  if ((playing || gardening) && outTime <= 0 && !aiming.scoped) { renderer.clearDepth(); renderer.render(handScene, handCamera); }
+  if ((playing || gardening) && outTime <= 0 && !film && !aiming.scoped) { renderer.clearDepth(); renderer.render(handScene, handCamera); }
   if (inMenu) { // your character, standing between the menu and the map
     const { stand } = portrait;
     stand.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.12, 0, innerWidth, innerHeight);
     renderer.clearDepth(); renderer.render(portrait.scene, stand);
   }
   screen.end();
+  screen.setMood();
 }
 
 let last = performance.now();
@@ -1107,7 +1147,7 @@ window.oopsie = {
   trigger(on) { firing = firePressed = on; },
   swapGun, reload, aiming, settings, press, release, defeated, progress, tabs, story, pages,
   get build() { return build; }, gadgets, arsenal, garden, gadgetView, openGarden, closeGarden, applyBuild,
-  get tune() { return tune; },
+  get tune() { return tune; }, get dream() { return battle.dream; },
   setAmmo(v) { ammo[gun] = v; },
   arm(id) { build.swap(id); applyBuild(); guns.forEach((g, i) => { ammo[i] = g.clip; }); }, // takes any weapon from guns.js
   stopLoop() { renderer.setAnimationLoop(null); },

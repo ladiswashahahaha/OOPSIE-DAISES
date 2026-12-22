@@ -1,6 +1,7 @@
 // The story: pages somebody left behind when the fortress was abandoned. No page elements in here.
 // They are read in this order. how: 'start' comes with your first run, 'found' lies in an arena,
 // 'boss' is what a boss was sitting on, and 'end' arrives when you have all the others.
+// secret: not counted and not hinted at, only there once you have it.
 // photo: 'player', 'daisy', 'fortress' or a kind from the Index.
 export const PAGES = [
   {
@@ -67,6 +68,10 @@ export const PAGES = [
     id: 'home', how: 'end', title: 'Postcard from Poppy (41)', from: 'The stamp is a daisy', photo: 'player',
     text: ['We can see the Lantern from here at night. Now and then something small and white goes past it, much too fast, and another light goes out behind it. So you grew.', 'We are fixing up the boats. It may take a while. Keep the Lantern safe until we are home.', 'P.S. The committee says sorry about the names. The committee is lying.'],
   },
+  {
+    id: 'first', how: 'boss', boss: 'oopsie', secret: true, title: 'The first one', from: 'Folded very small, never sent', photo: 'oopsie',
+    text: ['There was one before you. It grew in winter and we were so proud. Then it broke, and nobody knew The Garden needed a week. We planted you on top of it.', 'It still thinks it is on duty. If you ever meet it, please do not laugh at its scarf. That was mine too.', 'Tell it that it can stop now. Sorry. Love, Poppy'],
+  },
 ];
 const byId = Object.fromEntries(PAGES.map((p) => [p.id, p]));
 const SAVE = 'oopsie-story';
@@ -83,6 +88,8 @@ export class Story {
   }
   save() { try { this.store.setItem(SAVE, JSON.stringify({ found: [...this.found], read: [...this.read] })); } catch { /* fine */ } }
   has(id) { return this.found.has(id); }
+  /** How many of the pages you know about, and how many of those you have. */
+  get count() { const open = PAGES.filter((p) => !p.secret); return { have: open.filter((p) => this.has(p.id)).length, all: open.length }; }
   /** The page that lies in the arena next, or null when you have them all. */
   get next() { return PAGES.find((p) => p.how === 'found' && !this.has(p.id)) ?? null; }
   /** Pages you have but never opened in the menu. */
@@ -92,8 +99,8 @@ export class Story {
     if (!byId[id] || this.has(id)) return [];
     const news = [byId[id]];
     this.found.add(id);
-    const end = PAGES.at(-1);
-    if (!this.has(end.id) && PAGES.every((p) => p === end || this.has(p.id))) { this.found.add(end.id); news.push(end); }
+    const end = PAGES.find((p) => p.how === 'end');
+    if (!this.has(end.id) && PAGES.every((p) => p === end || p.secret || this.has(p.id))) { this.found.add(end.id); news.push(end); }
     this.save();
     return news;
   }

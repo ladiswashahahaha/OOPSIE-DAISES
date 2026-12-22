@@ -132,8 +132,17 @@ export const MODS = [
   mod(2, 'polish2', 'Elbow Grease', Infinity, 'Nothing left to bolt on, so polish it.', (g, l) => { g.air.force *= 1 + 0.02 * l; }, (g, plain) => [['Force', percent(g.air.force / plain.air.force - 1)]], { spare: true }),
 ];
 
+// ---------- 4. Things the Garden never has ----------
+export const KEEPSAKES = [ // what The Oopsie leaves behind
+  {
+    id: 'scarf', name: 'Torn Scarf', max: 1, text: 'It was red once. Every shot you parry goes back as three.',
+    change(s, l) { s.echoes = 2 * l; },
+    facts: (s) => [['Shots sent back by a parry', 1 + s.echoes]],
+  },
+];
+
 export const CATEGORIES = { body: BODY, equipment: EQUIPMENT, weapon: MODS };
-export const ALL = [...BODY, ...EQUIPMENT, ...MODS];
+export const ALL = [...BODY, ...EQUIPMENT, ...MODS, ...KEEPSAKES];
 const byId = Object.fromEntries(ALL.map((u) => [u.id, u]));
 
 /** Does this mod do anything on the weapon in its slot? Everything that isn't a mod always fits. */
@@ -143,7 +152,7 @@ export const fits = (u, loadout) => u.gun === undefined || !weapon[loadout[u.gun
 function add(levels, loadout) {
   const s = {
     maxHealth: BASE.health, regenWait: BASE.regenWait, regenRate: BASE.regenRate, armour: 1, airJumps: 0,
-    punch: { damage: 1, shove: 1, reach: 1 }, tuning: { ...TUNING }, gadgets: {}, gadgetPower: 1,
+    punch: { damage: 1, shove: 1, reach: 1 }, tuning: { ...TUNING }, gadgets: {}, gadgetPower: 1, echoes: 0,
     guns: loadout.map((id) => weapon[id]).map((g) => ({ ...g, ...(g.air && { air: { ...g.air } }) })),
   };
   for (const u of ALL) if (levels[u.id]) u.change(s, levels[u.id]);
