@@ -63,7 +63,24 @@ export const WEAPONS = [
   // else survives it, not even the ones still on their way: see fallout.js. It starts empty.
   { ...gadget, id: 'nuke', row: 18, zoom: 1.35, name: 'Atom Blossom', text: 'A nuclear bomb. Takes forever to charge, then ends the whole wave.', clip: 1, push: 0, sound: 'toss', use: 'nuke', nuke: { damage: 2000, boss: 0.5 }, skip: ['bell', 'gust', 'frost', 'pollen', 'secondwind', 'mint'], air: { range: 3, force: 26, hold: 6, refillGround: 120, refillAir: 120 } },
 ];
-export const weapon = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
+
+// The special guns: only from Honest Morel's shop or the machine between waves (see events.js), never in The Garden.
+// Each is another weapon with one thing taken much too far, and something you give up for it. from: the weapon it is
+// made out of, which it looks and works like. tint: the colours it is painted in. price: max health, for the rest of the run.
+const special = (from, more) => ({ ...WEAPONS.find((w) => w.id === from), from, ...more });
+export const SPECIALS = [
+  special('rifle', { id: 'dahlia', price: 15, name: 'Double Dahlia', text: 'Two bullets for every one. They can\'t agree on a direction.', pellets: 2, damage: 8, spread: 0.034, clip: 28, tint: ['#5a0f3c', '#ff5fa8', '#ffe0f0'] }),
+  special('thorn', { id: 'splinter', price: 15, name: 'The Splinter', text: 'Goes through everyone, and heads hate it. Four shots.', damage: 48, pierce: 9, crit: 3.2, clip: 4, tint: ['#10324a', '#3fc8ff', '#e8fbff'] }),
+  special('sprinkler', { id: 'monsoon', price: 15, name: 'Monsoon', text: 'Full speed right away. Then a very long reload.', spin: { from: 0.09, time: 0.2 }, clip: 90, reload: 3.4, tint: ['#123a2c', '#28d8a0', '#e4fff4'] }),
+  special('wasps', { id: 'hornets', price: 20, name: 'Hornet Hotel', text: 'Fewer guests, much worse tempers. They find their own way.', damage: 31, delay: 0.3, clip: 14, kick: 0.012, tint: ['#4a1408', '#ff7a1a', '#ffe9a0'] }),
+  special('double', { id: 'blunder', price: 20, name: "Grandma's Blunderbuss", text: 'Everything in the kitchen drawer, in one go. One go only.', pellets: 28, damage: 8, spread: 0.15, clip: 1, reload: 1.25, delay: 0.3, tint: ['#3c2408', '#e8b02a', '#fff4c0'] }),
+  special('pumpkin', { id: 'bluemoon', price: 20, name: 'Blue Moon', text: 'A bomb the size of a shed. Two of them, and then you wait.', damage: 205, blast: 8.5, clip: 2, delay: 1.1, reload: 2.3, tint: ['#141a4a', '#4a78ff', '#dce8ff'] }),
+  special('lightning', { id: 'reunion', price: 15, name: 'Family Reunion', text: 'The bolt visits everyone. Nobody gets the full force.', damage: 110, chain: { more: 11, range: 15, share: 0.9 }, clip: 5, tint: ['#2c1048', '#b06aff', '#f4e4ff'] }),
+  special('saw', { id: 'pinball', price: 15, name: 'Pinball', text: 'A blade that will not lie down. It just keeps bouncing.', damage: 95, bounces: 18, clip: 6, tint: ['#4a0a12', '#ff3b50', '#ffe0d8'] }),
+  special('blaster', { id: 'hiccup', price: 10, name: 'Hiccups', text: 'Six little blasts instead of three big ones.', clip: 6, push: 11, air: { range: 8, width: 0.75, force: 15, refillGround: 0.6, refillAir: 1.5 }, tint: ['#3a4a08', '#c8f02a', '#fbffd8'] }),
+  special('tulip', { id: 'bigsip', price: 10, name: 'The Big Sip', text: 'Sucks in half an island, for longer. Takes ages to get thirsty again.', air: { range: 13, force: 13, hold: 3.2, refillGround: 10, refillAir: 12 }, tint: ['#2a0a3a', '#d03ad8', '#ffd8ff'] }),
+];
+export const weapon = Object.fromEntries([...WEAPONS, ...SPECIALS].map((w) => [w.id, w]));
 /** What you start every run with, by slot. */
 export const START = ['rifle', 'shotgun', 'blaster'];
 export const GUNS = START.map((id) => weapon[id]);

@@ -2,6 +2,7 @@
 // Numbers only, no graphics. parts.js holds what they look like, gadgets.js how the gadgets work.
 import { TUNING } from './player.js';
 import { WEAPONS, START, weapon } from './guns.js';
+import { BOOSTS } from './boosts.js';
 
 export const BASE = { health: 100, regenWait: 3, regenRate: 15 };
 
@@ -75,7 +76,7 @@ export const GROWTHS = [
     (s) => [['Health past full', s.traits.over ? `+${s.traits.over}` : 'none'], ['Health per kill', s.traits.snack ?? 0], ['Healing waits', seconds(s.regenWait)]]),
   growth('back', 'glider', 'Seed Glider', 'Hold jump on a long fall and you sail down slowly.', (s) => { s.traits.glide = true; },
     (s) => [['Falling speed', s.traits.glide ? '12 km/h' : 'no limit']]),
-  growth('back', 'tailwind', 'Tailwind', 'Your guns hit harder while you are in the air, and softer with your feet on the ground.', (s) => { s.traits.air = 0.15; s.traits.ground = -0.1; },
+  growth('back', 'tailwind', 'Thistledown', 'Your guns hit harder while you are in the air, and softer with your feet on the ground.', (s) => { s.traits.air = 0.15; s.traits.ground = -0.1; },
     (s) => [['In the air', percent(s.traits.air ?? 0)], ['On the ground', percent(s.traits.ground ?? 0)]]),
   growth('arms', 'glove', 'Golden Glove', 'Land a punch or a parry, and your guns hit harder for 4 seconds. Parries heal half.', (s) => { s.traits.glove = 0.2; s.parryHeal = 0.5; },
     (s) => [['Guns, after a punch', percent(s.traits.glove ?? 0)], ['A parry heals', `${s.parryHeal * 100}%`]]),
@@ -225,8 +226,8 @@ const byId = Object.fromEntries(ALL.map((u) => [u.id, u]));
 /** Does this mod do anything on the weapon in its slot? Everything that isn't a mod always fits. */
 export const fits = (u, loadout) => u.gun === undefined || !weapon[loadout[u.gun]].skip?.includes(u.id);
 
-/** What a set of levels adds up to. loadout: the weapon id in each slot. */
-function add(levels, loadout) {
+/** What a set of levels adds up to. loadout: the weapon id in each slot. boosts: what you won for this wave. paid: health you gave Morel. */
+function add(levels, loadout, boosts = [], paid = 0) {
   const s = {
     maxHealth: BASE.health, regenWait: BASE.regenWait, regenRate: BASE.regenRate, armour: 1, airJumps: 0,
     punch: { damage: 1, shove: 1, reach: 1 }, tuning: { ...TUNING }, gadgets: {}, gadgetPower: 1, echoes: 0,
@@ -234,25 +235,34 @@ function add(levels, loadout) {
     guns: loadout.map((id) => weapon[id]).map((g) => ({ ...g, ...(g.air && { air: { ...g.air } }) })),
   };
   for (const u of ALL) if (levels[u.id]) u.change(s, levels[u.id]);
+  for (const id of boosts) BOOSTS[id].change(s);
+  s.maxHealth -= paid;
   return s;
 }
 
 /** Everything picked so far in this run. */
 export class Build {
-  constructor() { this.levels = {}; this.loadout = [...START]; this.passed = []; this.stats = add({}, this.loadout); }
+  constructor() { this.levels = {}; this.loadout = [...START]; this.passed = []; this.boosts = []; this.paid = 0; this.stats = this.sum(); }
+  sum(levels = this.levels, loadout = this.loadout) { return add(levels, loadout, this.boosts, this.paid); }
+  /** Something for the next wave only. */
+  boost(id) { if (!this.boosts.includes(id)) this.boosts.push(id); this.stats = this.sum(); }
+  /** Loses one boost, or all of them. Returns whether that changed anything. */
+  forget(id) { const had = this.boosts.length; this.boosts = id ? this.boosts.filter((b) => b !== id) : []; this.stats = this.sum(); return this.boosts.length < had; }
+  /** Pays with max health, for good. */
+  pay(health) { this.paid += health; this.stats = this.sum(); }
   level(id) { return this.levels[id] ?? 0; }
   full(id) { return this.level(id) >= byId[id].max; }
   take(id) {
     if (this.full(id)) return false;
     this.levels = { ...without(this.levels, id), [id]: this.level(id) + 1 };
-    this.stats = add(this.levels, this.loadout);
+    this.stats = this.sum();
     return true;
   }
   /** Takes one away again, for things that get used up. */
-  spend(id) { delete this.levels[id]; this.stats = add(this.levels, this.loadout); }
+  spend(id) { delete this.levels[id]; this.stats = this.sum(); }
   /** What one more level changes: [{ name, now, next }] */
   compare(id) {
-    const u = byId[id], next = u.facts(add({ ...without(this.levels, id), [id]: this.level(id) + 1 }, this.loadout)), now = u.facts(this.stats);
+    const u = byId[id], next = u.facts(this.sum({ ...without(this.levels, id), [id]: this.level(id) + 1 })), now = u.facts(this.stats);
     return next.map(([name, value], i) => ({ name, now: now[i][1], next: value })).filter((f) => f.now !== f.next);
   }
 
@@ -262,10 +272,10 @@ export class Build {
   /** The loadout with this weapon in its slot. */
   with(id) { return this.loadout.map((old, slot) => (slot === weapon[id].slot ? id : old)); }
   /** Puts another weapon in its slot. Mods stay with the slot. */
-  swap(id) { this.loadout = this.with(id); this.stats = add(this.levels, this.loadout); }
+  swap(id) { this.loadout = this.with(id); this.stats = this.sum(); }
   /** What would change by swapping: [{ name, now, next }], with your mods counted in. */
   compareSwap(id) {
-    const { slot } = weapon[id], now = gunFacts(this.stats.guns[slot]), next = gunFacts(add(this.levels, this.with(id)).guns[slot]);
+    const { slot } = weapon[id], now = gunFacts(this.stats.guns[slot]), next = gunFacts(this.sum(this.levels, this.with(id)).guns[slot]);
     return next.map(([name, value], i) => ({ name, now: now[i][1], next: value })).filter((f) => f.now !== f.next);
   }
   /** Names of mods you have that would do nothing on this weapon. They come back if you swap again. */

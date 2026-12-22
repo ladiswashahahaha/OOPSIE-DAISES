@@ -6,7 +6,7 @@ import { randomSeedName } from './rng.js';
 import { raycast } from './world.js';
 import { createPlayer, stepPlayer, pushPlayer, boostPlayer, eyeHeight } from './player.js';
 import { createBackdrop, buildArena, drawMinimap, LAVA_LEVEL } from './scene.js';
-import { GUNS } from './guns.js';
+import { GUNS, weapon } from './guns.js';
 import { Arsenal } from './arsenal.js';
 import { NukeView } from './nuke.js';
 import { ArsenalView } from './arsenalview.js';
@@ -19,6 +19,8 @@ import { RetroScreen } from './retro.js';
 import { Targets, buildDaisy } from './targets.js';
 import { Effects } from './effects.js';
 import { Battle, BOSSES } from './battle.js';
+import { RULES as RULES_EVENTS, onStall, STALL } from './events.js';
+import { BOOSTS } from './boosts.js';
 import { checkForUpdate } from './update.js';
 import { Coop, REVIVE, COLOURS, TOGETHER } from './coop.js';
 import { Versus, TEAMS, RULES } from './versus.js';
@@ -126,6 +128,12 @@ const battle = new Battle(scene, art.tiles, effects, {
   ready() { health = build.stats.maxHealth; burning = 0; loadGuns(); },
   wake(left) { health = left; burning = 0; sinceHurt = 0; loadGuns(); },
   reward: takeScarf,
+  // And this is for what happens between waves (see events.js).
+  sheet: art.guns,
+  boost(id) { build.boost(id); applyBuild(); },
+  forget(id) { if (build.forget(id)) applyBuild(); },
+  bitten(amount, at) { hurtPlayer(amount, at, { shove: 16, raw: true }); },
+  deal: takeSpecial,
   rematchOver(won) { if (coop.running) coop.finish(won); else rematchEnd(won); },
 });
 
@@ -224,6 +232,18 @@ function loadGuns() {
 }
 /** Everything that was flying about is gone. A bomb that never went off goes back in the gun. */
 function clearArsenal() { if (arsenal.armed) ammo[2] = Math.min(guns[2].clip, ammo[2] + 1); arsenal.reset(); nukeView.clear(); }
+/** Morel's price is max health, for the rest of the run. Returns whether you could pay. */
+function takeSpecial(id, price) {
+  if (build.stats.maxHealth - price < RULES_EVENTS.leastHealth) return false;
+  build.pay(price); build.swap(id); applyBuild();
+  health = Math.min(health, build.stats.maxHealth);
+  const { slot } = build.stats.guns.find((g) => g.id === id);
+  ammo[slot] = guns[slot].clip; loaded[slot] = id;
+  if (gun === slot) { reloadTime = 0; swapTime = 0.06; } else swapGun(slot);
+  play('confirm'); coop.dress();
+  if (!price) toast('Yours: ', guns[slot].name, '.'); // Morel says it himself
+  return true;
+}
 /** What you get for beating The Oopsie, for the rest of the run. The Garden never has it. */
 function takeScarf() {
   if (!build.take('scarf')) return;
@@ -505,7 +525,7 @@ function startWaves(wave, nightmare = false, invite = null) {
   battle.stop(); versus.stop();
   crew.clear();
   status = invite && !playing ? 'late' : 'up'; revive = bleed = 0;
-  if (invite) { battle.join(map, wave, invite.start); if (invite.dream) battle.dream.join(invite.dream); }
+  if (invite) { battle.join(map, wave, invite.start); if (invite.event) battle.events.join(invite.event); if (invite.dream) battle.dream.join(invite.dream); }
   else {
     if (coop.role === 'host') coop.begin();
     if (nightmare) battle.startNightmare(map); else battle.start(wave, map);
@@ -599,6 +619,7 @@ function earned(items) {
   wardrobeTab.badge();
 }
 function waveCleared(wave) {
+  if (build.forget()) applyBuild(); // what you won only lasted this wave
   if (battle.startWave === 1) earned(closet.reach('clear', wave));
   if (coop.running && status !== 'late') earned(closet.add('together'));
 }
@@ -690,7 +711,7 @@ function press(code, again = false) {
     return true;
   }
   if (action === 'fire') firing = firePressed = true;
-  if (action === 'punch' && !battle.dream.touch()) fist.press();
+  if (action === 'punch' && !battle.dream.touch() && !battle.events.press()) fist.press();
   if (action === 'reload' && !holding()) reload();
   if (action === 'newmap' && mode === 'practice') { loadMap(randomSeedName()); started = true; }
   if (/^gun\d$/.test(action)) swapGun(Number(action.slice(3)) - 1);
@@ -1158,7 +1179,7 @@ function simulate(dt) {
   else if (health > maxHealth) health = Math.max(maxHealth, health - 4 * dt); // a Second Stomach empties again
   else if (sinceHurt > regenWait) health = Math.min(maxHealth, health + regenRate * dt);
   if (player.y < fallLimit && health > 0) {
-    if ((dream.inside && dream.phase !== 'duel') || (mode === 'versus' && versus.phase !== 'fight')) placePlayer(); // nothing can hurt you there yet
+    if ((dream.inside && dream.phase !== 'duel') || battle.events.on || (mode === 'versus' && versus.phase !== 'fight')) placePlayer(); // nothing can hurt you there yet
     else if (map.boss && map.lavaLevel > -30) { // bounce off the lava, burnt but with a chance to get back
       hurtPlayer(LAVA_DAMAGE, player, { raw: true });
       player.vy = LAVA_BOUNCE; player.y = fallLimit; player.grounded = false; player.jumped = true; player.flight = null;
@@ -1172,6 +1193,7 @@ function simulate(dt) {
     } else if (dream.inside && !coop.running) health = 0; // sorted out below
     else if (!springBack(true)) { health = 0; knockOut('OOPSIE!'); }
   }
+  if (health <= 0 && battle.events.on) health = 1; // nobody dies in the break
   if (health <= 0 && dream.fall()) { health = 1; burning = 0; return; } // The Oopsie has other plans
   if (health <= 0 && !springBack()) { health = 0; knockOut(mode === 'practice' ? 'MELTED!' : 'DEAD!'); }
 }
@@ -1332,6 +1354,7 @@ function showGear() {
   if (tricks.wind > 0) rows.push(['Second Wind', `+${Math.round(tricks.breeze * 100)}%`, tricks.wind / 3]);
   if (tricks.raging) rows.push(['Rage Sap', `+${Math.round(traits.rage * 100)}%`, 1]);
   if (own.spring) rows.push(['Second Spring', 'ready', 1]);
+  for (const id of build.boosts) rows.push([BOOSTS[id].name, BOOSTS[id].note, 1]);
   if (build.level('scarf')) rows.push(['Torn Scarf', 'parry x3', 1]);
   show('gear', rows.map((r) => `${r[0]}|${r[1]}|${Math.round(r[2] * 20) / 20}`).join(';'), (v) => {
     $('gear').replaceChildren(...(v ? v.split(';') : []).map((row) => {
@@ -1400,16 +1423,62 @@ function showBattle() {
   show('join', peeking(), (v) => { $('join').hidden = !v; });
   show('skip', act.skippable && !peeking() ? ['jump', 'punch'].filter((id) => controls.binds[id].some(Boolean)).map((id) => controls.keyFor(id))[0] ?? '' : '', (v) => { $('skip').hidden = !v; $('skip').firstElementChild.textContent = v; });
   show('dream', asleep, (v) => $('hud').classList.toggle('dream', v));
-  show('saying', dream.voice.text, (v) => { $('subtitle').textContent = v; });
+  show('saying', dream.voice.text || (battle.events.lineLeft > 0 ? battle.events.line : ''), (v) => { $('subtitle').textContent = v; });
   show('shouting', /[A-Z]{3}/.test(dream.voice.text), (v) => $('subtitle').classList.toggle('loud', v));
-  show('prompt', dream.near ? (controls.binds.punch.some(Boolean) ? controls.keyFor('punch') : 'Punch') : '', (v) => { $('prompt').hidden = !v; $('prompt').firstElementChild.textContent = v; });
-  show('left', battle.phase === 'fight' ? `${battle.left} left` : battle.phase === 'calm' ? 'Get ready' : battle.left && battle.phase === 'boss' ? `${battle.left} left` : '', (v) => { $('left').textContent = v; });
+  const near = battle.events.near, key = controls.binds.punch.some(Boolean) ? controls.keyFor('punch') : 'Punch';
+  const doing = dream.near ? 'Touch it' : near ? { bell: 'Ring the bell and start the wave', pull: 'Punch it', take: 'Take it', gun: `Buy it for ${near.id && weapon[near.id].price} max health` }[near.what] : '';
+  show('prompt', doing && `${key}|${doing}`, (v) => { $('prompt').hidden = !v; if (v) [$('prompt').firstElementChild.textContent, $('prompt').lastElementChild.textContent] = v.split('|'); });
+  show('left', battle.phase === 'fight' ? `${battle.left} left` : battle.phase === 'calm' ? 'Get ready' : battle.phase === 'event' ? 'Between waves' : battle.left && battle.phase === 'boss' ? `${battle.left} left` : '', (v) => { $('left').textContent = v; });
   const { boss } = battle;
   show('boss', !!boss && boss.state !== 'gone' && (boss.state !== 'intro' || boss.clock > 5.8), (v) => { $('boss').hidden = !v; });
   show('bosskind', boss ? map.boss : null, (v) => { if (v) { $('bossname').textContent = BOSSES[v].name; $('bossline').textContent = BOSSES[v].line; } $('boss').dataset.kind = v; });
   if (boss) show('bosshealth', boss.health / boss.maxHealth, (v) => { $('bosshealth').style.transform = $('bosslost').style.transform = `scaleX(${v})`; });
+  showEvent(near);
   // Point out the last few, so nobody has to search the map for them.
-  point(battle.queue.length || battle.list.length > 3 ? [] : battle.list);
+  point(battle.events.on ? eventMarks() : battle.queue.length || battle.list.length > 3 ? [] : battle.list);
+}
+/** The break between two waves: what is on, what is in front of you, and what it costs. */
+function showEvent(near) {
+  const { events } = battle, board = events.board, b = build;
+  show('event', board ? `${board.name}|${board.text}|${board.seconds ?? ''}` : '', (v) => { $('event').hidden = !v; if (v) [$('eventname').textContent, $('eventtext').textContent, $('eventtime').textContent] = v.split('|'); });
+  if (board) {
+    show('eventleft', Math.round(board.left * 200) / 200, (v) => { $('eventleft').style.transform = `scaleX(${v})`; });
+    show('eventdone', board.full === null ? -1 : Math.round(board.full * 100) / 100, (v) => { $('eventdone').parentElement.hidden = v < 0; $('eventdone').style.transform = `scaleX(${Math.max(0, v)})`; });
+  }
+  const w = near?.id ? weapon[near.id] : null, price = near?.what === 'gun' ? w.price : 0;
+  show('offer', w ? `${w.id}|${b.paid}|${b.loadout}` : '', (v) => {
+    $('offer').hidden = !v;
+    if (!v) return;
+    const el = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className }), facts = document.createElement('dl');
+    for (const f of [...b.compareSwap(w.id), ...(price ? [{ name: 'Max health', now: b.stats.maxHealth, next: b.stats.maxHealth - price }] : [])]) { const dd = el('dd', `${f.now} \u25b8 `); dd.append(el('b', `${f.next}`)); facts.append(el('dt', f.name), dd); }
+    const asleep = b.asleep(w.id);
+    $('offer').replaceChildren(el('h3', w.name), el('p', w.text), facts, el('p', `Replaces your ${weapon[b.loadout[w.slot]].name}.${asleep.length ? ` No use here: ${asleep.join(', ')}.` : ''}`, 'asleep'));
+  });
+  priceTags(events);
+}
+const tags = [0, 1, 2].map(() => { const t = Object.assign(document.createElement('span'), { className: 'pricetag' }); $('tags').append(t); return t; });
+/** Prices, floating over what Morel sells. */
+function priceTags(events) {
+  const shop = events.live && events.kind === 'shop';
+  tags.forEach((t, n) => {
+    const id = shop && n !== events.sold && !events.done ? events.data.stock[n] : null;
+    if (id) { const at = onStall(events.data.at, STALL.guns[n]); spot.set(at.x, at.y + 2.05, at.z); }
+    const far = id ? spot.distanceTo(camera.position) : 0;
+    if (id) spot.project(camera);
+    t.hidden = !id || spot.z > 1 || far > 24;
+    if (t.hidden) return;
+    const text = `${weapon[id].name}: ${weapon[id].price}`;
+    if (t.textContent !== text) t.textContent = text;
+    t.style.transform = `translate(${((spot.x + 1) / 2) * innerWidth}px,${((1 - spot.y) / 2) * innerHeight}px) translate(-50%,-100%)`;
+  });
+}
+/** What the arrows point at during an event. */
+function eventMarks() {
+  const { events } = battle, at = ([x, y, z]) => ({ body: { x, y: y - 1.2, z } });
+  if (events.kind === 'daisies') return events.list.slice(0, marks.length);
+  if (events.kind === 'rings') return events.data.rings.slice(events.passed, events.passed + 1).map(at);
+  if (events.kind === 'pinata') return events.targets;
+  return events.done ? [] : [{ body: { x: events.data.at[0], y: events.data.at[1] + 0.6, z: events.data.at[2] } }];
 }
 /** Marks over these, or on the edge of the screen in their direction. */
 function point(last) {
@@ -1429,7 +1498,7 @@ function point(last) {
 
 /** Tells the band what is going on. */
 function conduct() {
-  tune = cueFor({ garden: gardening || (!!battle.scene.room && (playing || coop.running)), menu: !playing && !started, paused: !playing && !coop.running, waves: mode !== 'practice', wave: versus.on ? 1 + versus.round : battle.wave, phase: versus.on ? versus.phase : battle.phase, hush: battle.dream.hush, arena: map.boss, boss: battle.boss, alive: versus.on ? (versus.wilting ? 9 : 1) : battle.list.length, out: mode !== 'practice' && helpless() && status !== 'garden' }, tune);
+  tune = cueFor({ garden: gardening || (!!battle.scene.room && (playing || coop.running)), menu: !playing && !started, paused: !playing && !coop.running, waves: mode !== 'practice', wave: versus.on ? 1 + versus.round : battle.wave, phase: versus.on ? versus.phase : battle.events.racing ? 'fight' : battle.phase, hush: battle.dream.hush, arena: map.boss, boss: battle.boss, alive: versus.on ? (versus.wilting ? 9 : 1) : battle.list.length, out: mode !== 'practice' && helpless() && status !== 'garden' }, tune);
   setMusic(tune);
 }
 function advance(dt) {
@@ -1549,6 +1618,7 @@ window.oopsie = {
   get build() { return build; }, gadgets, arsenal, garden, opening, gadgetView, openGarden, closeGarden, applyBuild, coop, crew, lobby, closet, wardrobeTab, versus, versusPlate, get status() { return status; },
   get tune() { return tune; }, get dream() { return battle.dream; },
   setAmmo(v) { ammo[gun] = v; },
+  event(kind) { battle.startEvent(kind); }, // starts one from events.js right away
   arm(id) { build.swap(id); applyBuild(); guns.forEach((g, i) => { ammo[i] = g.clip; }); }, // takes any weapon from guns.js
   stopLoop() { renderer.setAnimationLoop(null); },
   advance, render,
