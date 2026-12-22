@@ -10,12 +10,12 @@ import { PVP, strength } from './pvp.js';
 export const TEAMS = [{ name: 'Roses', colour: '#ff4458', petal: '#ff5a68' }, { name: 'Violets', colour: '#5f7dff', petal: '#7f98ff' }];
 export const SIZES = [1, 2, 3, 4]; // players in a team
 export const RULES = {
-  wins: 7, garden: 3,       // rounds to win a match; rounds between two visits to The Garden
+  wins: 50, garden: 2,       // rounds to win a match; rounds between two visits to The Garden
   countdown: 3, after: 3.2, final: 6, // seconds before a round, after it, and after the last one
-  wilt: 75, wiltRate: 6,    // after this many seconds everybody loses this much health a second, so a round always ends
-  seek: 20,                 // from then on you see where the others are
+  wilt: 40, wiltRate: 1,    // after this many seconds everybody loses this much health a second, so a round always ends
+  seek: 30,                 // from then on you see where the others are
   gather: 25, visit: 90,    // the longest a match waits for friends who still have to click, or are still in The Garden
-  fall: 35,                 // what falling off the map costs
+  fall: 99,                 // what falling off the map costs
 };
 const REMEMBER = 6;         // seconds after a hit that a fall still counts for whoever hit you
 const BODY = 0.46, HEAD = 0.34;
