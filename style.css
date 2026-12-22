@@ -43,7 +43,7 @@ button:disabled { opacity: .6; cursor: default; }
 .tip { margin-top: 18px; color: var(--quiet); }
 #minimap { width: 100%; aspect-ratio: 1; display: block; border: 2px solid var(--line); background: #4a0f12; }
 #portrait, #entrypicture, .cards canvas { width: 100%; display: block; image-rendering: pixelated; }
-#portrait { border: 2px solid var(--line); aspect-ratio: 200 / 50; }
+#portrait { border: 2px solid var(--line); aspect-ratio: 200 / 86; } #modes p { color: var(--quiet); }
 #seedform { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 #seed { flex: 1 1 100%; min-width: 0; font: inherit; color: var(--text); padding: 5px 8px; border: 2px solid var(--line); background: var(--panel); }
 label { display: block; margin-bottom: 16px; }
@@ -55,7 +55,8 @@ input[type=range] { display: block; width: 100%; margin-top: 4px; accent-color: 
 .bind button:hover { color: var(--panel); }
 #bindnote { min-height: 2.4em; margin: 10px 0 8px; color: #ffd23f; }
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-.cards button { padding: 0 0 6px; text-align: left; } .cards canvas { aspect-ratio: 130 / 46; margin-bottom: 4px; }
+.cards button { width: 100%; padding: 0 0 6px; text-align: left; } .cards .fight { padding: 3px; margin-top: 4px; text-align: center; font-weight: 700; background: var(--red); border-color: var(--red); color: #14060a; }
+.cards .fight:hover { background: var(--text); border-color: var(--text); } .cards canvas { aspect-ratio: 130 / 46; margin-bottom: 4px; }
 .cards b, .cards small { display: block; padding: 0 10px; } .cards b { line-height: 1.1; } .cards small { font: 16px/1.3 var(--hud); color: var(--quiet); }
 .cards button:hover small { color: inherit; }
 .cards [aria-pressed="true"] { border-color: var(--red); } .cards .locked b { color: var(--quiet); } .cards .locked:hover b { color: inherit; }

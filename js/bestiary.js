@@ -5,39 +5,52 @@ import { buildEnemy, poseEnemy } from './enemymodels.js';
 import { BOSSES } from './battle.js';
 import { ENEMY_GOAL, BOSS_GOAL } from './progress.js';
 
+// tease: shown while it is locked, so don't give it away. line, about, does and beat: shown once unlocked.
 // eye and look: where the camera is and what it points at. The figures face +z.
 export const ENTRIES = [
   {
     kind: 'zoomy', name: KINDS.zoomy.name, seen: 1, eye: [0.4, 1, 2.3], look: [0, 0.62, 0],
+    tease: 'Something small. Something fast. Something already behind you.',
     line: 'Has places to be. All of them are your face.',
+    about: "Built to deliver parcels. The parcels stopped, the running didn't, and nobody ever taught it to brake.",
     does: 'Sprints straight at you, crouches for a split second, then pounces.',
     beat: 'Shoot it early, or sidestep the pounce. It breaks easily.',
   },
   {
     kind: 'shooty', name: KINDS.shooty.name, seen: 3, eye: [0.6, 1.5, 3.7], look: [0, 1.05, 0],
+    tease: 'You will hear it charge up first. That is the polite part.',
     line: 'Named by the same committee as the others.',
+    about: "A security camera that got tired of only watching. It has excellent aim and no hobbies.",
     does: 'Keeps its distance and fires bursts of glowing darts.',
     beat: 'The head opens and glows before a burst. Keep moving sideways and close in.',
   },
   {
     kind: 'shieldy', name: KINDS.shieldy.name, seen: 5, eye: [1.4, 1.8, 4.6], look: [0, 1.25, 0],
+    tease: 'A door. An angry, walking door.',
     line: 'Very brave, from the front.',
+    about: "Used to guard a door. The door is long gone, so it took the frame along and guards that instead.",
     does: 'Walks you down behind a shield no bullet gets through, then bashes.',
     beat: 'It turns slowly. Get behind it and shoot the green weak spot on its back.',
   },
   {
     kind: 'explody', name: KINDS.explody.name, seen: 2, eye: [0.5, 1.3, 3.6], look: [0, 0.85, 0],
+    tease: 'Ticks when it is happy to see you.',
     line: 'Just wants a hug. Do not accept the hug.',
+    about: "Warm, friendly and full of explosives. It has never had a second date.",
     does: 'Runs up to you, lights its fuse and blows up.',
     beat: 'Pop it from afar. The blast hurts other enemies too, so do it in a crowd.',
   },
   {
     kind: 'demolisher', boss: true, seen: 10, eye: [10, 24, 62], look: [0, 14, 0],
+    tease: 'The lava is bubbling. Lava should not have shoulders.',
+    about: 'It was sent to knock down one old fortress. It did, and nobody told it to stop.',
     does: 'Slams, sweeps the platforms and lobs magma. Climb above it and it answers with a beam of lava from its head.',
     beat: 'Aim for the head. Jump over the shockwaves, and leave high ground when the warning flashes.',
   },
   {
     kind: 'devourer', boss: true, seen: 20, eye: [22, 12, 46], look: [0, 3, 8],
+    tease: 'The floor used to be bigger.',
+    about: 'A drill that was dug in too deep and got hungry. From the front it looks a bit like a daisy. It is not a daisy.',
     does: 'Eats the platform you are standing on, charges, breathes in and spews acid. Splits in two when it gets angry.',
     beat: 'Fire the Air Blaster into its open mouth to choke it.',
   },
@@ -60,9 +73,9 @@ function poseBoss(kind) {
 }
 
 export class Bestiary {
-  /** draw(scene, camera, canvas): puts a picture of a scene on a canvas, in the look of the game. */
-  constructor(tiles, progress, draw, $) {
-    Object.assign(this, { tiles, progress, draw, $ });
+  /** draw(scene, camera, canvas): puts a picture of a scene on a canvas, in the look of the game. fight(wave): starts a run at a boss. */
+  constructor(tiles, progress, draw, fight, $) {
+    Object.assign(this, { tiles, progress, draw, fight, $ });
     this.stages = {};
     this.night = new THREE.MeshBasicMaterial({ color: '#050308' });
     this.drawn = ''; this.chosen = ENTRIES[0]; this.cards = null;
@@ -104,7 +117,15 @@ export class Bestiary {
       canvas.dataset.w = 130; canvas.dataset.h = 46;
       card.append(canvas, document.createElement('b'), document.createElement('small'));
       card.addEventListener('click', () => { this.chosen = entry; this.fill(); });
-      this.$(entry.boss ? 'bosscards' : 'enemycards').append(card);
+      const cell = document.createElement('div');
+      cell.append(card);
+      if (entry.boss) { // you can always fight it, also before its page is open
+        const go = Object.assign(document.createElement('button'), { className: 'fight', textContent: 'Fight the boss' });
+        go.title = `Starts at wave ${entry.seen}. Doesn't count for your best.`;
+        go.addEventListener('click', () => this.fight(entry.seen));
+        cell.append(go);
+      }
+      this.$(entry.boss ? 'bosscards' : 'enemycards').append(cell);
       return card;
     });
   }
@@ -122,7 +143,7 @@ export class Bestiary {
     const entry = this.chosen, open = progress.unlocked(entry.kind), left = progress.goals[entry.kind] - progress.counts[entry.kind];
     $('entry').dataset.kind = entry.boss ? 'boss' : 'enemy';
     $('entryname').textContent = this.label(entry);
-    $('entryline').textContent = open ? entry.line : entry.boss ? 'Whatever it is, it is large.' : 'Probably friendly.';
+    $('entryline').textContent = open ? entry.line : entry.tease;
     const facts = [['First seen', `Wave ${entry.seen}`]];
     if (open) {
       if (entry.boss) facts.push(['Returns', 'Every 20 waves']);
@@ -130,7 +151,7 @@ export class Bestiary {
       facts.push(['Defeated', progress.counts[entry.kind]]);
     }
     $('entryfacts').replaceChildren(...facts.flatMap(([k, v]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: v })]));
-    const text = open ? [entry.does, entry.beat] : [entry.boss ? 'Defeat it once to unlock this page.' : `Defeat ${left} more to unlock this page.`];
+    const text = open ? [entry.about, entry.does, entry.beat] : [entry.boss ? 'Defeat it once to unlock this page.' : `Defeat ${left} more to unlock this page.`];
     $('entrytext').replaceChildren(...text.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
   }
   /** Every frame while the Index is open. */
