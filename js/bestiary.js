@@ -122,7 +122,7 @@ export const ENTRIES = [
     beat: 'Aim for the head. Jump over the shockwaves, and leave high ground when the warning flashes.',
   },
   {
-    kind: 'devourer', boss: true, eye: [22, 12, 46], look: [0, 3, 8],
+    kind: 'devourer', boss: true, eye: [11, 11, 46], look: [0, 6, 8],
     tease: 'The floor used to be bigger.',
     about: 'A drill that was dug in too deep and got hungry. From the front it looks a bit like a daisy. It is not a daisy.',
     does: 'Eats the platform you are standing on, charges, breathes in and spews acid. Splits in two when it gets angry.',

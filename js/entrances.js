@@ -35,7 +35,7 @@ const SHOTS = {
       { until: 1.9, fov: 60, view: (t, k) => ({ at: { x: mix(-10, -8, k), y: -5.5, z: z + 9 }, look: { x: mix(20, 9, k), y: -7, z }, roll: 0.05 }) },
       { until: 3.9, fov: 74, view: (t, k) => ({ at: { x: -13, y: mix(1, 3, k), z: z + 11 }, look: { x: 1, y: 2, z }, roll: -0.06 }) },
       { until: 5.6, fov: 64, view: (t, k) => ({ at: { x: 1.4, y: mark.y + mix(0.8, 1.2, k), z: mark.z + mix(3.4, 4.2, k) }, look: { x: 0, y: mix(2, 6, ease(k)), z } }) },
-      { until: 6.9, fov: 60, view: (t, k) => ({ at: { x: mix(3.2, 2.4, k), y: 3.4, z: mix(34, 31.5, k) }, look: between({ x: 0, y: 8, z: z + 1 }, head(), 0.7), roll: -0.08 }) },
+      { until: 6.9, fov: 60, view: (t, k) => ({ at: { x: mix(4.4, 3.4, k), y: mix(8.6, 9.6, k), z: mix(35, 32.5, k) }, look: between({ x: 0, y: 8, z: z + 1 }, head(), 0.7), roll: -0.08 }) },
     ];
   },
   // A house in the road. A light goes on. Then it has legs.
