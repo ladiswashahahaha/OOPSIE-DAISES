@@ -9,6 +9,7 @@ export function wakeAudio() {
   if (!ctx) {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
+    if (navigator.audioSession) navigator.audioSession.type = 'playback'; // iPhones: also with the ringer off, like any other game
     ctx = new AudioCtx();
     master = ctx.createGain();
     master.gain.value = volume;

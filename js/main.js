@@ -39,6 +39,10 @@ import { Report } from './report.js';
 import { Controls, makeTabs } from './menu.js';
 import { actionFor } from './keybinds.js';
 import { Aim } from './aim.js';
+import { Assist, HELP } from './assist.js';
+import { Pad, PAD, PAUSE, buttonName, turnSpeed } from './pad.js';
+import { Focus, Keypad } from './focus.js';
+import { Touch } from './touch.js';
 import { Between } from './between.js';
 import { Fist, swingPose, PUNCH, PARRY } from './punch.js';
 import { Knuckles } from './fists.js';
@@ -70,7 +74,7 @@ const TARGET_COUNT = 16;
 const $ = (id) => document.getElementById(id);
 
 // ---------- Settings, remembered between visits ----------
-const settings = { sensitivity: 1, fov: 100, volume: 0.5, music: 0.4, pixels: 2.5, hudsee: 1, adsspeed: 1, zoomonly: false };
+const settings = { sensitivity: 1, fov: 100, volume: 0.5, music: 0.4, pixels: 2.5, hudsee: 1, adsspeed: 1, zoomonly: false, looksens: 1, aimhelp: true, rumble: true, autofire: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('oopsie-settings-2'))); } catch { /* storage may be blocked */ }
 settings.pixels = Math.max(Number($('pixels').min), settings.pixels); // the pixel look can't be switched off
 /** Fills the bar up to the daisy and writes the value next to the name. */
@@ -92,6 +96,15 @@ for (const name of Object.keys(settings)) {
   });
 }
 
+// ---------- What you play with ----------
+// 'mouse' (and keyboard), 'pad' (a controller) or 'touch'. Whatever you touched last counts, and the display, the
+// names of the buttons and the Options follow it. Only a mouse has to be handed over by the browser before you can play.
+const XBOX = /Xbox/i.test(navigator.userAgent);
+let hands = XBOX ? 'pad' : matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches ? 'touch' : 'mouse';
+document.body.dataset.hands = hands;
+let tired = 1; // how much coarser the picture is than it could be, on a phone that can't keep up
+const pad = new Pad(() => navigator.getGamepads?.() ?? []);
+
 // ---------- Graphics ----------
 let renderer;
 try {
@@ -103,6 +116,7 @@ try {
 }
 renderer.autoClear = false;
 renderer.shadowMap.enabled = true;
+$('view').addEventListener('webglcontextrestored', () => { backdrop.sun.shadow.needsUpdate = true; }); // phones throw the graphics away when you look at something else
 const scene = new THREE.Scene();
 const screen = new RetroScreen(renderer);
 const camera = new THREE.PerspectiveCamera(95, 1, 0.08, 900);
@@ -238,7 +252,7 @@ const wardrobe = [new Outfit(figure), new Outfit(portrait.figure), new Bolts(vie
 const whistle = new Whistle((pitch, long, loud) => play(`whistle${growth(battle.wave) > 0.35 ? 'Far' : ''}${long ? 'Long' : ''}`, loud, pitch));
 const snap = new Snap($, { play: (name) => play(name), done() { garden.settle(); garden.held = false; } });
 const garden = new Garden({ mood: () => (battle.grudge ? 'gone' : battle.made ? 'sorry' : battle.touchy ? 'touchy' : 'fine'), poked: () => battle.poke(), broken: () => battle.grudge && battle.wave >= STATIC_FROM,
-   tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => lockMouse(), has: (kind) => progress.unlocked(kind), picked: () => coop.dress(), company: () => ({ style: closet.style, own: ownColour(), you: coop.running ? coop.you.id : 0, mates: coop.running ? crew.inGarden(coop.members, garden.been) : [] }), $ });
+   tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => takeOver(), has: (kind) => progress.unlocked(kind), picked: () => coop.dress(), company: () => ({ style: closet.style, own: ownColour(), you: coop.running ? coop.you.id : 0, mates: coop.running ? crew.inGarden(coop.members, garden.been) : [] }), $ });
 const opening = new Opening(art.tiles, art.guns, play, (on) => battle.game.fade(on));
 /** Puts everything in `build` to work. Call it whenever the build changes. */
 function applyBuild() {
@@ -417,7 +431,7 @@ function closeGarden() {
     if (coop.running) { status = 'up'; gadgets.grace = REVIVE.grace; coop.dress(); }
     if (versus.on) { placePlayer(); versus.youAreBack(); }
     // If the mouse was let go of while the shutter moved, the menu is there to resume from.
-    setPlaying(document.pointerLockElement === document.body || !garden.needsMouse);
+    setPlaying(document.pointerLockElement === document.body || !garden.needsMouse || (hands !== 'mouse' && !document.hidden));
     garden.needsMouse = true;
   });
 }
@@ -448,7 +462,7 @@ function prepare(kind) {
 function planned() {
   const entry = ENTRIES.find((e) => e.kind === coop.plan);
   if (!entry) { armoury.close(); return; }
-  if (playing) { toast('The host picks a boss fight. ', 'Press Esc', ' to choose your weapons.'); return; }
+  if (playing) { toast('The host picks a boss fight. ', hands === 'touch' ? 'Pause' : `Press ${hands === 'pad' ? buttonName(PAUSE, pad.brand) : 'Esc'}`, ' to choose your weapons.'); return; }
   let ready = false;
   armoury.show({ title: entry.name, boss: true, go: "I'm ready", note: 'The host starts the fight.',
     start() { ready = !ready; coop.set(ready); armoury.note(ready ? 'Ready!' : "I'm ready", ready ? 'Waiting for the host. You can still change your mind.' : 'The host starts the fight.'); } });
@@ -544,9 +558,11 @@ function applyView() {
 function applySettings() {
   // Menus and displays are drawn for a 1280 by 720 window and grow or shrink with any other.
   document.documentElement.style.setProperty('--ui', Math.max(0.6, Math.min(3, innerWidth / 1280, innerHeight / 720)));
+  document.documentElement.style.setProperty('--menu-ui', hands === 'touch' ? Math.max(0.6, Math.min(1.1, innerWidth / 1010), Math.min(3, innerWidth / 1280, innerHeight / 720)) : 'var(--ui)'); // big enough for a finger; it scrolls
   portrait.stand.aspect = innerWidth / innerHeight; portrait.stand.updateProjectionMatrix();
   camera.aspect = handCamera.aspect = innerWidth / innerHeight;
-  screen.setSize(innerWidth, innerHeight, settings.pixels);
+  // A phone's screen is small, so its pixels are too: it shows as many of them as a computer does. Less if it can't keep up (see keepUp).
+  screen.setSize(innerWidth, innerHeight, hands === 'touch' ? Math.min(settings.pixels, settings.pixels * Math.min(1, innerHeight / 720) * tired) : settings.pixels);
   applyView();
   handCamera.updateProjectionMatrix();
   document.documentElement.style.setProperty('--see', settings.hudsee);
@@ -606,7 +622,7 @@ function enterMap(next) {
   $('mapname').textContent = `${daily.running ? 'Daily run: ' : ''}${map.seed}`; $('mapname').classList.toggle('called', summons(map.seed));
   if (map.boss) return; // the boss arena is always the same, so it has no name to share
   $('seed').value = map.seed;
-  try { history.replaceState(null, '', `#${encodeURIComponent(map.seed)}`); } catch { /* fine */ }
+  try { history.replaceState(history.state, '', `#${encodeURIComponent(map.seed)}`); } catch { /* fine */ }
 }
 /** Practice on a named map. Ends a run in waves mode, if there was one. */
 function loadMap(seed) {
@@ -849,7 +865,7 @@ function hurtPlayer(amount, from, { burn = false, shove = 0, raw = false, who, h
   const cause = blame(amount, who, how);
   health -= amount; sinceHurt = 0;
   if (burn) { burning = 2.5; litBy = cause; }
-  play('hurt');
+  play('hurt'); feel(Math.min(1, 0.3 + amount / 50), 0.18);
   $('hurt').animate([{ opacity: 0.9 }, { opacity: 0 }], 380);
   const dx = from.x - player.x, dz = from.z - player.z, len = Math.hypot(dx, dz) || 1;
   if (shove) pushPlayer(player, (-dx / len) * shove, 5, (-dz / len) * shove);
@@ -865,16 +881,21 @@ function hurtPlayer(amount, from, { burn = false, shove = 0, raw = false, who, h
 function showKeys() {
   // Runs once while `controls` is still being made, before there is anything to show.
   queueMicrotask(() => {
-    const key = (id) => (controls.binds[id].some(Boolean) ? controls.keyFor(id) : '');
+    const key = (id) => (hands === 'touch' ? '' : hands === 'pad' ? buttonName(id === 'gun3' ? 'gadget' : id, pad.brand) : controls.binds[id].some(Boolean) ? controls.keyFor(id) : '');
     gunPanel.carry(guns, guns.map((_, i) => key(`gun${i + 1}`)), key('punch'), build.stats.fist);
-    $('newmapkey').textContent = controls.keyFor('newmap');
+    $('newmapkey').textContent = keyLabel('newmap'); $('pausekey').textContent = hands === 'pad' ? buttonName(PAUSE, pad.brand) : 'Esc';
   });
 }
 const controls = new Controls($('binds'), $('bindnote'), $('resetbinds'), showKeys);
-const held = (id) => controls.binds[id].some((code) => keys.has(code));
+const TAPS = { jump: 'Jump', slide: 'Trick', punch: 'Punch', gun3: 'Gadget' };
+/** What to press for an action, with whatever you play with. */
+const keyLabel = (id) => (hands === 'touch' ? TAPS[id] ?? '' : hands === 'pad' ? buttonName(id === 'gun3' ? 'gadget' : id, pad.brand) : controls.keyFor(id));
+const canPress = (id) => hands !== 'mouse' || controls.binds[id].some(Boolean);
+// Controllers and touch buttons say what they do instead of which key they are: '@jump'.
+const held = (id) => keys.has(`@${id}`) || controls.binds[id].some((code) => keys.has(code));
 /** A key, mouse button or wheel step went down. Returns whether the game uses it. */
 function press(code, again = false) {
-  const action = actionFor(controls.binds, code);
+  const action = code[0] === '@' ? code.slice(1) : actionFor(controls.binds, code);
   if (!action) return false;
   keys.add(code);
   if (again) return true;
@@ -887,6 +908,8 @@ function press(code, again = false) {
   if (action === 'reload' && !holding()) reload();
   if (action === 'newmap' && mode === 'practice') { loadMap(randomSeedName()); started = true; }
   if (/^gun\d$/.test(action)) swapGun(Number(action.slice(3)) - 1);
+  if (action === 'othergun') swapGun(gun < 2 ? 1 - gun : handy);
+  if (action === 'gadget') swapGun(gun === 2 && !scooter.on ? handy : 2);
   if (action === 'nextgun') swapGun((gun + 1) % carried());
   if (action === 'lastgun') swapGun((gun + carried() - 1) % carried());
   return true;
@@ -897,13 +920,15 @@ function release(code) {
 }
 addEventListener('keydown', (e) => {
   if (playing && !e.metaKey && !e.ctrlKey && press(e.code, e.repeat)) e.preventDefault();
+  if (playing && e.code === 'Escape' && !document.pointerLockElement) letGo();
 });
 addEventListener('keyup', (e) => release(e.code));
-addEventListener('mousedown', (e) => { if (!playing && peeking()) lockMouse(); if (playing && press(`Mouse${e.button}`)) e.preventDefault(); });
+addEventListener('mousedown', (e) => { if (!playing && peeking()) takeOver(); if (hands === 'touch') return; if (playing && hands === 'pad' && !XBOX) { setHands('mouse'); takeOver(); return; } if (playing && press(`Mouse${e.button}`)) e.preventDefault(); });
+addEventListener('touchend', () => { if (!playing && peeking()) takeOver(); }); // iPhones only turn a tap into a click on a button
 addEventListener('mouseup', (e) => { release(`Mouse${e.button}`); if (playing && e.button > 2) e.preventDefault(); }); // no going back a page
 addEventListener('mousemove', (e) => {
   // Browsers occasionally report one enormous jump, which would spin you around.
-  if (!playing || battle.scene.holds || Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return;
+  if (!playing || hands !== 'mouse' || battle.scene.holds || Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return;
   const turn = 0.0022 * settings.sensitivity * aiming.slow(settings.adsspeed);
   yaw -= e.movementX * turn;
   pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * turn));
@@ -913,13 +938,15 @@ addEventListener('wheel', (e) => {
   const code = e.deltaY > 0 ? 'WheelDown' : 'WheelUp';
   if (press(code)) setTimeout(() => release(code), 60); // the wheel has no "up", so hold it for a moment
 }, { passive: true });
-addEventListener('blur', () => { keys.clear(); firing = false; });
+addEventListener('blur', () => { keys.clear(); firing = false; if (playing && hands === 'pad' && !document.pointerLockElement) letGo(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && playing && !document.pointerLockElement && hands !== 'mouse') letGo(); });
 addEventListener('contextmenu', (e) => { if (playing) e.preventDefault(); });
 
 function setPlaying(on) {
   playing = on;
   keys.clear();
   firing = firePressed = false;
+  walk.x = walk.y = 0; assist.reset(); touch.drop(); showHands();
   if (!on) { aiming.reset(); applyView(); }
   $('menu').hidden = on || gardening || peeking();
   $('hud').hidden = !on && !peeking();
@@ -961,18 +988,20 @@ $('daily').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(done.text); $('dailytext').textContent = 'Copied! Now send it to someone.'; } catch { $('dailytext').textContent = "The browser wouldn't let me copy it."; }
   setTimeout(showDaily, 2200);
 });
-async function lockMouse() {
+async function takeOver() {
   wakeAudio();
+  if (XBOX && !pad.on) { $(gardening ? 'gardennote' : 'notice').textContent = 'Hold the Menu button (\u2630) on your controller and choose "Use game controls". Then press Play again.'; return; }
+  if (hands !== 'mouse') { fillScreen(); taken(true); return; }
   try {
     if (!document.body.requestPointerLock) throw new Error('unsupported');
     await document.body.requestPointerLock();
   } catch {
     // Browsers refuse for about a second after Esc.
-    $(gardening ? 'gardennote' : 'notice').textContent = "The browser wouldn't hand over the mouse. Wait a second and try again. You need a computer with a mouse or trackpad.";
+    $(gardening ? 'gardennote' : 'notice').textContent = "The browser wouldn't hand over the mouse. Wait a second and try again. ";
   }
 }
 /** what: a function that starts a game, or null to carry on with the one that is paused. */
-function launch(what) { if (what && !sure()) return; wanted = what; if (what) latest = what; lockMouse(); }
+function launch(what) { if (what && !sure()) return; wanted = what; if (what) latest = what; takeOver(); }
 let latest = null;
 /** The same thing once more, with the same weapons. */
 function again() { if (latest) launch(latest); }
@@ -981,17 +1010,164 @@ $('play').addEventListener('click', () => launch(begin.waves));
 $('practice').addEventListener('click', () => prepare());
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === document.body;
-  if (gardening) { if (locked) closeGarden(); return; }
-  if (locked) {
+  if (!locked && !playing) { if (!gardening) setPlaying(false); return; }
+  taken(locked);
+});
+/** The game got hold of your mouse, controller or thumbs (or lost it), so it begins or goes on (or pauses). */
+function taken(on) {
+  if (gardening) { if (on) closeGarden(); return; }
+  if (on) {
     $('result').hidden = true;
     wanted?.();
     wanted = null;
   }
-  setPlaying(locked);
-});
+  setPlaying(on);
+}
+/** Pauses, whatever you play with. */
+function letGo() { if (document.pointerLockElement) document.exitPointerLock(); else taken(false); }
 const tabs = makeTabs((id) => { controls.cancel(); recap.close(); if (armoury.open) armoury.back(); $('menu').dataset.tab = id; if (id === 'index') bestiary.fill(); if (id === 'wardrobe') wardrobeTab.open(); });
 $('newmap').addEventListener('click', () => { if (sure()) loadMap(randomSeedName()); });
 $('seedform').addEventListener('submit', (e) => { e.preventDefault(); if (sure()) loadMap($('seed').value.trim() || randomSeedName()); });
+
+// ---------- Controllers and touch screens ----------
+const walk = { x: 0, y: 0 }; // where the stick or the left thumb is
+const assist = new Assist();
+let turning = false; // is a thumb looking around right now?
+const keypad = new Keypad(play);
+const walker = new Focus(() => (keypad.open ? keypad.box : gardening ? $('garden') : $('menu')), (items) => (keypad.open ? items[10] : items.find((e) => e.matches('.confirm, #resume, #play, .go'))));
+const touch = new Touch($('touch'), {
+  sheet: art.guns, pause: letGo,
+  press(id) { if (!playing) return; if (/^gun3$/.test(id)) press('@gadget'); else press(`@${id}`); }, release(id) { release(id === 'gun3' ? '@gadget' : `@${id}`); },
+  look(dx, dy) { if (!playing || battle.scene.holds) return; turning = true; turn(dx * 0.0052, dy * 0.0046); },
+});
+/** Turns your view by thumb, in radians: slower when you're zoomed in, and close to an enemy. */
+function turn(side, down) {
+  const k = settings.looksens * aiming.slow(settings.adsspeed) * assist.slow;
+  yaw -= side * k; pitch = Math.max(-1.55, Math.min(1.55, pitch - down * k));
+}
+/** From now on you play with this. */
+function setHands(what) {
+  if (hands === what) return;
+  hands = what; document.body.dataset.hands = what;
+  keys.clear(); firing = false; walk.x = walk.y = 0; touch.drop(); assist.reset(); if (keypad.open) keypad.close();
+  showHands(); showKeys(); applySettings();
+}
+function showHands() {
+  document.body.classList.toggle('inplay', playing);
+  $('touch').hidden = !playing || hands !== 'touch';
+  for (const input of document.querySelectorAll('#menu input:not([type])')) input.inputMode = hands === 'pad' ? 'none' : ''; // it gets our own letters instead
+  for (const e of document.querySelectorAll('[data-pad]')) e.textContent = buttonName(Number(e.dataset.pad), pad.brand);
+}
+addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { if (!document.pointerLockElement) setHands('touch'); } else if (e.pointerType === 'mouse' && !playing && !XBOX) setHands('mouse'); }, { capture: true });
+addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !playing && !XBOX && Math.abs(e.movementX) + Math.abs(e.movementY) > 3) setHands('mouse'); });
+/** On a phone the browser's own bars take half the screen, and the game is wider than high. */
+async function fillScreen() {
+  if (history.state !== 'game') try { before = location.hash; history.pushState('game', '', location.href); } catch { /* fine */ } // so "back" only pauses
+  if (hands !== 'touch' || document.fullscreenElement) return;
+  try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screenTurn?.lock?.('landscape'); } catch { /* iPhones can't, see the tip in Options */ }
+}
+const screenTurn = window.screen.orientation;
+let before = null; // the address as it was before we did that
+addEventListener('popstate', () => {
+  if (before === null || history.state === 'game' || location.hash !== before) return; // somebody opened another map
+  before = null;
+  try { history.replaceState(null, '', `#${encodeURIComponent(map.seed)}`); } catch { /* fine */ }
+  if (playing) letGo();
+});
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && playing && hands === 'touch') letGo(); });
+const upright = matchMedia('(orientation: portrait)'); // held upright there is a note in front of the game, so it had better wait
+upright.addEventListener('change', () => { if (upright.matches && playing && hands === 'touch') letGo(); });
+
+/** What the controller did since the last picture. */
+function useHands(dt) {
+  const got = pad.read();
+  if (hands === 'touch' && playing) { walk.x = touch.stick.x; walk.y = touch.stick.y; if (upright.matches) letGo(); }
+  if (got.used && hands !== 'pad') setHands('pad');
+  if (hands === 'pad') {
+    if (pad.brand !== shownBrand) { shownBrand = pad.brand; showHands(); showKeys(); }
+    if (!pad.on && playing && !document.pointerLockElement && !XBOX && padWas) letGo(); // its battery died, or the cable came loose
+    padWas = pad.on;
+    if (got.down.length) wakeAudio();
+    if (playing) playPad(got, dt); else walkMenu(got, dt);
+  }
+  if (playing && hands !== 'mouse') helpAim(dt); else assist.reset();
+  turning = false;
+  if (hands === 'touch' && playing) touch.update({ guns, gun, scene: battle.scene.holds, skip: battle.scene.skippable, riding: scooter.on, use: $('prompt').hidden ? '' : $('prompt').firstElementChild.nextElementSibling.textContent.split(' ')[0] });
+}
+let shownBrand = null, padWas = false;
+function playPad(got, dt) {
+  for (const n of got.up) if (PAD[n]) release(`@${PAD[n]}`);
+  for (const n of got.down) { if (n === PAUSE) { letGo(); return; } if (PAD[n]) press(`@${PAD[n]}`); }
+  walk.x = got.left.x; walk.y = got.left.y;
+  if (battle.scene.holds || !(got.right.x || got.right.y)) return;
+  const speed = turnSpeed(got.right);
+  turning = true; turn(speed.yaw * dt, speed.pitch * dt);
+}
+/** The menu and The Garden with a controller. */
+function walkMenu(got, dt) {
+  if (peeking()) { if (got.down.includes(0)) takeOver(); return; }
+  if (gardening && !garden.inside) return;
+  const way = pad.steps(got, dt), hit = (n) => got.down.includes(n);
+  if (way) walker.move(way);
+  if (got.right.y) { const box = gardening ? $('garden').querySelector('.side.open') ?? $('gardenmain') : $('menu'); box.scrollTop += got.right.y * 900 * dt; }
+  if (got.right.x) { if (gardening) garden.garage.drag(-got.right.x * 260 * dt); else if (tabs.current === 'wardrobe') { wardrobeTab.turn += got.right.x * 3 * dt; wardrobeTab.spin = 0; } }
+  if (hit(0)) {
+    const at = walker.settle();
+    if (!at) return;
+    if (at.matches('input:not([type])')) { keypad.show(at); walker.settle(); return; }
+    if (at.type !== 'range') at.click();
+    if (gardening && !garden.done[garden.chosen?.kind]) walker.go(walker.items.find((e) => e.matches('.confirm'))); // once more to confirm, or back
+    return;
+  }
+  if (hit(1)) { goBack(); return; }
+  if (hit(PAUSE)) { if (keypad.open) keypad.done(); else if (gardening) { if (garden.ready) garden.leave(); } else if (started && !armoury.open) launch(null); return; }
+  if ((hit(4) || hit(5)) && !gardening && !keypad.open) {
+    const all = [...document.querySelectorAll('[role="tab"]')], next = all[(all.findIndex((t) => t.dataset.tab === tabs.current) + (hit(5) ? 1 : all.length - 1)) % all.length];
+    tabs.open(next.dataset.tab); walker.go(next);
+  }
+}
+/** The button that means "no" or "back", wherever you are. */
+function goBack() {
+  if (keypad.open) keypad.close();
+  else if (gardening) { const { chosen } = garden; if (chosen) { garden.choose(null); walker.go(garden.buttons[chosen.kind][garden.partOf(chosen.id)]); } }
+  else if (armoury.open) armoury.back();
+  else if (recap.on) recap.close();
+  else if (tabs.current !== 'play') { tabs.open('play'); walker.go($('t-play')); }
+  else if ($('mapplate').hidden) lobby.show(false);
+  else if (started) launch(null);
+}
+/** Who aim help may help with: { key, at, size }. */
+function* reachable() {
+  const size = (t) => (t.size > 1.3 ? t.size : 0.6);
+  for (const t of foes.list) if (t.alive !== false && !(t.appear > 0)) yield { key: t, at: foes.centre(t), size: size(t) };
+  const { boss } = battle;
+  if (mode === 'waves' && boss?.alive && !boss.resting && !boss.hidden && boss.state !== 'intro' && !battle.spared) yield { key: boss, at: battle.centre(boss), size: 2 };
+}
+function helpAim(dt) {
+  if (!settings.aimhelp || helpless() || holding() || freeze > 0) { assist.reset(); return; }
+  const eye = camera.position, blocked = (at) => { const x = at.x - eye.x, y = at.y - eye.y, z = at.z - eye.z, far = Math.hypot(x, y, z); return !!raycast(map.solids, eye, { x: x / far, y: y / far, z: z / far }, Math.max(0, far - 1)); };
+  const help = assist.step(dt, { targets: reachable(), eye, yaw, pitch, clear: (at) => !blocked(at), zoom: aiming.zoom, strength: versus.on ? HELP.versus : 1, active: turning || firing || !!(walk.x || walk.y) });
+  yaw += help.yaw; pitch = Math.max(-1.55, Math.min(1.55, pitch + help.pitch));
+}
+let alone = false; // the gun is shooting because of the setting, not because you hold the button
+/** Touch only, if you switched it on: shoots whenever somebody is under your crosshair. Never at people. */
+function shootAlong(g) {
+  const go = hands === 'touch' && settings.autofire && !versus.on && !g.air && assist.on && assist.far < (g.cone?.range ?? g.range ?? (g.spread >= 0.05 ? 14 : 55));
+  if (go) { if (g.draw) firing = firePressed = drawn < 1; else firing = firePressed = true; } else if (alone) firing = held('fire');
+  alone = go;
+}
+/** Lets you feel it, on a controller or an Android phone. strong: 0 to 1. */
+function feel(strong, seconds) {
+  if (!settings.rumble || !playing) return;
+  if (hands === 'pad') pad.rumble(strong, seconds); else if (hands === 'touch') navigator.vibrate?.(Math.round(seconds * 120));
+}
+let slowFor = 0;
+/** A phone that can't keep up gets a coarser picture, never coarser than the pixel size you chose. */
+function keepUp(dt) {
+  if (hands !== 'touch' || !playing || document.hidden || dt <= 0 || dt >= 0.1) return;
+  slowFor = Math.max(0, slowFor + (dt > 1 / 38 ? dt : -dt * 2));
+  if (slowFor > 3 && innerHeight / 720 * tired < 1) { slowFor = 0; tired *= 1.3; applySettings(); }
+}
 
 // ---------- Guns ----------
 let handy = 0; // the gun you had before the gadget
@@ -1037,6 +1213,7 @@ function updateGun(dt) {
     reloadTime -= dt;
     if (reloadTime <= 0) { reloadTime = 0; ammo[gun] = g.clip; play('ready'); }
   }
+  shootAlong(g);
   const wants = g.auto ? firing || firePressed : firePressed;
   spun = Math.max(0, Math.min(1, spun + (g.spin && wants && reloadTime <= 0 ? dt / g.spin.time : -dt * 1.5)));
   const pulls = g.draw && ammo[gun] >= 1 && reloadTime <= 0 && swapTime <= 0;
@@ -1090,6 +1267,7 @@ function fire(g) {
     else shootBullets(g, power);
     pushPlayer(player, back.x * g.push, back.y * g.push, back.z * g.push);
   }
+  if (hands === 'pad' && g.kick) feel(Math.min(0.8, g.kick * 14), g.auto ? 0.04 : 0.1);
   recoil = Math.min(1.6, recoil + (g.auto ? 0.35 : 1) * (g.kick ? 1 : 0.15));
   pitch = Math.min(1.55, pitch + g.kick);
   yaw += (Math.random() - 0.5) * g.kick * 0.6;
@@ -1333,8 +1511,8 @@ function lostTarget(t) { // fell or was blown into the lava
 // ---------- Main loop ----------
 function readInput() {
   return {
-    forward: held('forward') - held('back'),
-    right: held('right') - held('left'),
+    forward: Math.max(-1, Math.min(1, held('forward') - held('back') - walk.y)),
+    right: Math.max(-1, Math.min(1, held('right') - held('left') + walk.x)),
     jump: held('jump'),
     slide: held('slide'),
     yaw, speed: versus.you.cold > 0 ? player.tuning.runSpeed * 0.5 : gadgets.tricks.raging ? player.tuning.runSpeed * 1.2 : undefined,
@@ -1609,9 +1787,9 @@ function showRide() {
   show('ride', on, (v) => { $('ride').hidden = $('wild').hidden = !v; });
   if (!on) return;
   const { steps, names, wild } = scooter;
-  show('ridename', steps ? trickList(names) : hinted ? 'Do something stupid' : `${controls.keyFor('slide')} in the air: tricks. ${controls.keyFor('gun3')}: get off`, (v) => { $('ridename').textContent = v; });
+  show('ridename', steps ? trickList(names) : hinted ? 'Do something stupid' : `${keyLabel('slide')} in the air: tricks. ${keyLabel('gun3')}: get off`, (v) => { $('ridename').textContent = v; });
   const { bang } = scooter;
-  show('ridegain', rideGain.left > 0 ? rideGain.text : bang ? `${controls.keyFor('gun3')}: throw it for ${bang.damage}` : '', (v) => { $('ridegain').textContent = v; });
+  show('ridegain', rideGain.left > 0 ? rideGain.text : bang ? `${keyLabel('gun3')}: throw it for ${bang.damage}` : '', (v) => { $('ridegain').textContent = v; });
   show('ridepoints', Math.round(scooter.points), (v) => { $('ridepoints').textContent = v; });
   show('ridetimes', steps, (v) => { $('ridetimes').textContent = `x${v}`; if (v) $('ridetimes').animate([{ transform: 'scale(1.7) rotate(-8deg)' }, { transform: 'none' }], 180); });
   show('ridescore', scooter.score, (v) => { $('ridescore').textContent = `Score ${v}`; }); show('ridebest', scooter.best, (v) => { $('ridebest').textContent = `Best combo ${v}`; });
@@ -1701,12 +1879,12 @@ function showBattle() {
   show('scene', act.holds, (v) => $('hud').classList.toggle('scene', v));
   show('scenename', act.name ? `${act.name.big}|${act.name.small}` : '', (v) => { $('scenename').hidden = !v; if (v) [$('scenename').firstElementChild.textContent, $('scenename').lastElementChild.textContent] = v.split('|'); });
   show('sceneline', act.room ? opening.line : act.holds ? battle.boss?.saying ?? '' : '', (v) => { $('sceneline').textContent = v; });
-  show('join', peeking(), (v) => { $('join').hidden = !v; });
-  show('skip', act.skippable && !peeking() ? ['jump', 'punch'].filter((id) => controls.binds[id].some(Boolean)).map((id) => controls.keyFor(id))[0] ?? '' : '', (v) => { $('skip').hidden = !v; $('skip').firstElementChild.textContent = v; });
+  show('join', peeking(), (v) => { $('join').hidden = !v; if (v) $('join').textContent = hands === 'touch' ? 'Tap to join in' : hands === 'pad' ? `Press ${buttonName('jump', pad.brand)} to join in` : 'Click to join in'; });
+  show('skip', act.skippable && !peeking() ? ['jump', 'punch'].filter(canPress).map(keyLabel)[0] ?? '' : '', (v) => { $('skip').hidden = !v; $('skip').firstElementChild.textContent = v; });
   show('dream', asleep, (v) => $('hud').classList.toggle('dream', v));
   show('saying', dream.voice.text || battle.boss?.saying || (battle.events.lineLeft > 0 ? battle.events.line : ''), (v) => { $('subtitle').textContent = v; });
   show('shouting', /[A-Z]{3}/.test(dream.voice.text), (v) => $('subtitle').classList.toggle('loud', v));
-  const near = battle.events.near, key = controls.binds.punch.some(Boolean) ? controls.keyFor('punch') : 'Punch';
+  const near = battle.events.near, key = canPress('punch') ? keyLabel('punch') : 'Punch';
   const doing = dream.near ? 'Touch it' : near ? { bell: 'Ring the bell and start the wave', pull: 'Punch it', take: 'Take it', gun: `Buy it for ${near.id && weapon[near.id].price} max health` }[near.what] : '';
   show('prompt', doing && `${key}|${doing}`, (v) => { $('prompt').hidden = !v; if (v) [$('prompt').firstElementChild.textContent, $('prompt').lastElementChild.textContent] = v.split('|'); });
   show('left', battle.phase === 'fight' ? `${battle.left} left` : battle.phase === 'calm' ? 'Get ready' : battle.phase === 'event' ? 'Between waves' : battle.left && battle.phase === 'boss' ? `${battle.left} left` : '', (v) => { $('left').textContent = v; });
@@ -1902,6 +2080,7 @@ let last = performance.now();
 function tick(now) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
+  useHands(dt); keepUp(dt);
   advance(dt);
 }
 renderer.setAnimationLoop((now) => { tick(now); render(); });
@@ -1927,6 +2106,7 @@ window.oopsie = {
   begin(what, ...how) { wanted = null; begin[what](...how); setPlaying(true); }, // without needing the mouse
   jumpIn() { setPlaying(true); }, pause() { setPlaying(false); }, // the same as clicking Resume
   setHealth(v) { health = v; },
+  get hands() { return hands; }, setHands, pad, touch, assist, walker, keypad, walk,
   hold(...codes) { keys.clear(); codes.forEach((c) => keys.add(c)); },
   trigger(on) { firing = firePressed = on; },
   swapGun, reload, aiming, settings, press, release, defeated, progress, tabs,
@@ -1935,6 +2115,6 @@ window.oopsie = {
   setAmmo(v) { ammo[gun] = v; },
   event(kind) { battle.startEvent(kind); }, // starts one from events.js right away
   arm(id) { build.swap(id); applyBuild(); guns.forEach((g, i) => { ammo[i] = g.clip; }); }, // takes any weapon from guns.js
-  stopLoop() { renderer.setAnimationLoop(null); },
+  stopLoop() { renderer.setAnimationLoop(null); }, tick(dt) { last = 0; tick(dt * 1000); },
   advance, render,
 };

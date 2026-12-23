@@ -44,7 +44,7 @@ h2 { font-size: 24px; line-height: 1; margin-bottom: 8px; color: var(--yolk); }
 /* ---------- Menu ---------- */
 #menu { position: fixed; inset: 0; overflow: auto; background: linear-gradient(90deg, rgb(17 12 22 / .82), rgb(17 12 22 / .15) 46%, rgb(17 12 22 / .15) 66%, rgb(17 12 22 / .6)); }
 #menu[data-tab]:not([data-tab="play"]) { background: rgb(17 12 22 / .72); }
-#menu main { zoom: var(--ui); position: relative; min-height: calc(100vh / var(--ui)); padding: 0 40px 28px; }
+#menu main { zoom: var(--menu-ui, var(--ui)); position: relative; min-height: calc(100vh / var(--menu-ui, var(--ui))); padding: 0 40px 28px; }
 #menu header { position: relative; display: flex; justify-content: space-between; align-items: flex-end; height: 142px; margin: 0 -40px 24px; padding: 0 40px 0 34px; }
 /* the girder the menu hangs from */
 #menu header::before { content: ""; position: absolute; left: -30px; right: -30px; top: 62px; height: 66px; border: 15px solid transparent; border-image: url("assets/ui-plate.png") 10 fill / 30px stretch; image-rendering: pixelated; }
@@ -437,3 +437,81 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 #wild { position: absolute; inset: 0; opacity: calc(var(--wild, 0) * .75); background: conic-gradient(#ff2e6a, #ffc21a, #86dd36, #4fd0ff, #b06aff, #ff2e6a); -webkit-mask: radial-gradient(ellipse, transparent 58%, #000 115%); mask: radial-gradient(ellipse, transparent 58%, #000 115%); animation: wild 5s linear infinite; }
 @keyframes wild { to { filter: hue-rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #wild { animation: none; } }
+
+/* ---------- Controllers, phones and tablets ---------- */
+/* data-hands on the page says what you play with: mouse, pad or touch (set by main.js) */
+.inplay, .inplay * { cursor: none; }
+#padkeys, #turnphone, #helpers, .guide, label:has(#looksens) { display: none; }
+[data-hands="pad"] #padkeys { display: block; position: absolute; left: 0; right: 0; bottom: 4px; pointer-events: none; text-align: center; font-size: 17px; color: var(--quiet); } #padkeys kbd { margin-left: 14px; } #padkeys kbd + kbd { margin-left: 2px; }
+[data-hands="pad"] :is(#menu, #garden, #keypad) :is(button, input):focus { outline: 4px solid var(--blue); outline-offset: 2px; }
+[data-hands="pad"] .spot:focus > span:first-of-type { background: var(--blue); color: var(--ink); }
+:is([data-hands="pad"], [data-hands="touch"]) :is(#binds, #resetbinds, #bindnote, label:has(#sensitivity)) { display: none; }
+:is([data-hands="pad"], [data-hands="touch"]) label:has(#looksens) { display: grid; } :is([data-hands="pad"], [data-hands="touch"]) #helpers { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; margin: 14px 0; }
+[data-hands="pad"] #padguide, [data-hands="touch"] #touchguide { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 9px 16px; align-items: center; line-height: 1.1; } .guide dd { margin: 0; } [data-hands="touch"] .guide dt { color: var(--yolk); font-weight: 700; }
+[data-hands="pad"] #autofirerow { display: none; }
+
+/* Letters to pick with a controller */
+#keypad { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgb(17 12 22 / .8); } #keypad .plate { zoom: var(--ui); display: grid; gap: 6px; width: 720px; }
+#keypad .plate > div { display: flex; gap: 6px; justify-content: center; } #keypad button { flex: 1; max-width: 62px; padding: 4px 0; font: 26px/1.2 var(--hud); } #keypad .plate > div:last-child button { max-width: none; }
+#keypad output { min-height: 48px; padding: 6px 14px; font: 30px/1.2 var(--hud); color: var(--yolk); background: #17111e; }
+
+/* The buttons on a touch screen. --b is the size of one. */
+[data-hands="touch"] { --b: clamp(44px, 15.5vmin, 88px); }
+#touch { --l: max(14px, env(safe-area-inset-left)); --r: max(14px, env(safe-area-inset-right)); position: fixed; inset: 0; z-index: 5; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#touch button { position: absolute; display: grid; place-items: center; width: var(--b); height: var(--b); padding: 0; font: 700 calc(var(--b) * .25)/1 var(--menu); color: var(--text); background: rgb(17 12 22 / .45); border: 3px solid rgb(244 239 228 / .5); border-image: none; border-radius: 50%; opacity: max(.35, var(--see)); touch-action: none; -webkit-tap-highlight-color: transparent; }
+#touch button:active:not(:disabled) { translate: none; } #touch button:hover { color: var(--text); } #touch .held, #touch .held:hover { background: var(--yolk); color: var(--ink); } #touch button > * { pointer-events: none; }
+#touch [data-do="fire"] { width: calc(var(--b) * 1.4); height: calc(var(--b) * 1.4); right: calc(var(--r) + var(--b) * 1.15); bottom: calc(var(--b) * .75); font-size: calc(var(--b) * .34); border-color: var(--red); }
+#touch [data-do="jump"] { width: calc(var(--b) * 1.12); height: calc(var(--b) * 1.12); right: var(--r); bottom: calc(var(--b) * 1.35); }
+#touch [data-do="slide"] { right: var(--r); bottom: calc(var(--b) * .22); }
+#touch [data-do="aim"] { right: var(--r); bottom: calc(var(--b) * 2.65); }
+#touch [data-do="punch"] { right: calc(var(--r) + var(--b) * 1.35); bottom: calc(var(--b) * 2.35); } #touch .use { background: var(--leaf); color: var(--ink); }
+#touch [data-do="reload"] { right: calc(var(--r) + var(--b) * 2.75); bottom: calc(var(--b) * .3); width: calc(var(--b) * .9); height: calc(var(--b) * .9); }
+#touch [data-do^="gun"] { width: calc(var(--b) * 1.3); height: calc(var(--b) * .72); border-radius: 0; top: 12px; } #touch [data-do^="gun"] canvas { max-width: 86%; height: 62%; object-fit: contain; image-rendering: pixelated; }
+#touch [data-do="gun1"] { right: calc(var(--r) + var(--b) * 3.75); } #touch [data-do="gun2"] { right: calc(var(--r) + var(--b) * 2.4); } #touch [data-do="gun3"] { right: calc(var(--r) + var(--b) * 1.05); } #touch [data-do^="gun"].on { background: var(--yolk); } #touch .on canvas { filter: brightness(0); }
+#touch [data-do="pause"] { right: var(--r); top: 12px; width: calc(var(--b) * .72); height: calc(var(--b) * .72); }
+#thumbstick { position: absolute; left: 0; top: 0; pointer-events: none; opacity: max(.35, var(--see)); translate: calc(var(--l) + 86px) calc(100vh - 86px); } #thumbstick::before { content: ""; position: absolute; width: 112px; height: 112px; margin: -56px; border: 3px solid rgb(244 239 228 / .4); border-radius: 50%; background: rgb(17 12 22 / .3); }
+#thumbstick i { position: absolute; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: rgb(244 239 228 / .55); } #thumbstick:not(.on) { opacity: .3; }
+#touch #touchskip { display: none; } #touch.scene > * { display: none; } #touch.scene #touchskip:not([hidden]), #touch.scene [data-do="pause"] { display: grid; }
+#touch #touchskip { right: var(--r); bottom: 10px; width: calc(var(--b) * 1.7); height: calc(var(--b) * .7); border-radius: 0; z-index: 2; } [data-hands="touch"] #skip { display: none; }
+
+/* The display makes room for your thumbs: what was in the bottom corners moves to the middle and the top */
+[data-hands="touch"] .top-left { left: max(16px, calc(env(safe-area-inset-left) / var(--ui))); }
+[data-hands="touch"] .top-right { display: none; }
+[data-hands="touch"] .bottom-left { left: 50%; bottom: 8px; margin-left: -262px; transform: none; translate: none; } [data-hands="touch"] #gear { position: fixed; left: max(16px, env(safe-area-inset-left)); bottom: auto; top: 168px; margin: 0; width: 190px; }
+[data-hands="touch"] #health { margin-top: 0; width: 268px; padding-left: 128px; height: 80px; } [data-hands="touch"] #daisy { width: 124px; height: 124px; } [data-hands="touch"] #healthnow { font-size: 50px; } [data-hands="touch"] #healthnote { left: 128px; }
+[data-hands="touch"] #speedo { margin-left: 26px; bottom: 6px; }
+[data-hands="touch"] .bottom-right { transform: none; translate: none; width: auto; min-width: 190px; padding: 4px 16px 8px; bottom: auto; top: calc(18px + var(--gunrow, 90px)); right: max(24px, calc(env(safe-area-inset-right) / var(--ui) + 6px)); }
+[data-hands="touch"] :is(#gunpicture, #guns, #clip) { display: none; } [data-hands="touch"] #ammo { height: auto; justify-content: flex-end; } [data-hands="touch"] #rounds { font-size: 40px; } [data-hands="touch"] #gunname { text-align: right; }
+
+/* Held upright */
+@media (orientation: portrait) {
+  [data-hands="touch"] #turnphone { position: fixed; inset: 0; z-index: 70; display: grid; place-content: center; gap: 12px; padding: 30px; text-align: center; background: var(--ink); } #turnphone b { font: 400 30px/1.1 var(--titles); color: var(--yolk); } #turnphone span { font: 24px/1.1 var(--funny); }
+}
+/* A browser that can't run it. Plain on purpose: these browsers don't know much. */
+#cant { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 90; padding: 12% 12%; background: #110c16; color: #f4efe4; font-size: 26px; line-height: 1.3; } #cant b { font-size: 44px; color: #ffc21a; } #cant p { margin: 24px 0; } #cant small { font-size: 17px; color: #b3aac2; }
+
+/* Phones: a low header in the menu, and The Garden with one list at a time */
+#gardentabs { display: none; }
+[data-hands="touch"] #menu { -webkit-overflow-scrolling: touch; overscroll-behavior: none; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); } [data-hands="touch"] :is(button, .switch, input) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (max-height: 559px) {
+  [data-hands="touch"] #menu header { height: 82px; margin-bottom: 14px; } [data-hands="touch"] #menu header::before { top: 8px; } [data-hands="touch"] h1 { font-size: 34px; line-height: 34px; padding-bottom: 21px; } [data-hands="touch"] h1 span { display: inline-block; } [data-hands="touch"] h1 span + span { margin-left: 12px; } [data-hands="touch"] h1 .daisy { width: 34px; height: 34px; margin: 0; vertical-align: -6px; }
+  [data-hands="touch"] #tabs button { min-width: 100px; }
+  [data-hands="touch"] #modes { width: 400px; } [data-hands="touch"] #armshead { margin-top: 0; }
+}
+#garden.small #gardenmain { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 384px; gap: 6px 10px; padding: 6px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left)); }
+#garden.small #gardenmain header { gap: 8px; } #garden.small #gardenmain h2 { font-size: 27px; text-shadow: 0 2px #5fae2e, 0 4px #2f6b1a; } #garden.small #gardenwave { display: none; } #garden.small #gardengo { font-size: 19px; padding: 4px 10px; }
+#garden.small #gardentabs { display: flex; flex: 1; justify-content: flex-end; gap: 4px; } #gardentabs button { padding: 4px 9px; font-weight: 700; } #gardentabs [aria-pressed="true"] { --key: url("assets/ui-key-yolk.png"); color: var(--ink); } #gardentabs .taken::after { content: " \2713"; }
+#garden.small :is(#gardenguns, #gardenswap, #gardenitems) { display: none; grid-column: 2; grid-row: 2; padding: 0; } #garden.small :is(#gardenguns, #gardenswap).open { display: flex; } #garden.small #gardenitems.open { display: flex; flex-direction: column; min-height: 0; }
+#garden.small :is(#gardenguns, #gardenswap, #gardenitems) > h3, #garden.small .fistrow { display: none; }
+#garden.small :is(#gunlist, #swaplist, #itemlist) { display: grid; grid-auto-flow: row; gap: 5px; flex: 1 1 0; min-height: 0; overflow-y: auto; align-content: start; touch-action: pan-y; }
+#garden.small .explain { flex: none; margin: 4px 0 0; max-height: 72%; overflow-y: auto; touch-action: pan-y; } #garden.small .explain .confirm { font-size: 22px; padding: 3px 0; position: sticky; bottom: 0; }
+#garden.small .mods { gap: 4px; } #garden.small .mods button { padding: 4px 6px; } #garden.small .gunrow { grid-template-columns: 32% 1fr; } #garden.small .item { grid-template-columns: 76px 1fr; } #garden.small .crate { padding-block: 5px; }
+#garden.small #gardenbody .explain { max-height: none; }
+#garden.small :is(#gardenguns, #gardenswap, #gardenitems)::before { display: none; } #garden.small #gardenitems .explain { align-self: stretch; }
+@media (max-height: 559px) { [data-hands="touch"] #armsracks .plate { min-height: 330px; } [data-hands="touch"] #armsracks p { min-height: 60px; } }
+/* What hangs across the top stops where the gun pictures begin */
+[data-hands="touch"] :is(#boss, #event, #match) { left: calc(135px / var(--ui)); transform: none; } [data-hands="touch"] :is(#boss, #event) { width: calc((100vw - 185px - var(--b) * 5.05) / var(--ui)); } [data-hands="touch"] #match { zoom: calc(var(--ui) * .8); left: calc(170px / var(--ui)); }
+[data-hands="touch"] #feed { right: auto; left: calc(150px / var(--ui)); text-align: left; } [data-hands="touch"] #feed li { margin-left: 0; }
+[data-hands="touch"] #ride { right: auto; bottom: auto; left: calc(135px / var(--ui)); top: 84px; width: 290px; padding: 6px 16px 10px; } [data-hands="touch"] #offer { right: auto; left: calc(150px / var(--ui)); top: 116px; }
+[data-hands="touch"] #prompt kbd { display: none; } [data-hands="touch"] #crew { width: 180px; }
+[data-hands="touch"] #wave { font-size: 38px; }

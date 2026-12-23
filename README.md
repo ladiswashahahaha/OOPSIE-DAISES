@@ -87,11 +87,19 @@ JavaScript modules in files opened that way.
 | `js/songs.js` | All the music, written out note by note: which instrument plays what, and when |
 | `js/instruments.js`, `js/music.js` | What the instruments sound like, and the band that follows the fight |
 | `js/dials.js` | The health daisy and the speedometer, including where it starts to panic |
+| `js/pad.js`, `js/focus.js` | Controllers: which button does what (`PAD`) and how sticks turn you, and walking through the menus with one, letters included |
+| `js/touch.js` | The thumb stick and buttons on phones and tablets. Where they sit is in `style.css` under "Controllers, phones and tablets" |
+| `js/assist.js` | Aim help for controllers and touch, never for a mouse. How strong it is, is in `HELP` |
 | `js/menu.js`, `js/keybinds.js` | The menu's tabs, and which key does what |
 | `js/bestiary.js`, `js/progress.js` | The Index: its pages, and how many kills unlock them |
 | `style.css`, `assets/ui-*.png` | The look of the menus and displays: steel plates, keys, masking tape and paper. Sizes are for a 1280 by 720 window and scale to fit any other |
 | `js/display.js` | The gun panel, the swaying corners and the poster in the menu |
 | `js/main.js` | Input, the game loop and the on-screen display |
+
+What you last touched decides how the game is played: `hands` in `js/main.js` and `data-hands` on the page are `mouse`, `pad` or `touch`.
+Controllers and touch buttons call the same `press()` as keys do, with `@` and the action (`@jump`), so a new action works everywhere
+once it has a button in `js/pad.js` and `js/touch.js`. Anything that names a key on screen should ask `keyLabel()`.
+Browsers that can't run the game at all (the PlayStation's) get a message from the small script at the bottom of `index.html`.
 
 A map's name is its recipe: the same name always builds the same map, and it is in the
 page address, so you can share a map by sharing the link.

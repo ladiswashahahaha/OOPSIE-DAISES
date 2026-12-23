@@ -66,6 +66,7 @@ export class Garden {
       if (from && from.moved <= 4) { const id = this.garage.pick(e.clientX / innerWidth, e.clientY / innerHeight); if (id) this.press(id); }
       from = null;
     });
+    for (const b of $('gardentabs').children) b.addEventListener('click', () => { this.openSide(b.dataset.area); this.play('page'); });
     $('gardengo').addEventListener('click', () => { if (this.ready) this.leave(); });
     addEventListener('keydown', (e) => { if (this.inside && e.code === 'Escape') this.choose(null); });
   }
@@ -110,8 +111,16 @@ export class Garden {
   }
   /** Drawn for a 1280 by 720 window and scaled to fit any other, so nothing ever falls off the screen. */
   fit() {
-    const k = this.scale = Math.max(0.4, Math.min(2.5, innerWidth / 1280, innerHeight / 720)), { style } = this.$('gardenmain');
+    const small = this.small = document.body.dataset.hands === 'touch' && innerHeight < 560; // a phone: everything bigger, and only one of the lists at a time
+    this.$('garden').classList.toggle('small', small);
+    const k = this.scale = small ? Math.min(innerHeight / 440, innerWidth / 860) : Math.max(0.4, Math.min(2.5, innerWidth / 1280, innerHeight / 720)), { style } = this.$('gardenmain');
     style.width = `${innerWidth / k}px`; style.height = `${innerHeight / k}px`; style.transform = `scale(${k})`;
+  }
+  /** On a phone: which of the three lists you see. */
+  openSide(kind) {
+    this.side = kind;
+    for (const k of ['weapon', 'equipment', 'swap']) this.$(AREAS[k]).classList.toggle('open', k === kind);
+    for (const b of this.$('gardentabs').children) { b.setAttribute('aria-pressed', b.dataset.area === kind); b.classList.toggle('taken', !!this.done[b.dataset.area]); }
   }
   async close(change) {
     const { visit } = this;
@@ -193,6 +202,7 @@ export class Garden {
     }));
     this.pictures = [...this.gunStages, this.fistStage, ...offers.swap.map((w) => this.newStages[w.slot]), ...offers.equipment.map((u) => this.gearStages[u.id])];
     for (const kind of Object.keys(AREAS)) { $(AREAS[kind]).classList.remove('done'); this.explain(kind, null); }
+    this.openSide('weapon');
     this.showGo();
   }
   /** The second growth on offer for a body part, if there is one. */
@@ -293,6 +303,7 @@ export class Garden {
     }
     $(AREAS[kind]).classList.add('done');
     this.explain(kind, id);
+    this.openSide(kind === this.side ? ['weapon', 'equipment'].find((k) => !this.done[k]) ?? kind : this.side); // on to what is left to pick
     this.play('confirm');
     this.greet(kind);
     $('garden').classList.add('working');
