@@ -1,7 +1,7 @@
 # OOPSIE DAISIES
 
 A fast retro-styled arena shooter that runs in a web browser: random arenas, movement with no
-speed limit and 28 weapons that throw you around, three at a time, plus one for your fist. Survive as many waves as you can,
+speed limit and 29 weapons that throw you around, three at a time, plus one for your fist. Survive as many waves as you can,
 with a boss every tenth wave and an upgrade garage every second wave, or practise on angry daisies.
 
 ## Play
@@ -20,10 +20,11 @@ JavaScript modules in files opened that way.
 | `js/sections.js` | The 16 handcrafted islands (centrepieces, sides, corners) and 4 kinds of bridge, with the one rule for adding more |
 | `js/mapgen.js` | The plan every map follows: landmark in the middle, matching halves, and how high each island hangs |
 | `js/player.js` | Movement. Speeds, jump height and slide are in `TUNING` at the top |
-| `js/guns.js` | All 28 weapons, about nine for each slot: damage, fire rate, clip size, knockback and recharge times. `SPECIALS` are the ten guns only the shop has, with their price |
+| `js/guns.js` | All 29 weapons, about nine for each slot: damage, fire rate, clip size, knockback and recharge times. `SPECIALS` are the ten guns only the shop has, with their price |
 | `js/arsenal.js`, `js/arsenalview.js` | How the weapons that don't fire plain bullets work (wasps, saws, lightning, fire and the gadgets), and how they are drawn |
 | `js/nuke.js` | The mushroom cloud of the Atom Blossom, the nuclear bomb |
 | `js/fallout.js` | What that bomb does to a fight: the whole wave goes, also whoever was still on the way |
+| `js/scooter.js`, `js/scooterview.js` | The gardener's scooter, a gadget you unlock by beating him: riding, tricks, grinding, the combo score and running people over, and how it is drawn |
 | `js/fists.js` | The fourth slot: the seven things your fist can be, all their numbers and what each punch does |
 | `js/punch.js` | The punch and the parry: damage, reach, timing, the pause, the wait between parries and how fast shots go back |
 | `js/reload.js` | How each gun and your hands move while reloading. Follows the reload times in `js/guns.js` |
@@ -43,6 +44,9 @@ JavaScript modules in files opened that way.
 | `js/toelicker.js`, `js/footbath.js` | The Toelicker, a heap of fur with a tongue, and its bath full of toes |
 | `js/sole.js`, `js/stomach.js` | Its soul, which is a foot, and the stomach you fight it in once the Toelicker looks beaten |
 | `js/reaper.js`, `js/graveyard.js` | The Reaper, who raises skeletons and now and then a dead boss, and his graveyard |
+| `js/grudge.js`, `js/grudgemodel.js`, `js/allotment.js` | The gardener as a secret boss on wave 30: both parts of the fight, the sunset in between, what he looks like when he is angry, and his garden |
+| `js/snap.js` | The black screen with the eyes and the static |
+| `js/overgrowth.js` | The plants that take over the maps, a bit more every wave |
 | `js/upgrades.js` | The Garden: every upgrade, what each level does, and what is on offer after a wave |
 | `js/tricks.js` | Upgrades that change how you play: second growths, coins, the cloud, the fire trail and the conditional bonuses |
 | `js/gadgets.js`, `js/gadgetview.js` | How the special equipment works in a fight, and how it is drawn |

@@ -382,3 +382,16 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 #offer dl { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; margin: 8px 0; font: 17px/1.25 var(--hud); } #offer dd { text-align: right; } #offer .asleep { color: #6a4a30; }
 #tags { position: absolute; inset: 0; pointer-events: none; } .pricetag { position: absolute; left: 0; top: 0; padding: 1px 12px 3px; white-space: nowrap; font: calc(21px * var(--ui))/1.1 var(--funny); color: var(--pencil); border-image: url("assets/ui-tape.png") 0 4 fill / 0 12px stretch; image-rendering: pixelated; opacity: var(--see); }
 .pricetag::after { content: ""; display: inline-block; width: 1.05em; height: 1.05em; margin-left: .25em; vertical-align: -.18em; background: var(--daisy) center / 100%; }
+
+/* ---------- The scooter: the score, the shouting, and the edges of the screen going wild ---------- */
+#ride, #shout { zoom: var(--ui); }
+#ride { position: absolute; right: 24px; bottom: 232px; width: 400px; text-align: right; opacity: var(--see); text-shadow: 2px 2px 0 #000, 0 0 3px #000; }
+#ride p { margin: 0; font: 24px/1.05 var(--funny); color: var(--text); }
+#ride div { display: flex; justify-content: flex-end; align-items: baseline; gap: 14px; font: 400 44px/1 var(--titles); color: var(--yolk); } #ridepoints { font-weight: 400; } #ridetimes { font-weight: 400; color: var(--leaf); }
+#ride > span { display: block; width: 260px; height: 8px; margin: 4px 0 4px auto; background: var(--ink); box-shadow: 0 0 0 2px var(--ink); } #ride > span i { display: block; height: 100%; background: var(--yolk); transform-origin: left; }
+#ride .battery i { background: var(--leaf); } #ride .battery i.low { background: var(--red); }
+#ride small { display: flex; justify-content: flex-end; gap: 22px; font: 17px/1.1 var(--hud); color: var(--quiet); } #ride small i { font-style: normal; }
+#shout { position: absolute; left: 0; right: 0; top: 17%; text-align: center; font: 400 58px/1 var(--titles); color: var(--yolk); text-shadow: 0 4px #d0540c, 0 8px #96141f, 4px 12px 0 #110c16; } #shout b { display: inline-block; font-weight: 400; opacity: 0; }
+#wild { position: absolute; inset: 0; opacity: calc(var(--wild, 0) * .75); background: conic-gradient(#ff2e6a, #ffc21a, #86dd36, #4fd0ff, #b06aff, #ff2e6a); -webkit-mask: radial-gradient(ellipse, transparent 58%, #000 115%); mask: radial-gradient(ellipse, transparent 58%, #000 115%); animation: wild 5s linear infinite; }
+@keyframes wild { to { filter: hue-rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #wild { animation: none; } }

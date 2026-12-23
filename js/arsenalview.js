@@ -111,7 +111,7 @@ export class ArsenalView {
     return (this.kits[kind] = Array.from({ length: COUNT[kind] }, () => { const { root } = make(paint); root.visible = false; this.scene.add(root); return root; }));
   }
   /** Gets everything for these weapons ready, so the first shot doesn't stutter. */
-  prepare(guns) { for (const g of guns) { const kind = g.shot ?? { hook: 'claw', blast: null, dash: null }[g.use] ?? (g.air && !['hook', 'blast', 'dash', 'swap', 'rewind', 'bubble'].includes(g.use) ? g.use : null); if (kind) this.kit(kind); } }
+  prepare(guns) { for (const g of guns) { const kind = g.shot ?? { hook: 'claw', blast: null, dash: null }[g.use] ?? (g.air && !['hook', 'blast', 'dash', 'swap', 'rewind', 'bubble', 'ride'].includes(g.use) ? g.use : null); if (kind) this.kit(kind); } }
 
   /** muzzle: where the vine leaves the gun. */
   update(dt, arsenal, muzzle) {

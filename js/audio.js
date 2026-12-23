@@ -88,7 +88,7 @@ function prepare(name) {
 export async function prepareSounds() { for (const name in RECIPES) await prepare(name); }
 
 const last = {}; // name: when it last played, how loud, and which version
-function start(name, loud) {
+function start(name, loud, pitch) {
   const { room: echo, wander } = RECIPES[name], takes = ready[name], before = last[name], now = ctx.currentTime;
   if (before && now - before.at < 0.02 && loud <= before.loud) return; // twelve pellets landing at once are one hit
   let pick = Math.floor(Math.random() * takes.length);
@@ -96,23 +96,23 @@ function start(name, loud) {
   last[name] = { at: now, loud, pick };
   const source = ctx.createBufferSource(), gain = ctx.createGain(), send = ctx.createGain();
   source.buffer = takes[pick];
-  source.playbackRate.value = 1 + (Math.random() * 2 - 1) * wander;
+  source.playbackRate.value = pitch * (1 + (Math.random() * 2 - 1) * wander);
   gain.gain.value = loud; send.gain.value = echo;
   source.connect(gain).connect(master);
   gain.connect(send).connect(room);
   source.start();
 }
 
-/** loud: 1 is right next to you, 0 is too far away to hear. */
-export function play(name, loud = 1) {
+/** loud: 1 is right next to you, 0 is too far away to hear. pitch: 2 is twice as high and twice as short. */
+export function play(name, loud = 1, pitch = 1) {
   if (!ctx || volume <= 0 || loud < 0.03) return;
   if (name === 'parry' || name === 'parryMore') { // parryMore is the rest of a burst: the same metal, further back
     loudness = loud;
     parried(name === 'parry' ? 1 : 0.35);
     loudness = 1;
-  } else if (ready[name]?.length) start(name, loud);
+  } else if (ready[name]?.length) start(name, loud, pitch);
   else if (RECIPES[name]) { // still being made: play it if it's done in a blink, or not at all
     const asked = ctx.currentTime;
-    prepare(name).then(() => { if (ready[name]?.length && ctx.currentTime - asked < 0.1) start(name, loud); });
+    prepare(name).then(() => { if (ready[name]?.length && ctx.currentTime - asked < 0.1) start(name, loud, pitch); });
   }
 }

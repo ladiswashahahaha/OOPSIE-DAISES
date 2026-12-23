@@ -61,7 +61,7 @@ test('the Garden offers one new gun per slot, now and then a fist instead of one
     last = list.map((w) => w.id);
     if (visit % 2) b.swap(rng.pick(list).id);
   }
-  assert.equal(seen.size, WEAPONS.length + FISTS.length);
+  assert.equal(seen.size, WEAPONS.filter((w) => !w.needs).length + FISTS.length);
   assert.ok(Math.abs(fists / 200 - FIST_CHANCE) < 0.12);
 });
 

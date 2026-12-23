@@ -19,9 +19,9 @@ const el = (tag, className, text) => { const e = document.createElement(tag); if
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 export class Garden {
-  /** draw: draws a scene on a small canvas. leave: called when the player wants to go back. picked: called after every pick. mood: how things are with the gardener: 'fine', 'touchy' (you can still get him angry), 'gone' or 'sorry'. poked: he was pressed while touchy. company: { you: your number, mates: the friends in here, see Garage.setMates, style: what you have on, own: the colour your scarf has to be } */
-  constructor({ tiles, sheet, play, draw, leave, picked, company, mood = () => 'fine', poked, $ }) {
-    Object.assign(this, { play, draw, leave, pickedOne: picked, company, mood, poked, $ });
+  /** draw: draws a scene on a small canvas. leave: called when the player wants to go back. picked: called after every pick. mood: how things are with the gardener: 'fine', 'touchy' (you can still get him angry), 'gone' or 'sorry'. poked: he was pressed while touchy. company: { you: your number, mates: the friends in here, see Garage.setMates, style: what you have on, own: the colour your scarf has to be }. has(kind): is this in your Index? */
+  constructor({ tiles, sheet, play, draw, leave, picked, company, mood = () => 'fine', poked, has = () => false, $ }) {
+    Object.assign(this, { play, draw, leave, pickedOne: picked, company, mood, poked, has, $ });
     this.held = false; // everything stops: see snap.js
     this.garage = new Garage(tiles, sheet, play);
     this.needsMouse = true; // tests can go back without it
@@ -74,7 +74,7 @@ export class Garden {
   async open(build, wave) {
     const { $ } = this;
     this.been.clear();
-    this.build = build; this.offers = { ...offer(build), swap: offerWeapons(build) }; this.gift(); this.picked = 0; this.chosen = null; this.done = {};
+    this.build = build; this.offers = { ...offer(build), swap: offerWeapons(build, Math.random, this.has) }; this.gift(); this.picked = 0; this.chosen = null; this.done = {};
     $('garden').hidden = false; $('gardenmain').hidden = true;
     $('gardenwave').textContent = `${typeof wave === 'string' ? wave : `Wave ${wave} survived`}. Pick a body part, a weapon mod and an item. New weapons are optional.`;
     $('gardennote').textContent = '';
