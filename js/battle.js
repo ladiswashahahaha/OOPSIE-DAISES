@@ -18,6 +18,12 @@ import { buildBackyard } from './backyard.js';
 import { Overseer } from './overseer.js';
 import { OverseerView } from './overseermodel.js';
 import { buildObservatory } from './observatory.js';
+import { Toelicker } from './toelicker.js';
+import { ToelickerView } from './toelickermodel.js';
+import { buildFootbath } from './footbath.js';
+import { Reaper } from './reaper.js';
+import { ReaperView } from './reapermodel.js';
+import { buildGraveyard } from './graveyard.js';
 import { Oopsie } from './oopsie.js';
 import { OopsieView } from './oopsiemodel.js';
 import { Nightmare, NIGHTMARE, TOLD, corrupt } from './nightmare.js';
@@ -46,7 +52,7 @@ const GORE = {
 };
 const EMBERS = ['#ff5a1f', '#ffd23f', '#3a1a1c'];
 /** What flies up out of each kind of sea. */
-export const SPLASH = { lava: EMBERS, acid: ['#7dff2a', '#d8ff5a', '#1c3a12'], tar: ['#ffb648', '#5a3a1c', '#171017'], storm: ['#b98aff', '#f2e8ff', '#3a2266'] };
+export const SPLASH = { lava: EMBERS, acid: ['#7dff2a', '#d8ff5a', '#1c3a12'], tar: ['#ffb648', '#5a3a1c', '#171017'], storm: ['#b98aff', '#f2e8ff', '#3a2266'], bath: ['#8ff0dc', '#ffffff', '#ff8fb4'], mist: ['#8fe8ff', '#e8fbff', '#22405a'] };
 const RUBBLE = ['#77748a', '#5b586e', '#3b3849', '#8d86a8'];
 const ROT = ['#c41826', '#15121b', '#ece6d8'];
 const PLATES = ['#8d8aa0', '#5b586e', '#ffb13d'];
@@ -56,6 +62,8 @@ export const BOSSES = {
   devourer: { name: 'THE DEVOURER', line: 'It has already eaten the stairs.', sign: 'Something is hungry', beaten: 'INDIGESTION', Fight: Devourer, View: DevourerView, arena: buildAcidWell },
   landlord: { name: 'THE LANDLORD', line: 'You are behind on the rent.', sign: 'That house was not there before', beaten: 'EVICTED', Fight: Landlord, View: LandlordView, arena: buildBackyard },
   overseer: { name: 'THE OVERSEER', line: 'It saw what you did.', sign: 'Something is watching', beaten: 'LIGHTS OUT', Fight: Overseer, View: OverseerView, arena: buildObservatory },
+  toelicker: { name: 'THE TOELICKER', line: 'Shoes will not save you.', sign: 'Keep your socks on', beaten: 'TONGUE-TIED', Fight: Toelicker, View: ToelickerView, arena: buildFootbath },
+  reaper: { name: 'THE REAPER', line: 'You are late for your appointment.', sign: 'Someone is checking a list', beaten: 'RESCHEDULED', Fight: Reaper, View: ReaperView, arena: buildGraveyard },
   // The secret one never takes a wave's turn: nightmare.js brings it in, and makes its arena out of the map you are on.
   oopsie: { name: 'THE OOPSIE', line: 'It grew here first.', beaten: 'FORGIVEN', Fight: Oopsie, View: OopsieView, arena: () => corrupt(generateMap('Oopsie')) },
 };
@@ -209,7 +217,7 @@ export class Battle {
   begin() {
     const players = this.link?.players ?? 1;
     this.spec = waveSpec(this.wave, players);
-    this.spec.bossKind = this.spec.boss ? (this.nextBoss ??= pickBoss(this.lastBoss)) : null; // the same one again once its arena is there
+    this.spec.bossKind = this.spec.boss ? (this.nextBoss ??= pickBoss(this.lastBoss, Math.random, this.wave)) : null; // the same one again once its arena is there
     if (this.spec.bossKind !== (this.map.boss ?? null)) { this.phase = 'dark'; this.timer = FADE; this.share('fade', true); return; }
     if (this.spec.boss) {
       this.phase = 'boss';

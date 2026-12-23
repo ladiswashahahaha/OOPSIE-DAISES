@@ -76,7 +76,7 @@ export function buildAcidWell() {
 }
 
 /** Everything `build` adds becomes one slab. */
-function slab(map, build) {
+export function slab(map, build) {
   const solids = map.solids.length, pads = map.pads.length;
   build();
   const own = map.solids.slice(solids), floor = own[0];
