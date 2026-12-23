@@ -46,6 +46,7 @@ export class Horde {
   constructor(map, nav, api) {
     this.map = map; this.nav = nav; this.api = api;
     this.list = []; this.shots = []; this.rings = [];
+    this.embers = []; // where a burning one fell, about to burst
     this.aimWait = 0;
     this.follows = false; // true when another computer does the thinking
   }
@@ -53,7 +54,7 @@ export class Horde {
   add(kind, at, scale, lava = false, big = false) {
     const k = KINDS[kind], more = lava ? LAVA : { health: 1, damage: 1, speed: 1 }, grown = big && !NEVER_BIG.has(kind) ? BIG : { size: 1, health: 1, damage: 1, speed: 1, weight: 1 };
     const e = {
-      id: ++made, kind, lava, body: { ...createPlayer(at), passesPads: false }, weight: k.weight * grown.weight, alive: true, size: grown.size, haste: scale.haste ?? 1, extra: 0,
+      id: ++made, kind, lava, body: { ...createPlayer(at), passesPads: false }, weight: k.weight * grown.weight, alive: true, size: grown.size, haste: scale.haste ?? 1, zip: scale.zip ?? 1, bursts: lava && !!scale.burning, might: scale.damage, extra: 0,
       health: k.health * scale.health * more.health * grown.health, damage: k.damage * scale.damage * more.damage * grown.damage, speed: k.speed * scale.speed * more.speed * grown.speed,
       facing: Math.random() * 6.28, appear: 0.5, flash: 0, phase: Math.random() * 6,
       act: 'chase', clock: 0, wait: 0.6 + Math.random(), weave: 1, weaveWait: 0,
@@ -91,6 +92,7 @@ export class Horde {
   }
   /** Everything the enemies decide and do. team: the players they can go after, as { body, way }, where way is their number in nav.js. */
   lead(dt, team, floor) {
+    this.stepEmbers(dt);
     this.aimWait -= dt;
     if (this.aimWait <= 0) {
       this.aimWait = 0.2;
@@ -301,7 +303,7 @@ export class Horde {
     from.x += Math.sin(e.facing) * 0.6; from.z += Math.cos(e.facing) * 0.6;
     const chest = { x: player.x, y: player.y + 0.9, z: player.z };
     let t = 0;
-    for (let i = 0; i < 3; i++) t = Math.min(1.6, Math.hypot(chest.x + player.vx * t - from.x, chest.y - from.y, chest.z + player.vz * t - from.z) / SHOTS.dart.speed);
+    for (let i = 0; i < 3; i++) t = Math.min(1.6, Math.hypot(chest.x + player.vx * t - from.x, chest.y - from.y, chest.z + player.vz * t - from.z) / (SHOTS.dart.speed * (e.zip ?? 1)));
     const rise = player.grounded ? 0 : Math.max(-6, Math.min(6, player.vy * t * 0.5));
     const miss = () => (Math.random() - 0.5) * 0.05;
     const dx = chest.x + player.vx * t - from.x, dy = chest.y + rise - from.y, dz = chest.z + player.vz * t - from.z, len = Math.hypot(dx, dy, dz) || 1;

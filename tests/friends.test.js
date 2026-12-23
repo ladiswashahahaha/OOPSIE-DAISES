@@ -63,7 +63,7 @@ test('an enemy looks the same after a trip over the wire, and slides between two
 
 test('a bullet flies the same on both computers', () => {
   const map = generateMap('sunny-goose-1'), horde = new Horde(map, new Nav(map), quiet()), players = team(map);
-  for (const look of ['dart', 'orb', 'seeker', 'hook', 'slug']) {
+  for (const look of ['dart', 'orb', 'seeker', 'hook', 'slug', 'spark']) {
     horde.fire({ id: 3, damage: 7, prey: players[1] }, look, { x: 0, y: 30, z: 0 }, { x: 0, y: 0, z: 1 });
     const s = horde.shots.at(-1); s.id = 5;
     const c = unpackShot(sent(packShot(s)), (id) => players.find((p) => p.id === id));

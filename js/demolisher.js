@@ -2,6 +2,7 @@
 // It reaches the rest of the game through `api`:
 //   hurt, explosion, sound, shake, announce(text), warn(at, radius, seconds), spit(from), geyser(at), minionsLeft(), splash, bossDone
 import { raySphere, raycast } from './world.js';
+import { peak } from './boss.js';
 
 const TAU = Math.PI * 2;
 export const SCALE = 1.18; // how big it is; the positions below are for 1
@@ -32,9 +33,9 @@ export class Demolisher {
   constructor(level, map, nav, api, player) {
     Object.assign(this, { level, map, nav, api });
     this.lava = map.lavaLevel;
-    this.maxHealth = this.health = HEALTH * (1 + (level - 1) * 0.6);
-    this.power = 1 + (level - 1) * 0.2;
-    this.tempoBase = Math.min(1.6, 1 + (level - 1) * 0.1);
+    this.maxHealth = this.health = HEALTH * (1 + (level - 1) * 0.6) * peak(level).health;
+    this.power = (1 + (level - 1) * 0.2) * peak(level).power;
+    this.tempoBase = Math.min(1.6, 1 + (level - 1) * 0.1) + peak(level).tempo;
     this.screams = level > 1 ? [0.8, 0.5, 0.2] : [0.75, 0.45]; // health at which it calls for help
     this.enraged = false; this.alive = true; this.flash = 0;
     this.up = 0; this.mouth = 0;

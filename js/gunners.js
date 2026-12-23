@@ -22,6 +22,7 @@ export const SHOTS = {
   pellet: { speed: 23, r: 0.24, life: 2 },
   thorn: { speed: 36, r: 0.36, life: 2 },
   batted: { speed: 32, r: 0.32, life: 2 },
+  spark: { speed: 11, r: 0.3, life: 2.2 }, // out of a burning enemy that fell
 };
 const MOST_SHOTS = 500;
 const COMMIT = 3.5;       // a seeker this close stops turning, so a late sidestep always works
@@ -30,6 +31,7 @@ const WALL_CHECK = 0.2;   // seconds of flight looked ahead for walls at a time
 export const WINDUP = { spinny: 0.7, floaty: 0.6, seeky: 0.6, splitty: 0.8 };
 const SPIN = { time: 2.4, every: 0.07, arms: 3, rate: 1.9, height: 1.45 }; // height: over your head when you slide
 const RAIN = { volleys: 3, every: 0.4, ring: 8, spread: 0.17 };
+const EMBER = { wait: 0.45, shots: 10, height: 1.45, damage: 7 }; // damage: before the wave makes it worse
 const SWARM = { count: 4, every: 0.18 };
 const HOVER = { above: 7.5, out: 11 };
 
@@ -172,8 +174,19 @@ export const gunners = {
   /** by: the enemy that fires, or the shot that burst. */
   fire(by, look, from, dir, harder = 1) {
     if (this.shots.length >= MOST_SHOTS) return;
-    const { speed, r, life, seek, health, split, fuse, shove } = SHOTS[look];
+    const { r, life, seek, health, split, fuse, shove } = SHOTS[look], speed = SHOTS[look].speed * (by.zip ?? 1);
     this.shots.push({ x: from.x, y: from.y, z: from.z, vx: dir.x * speed, vy: dir.y * speed, vz: dir.z * speed, look, r, life, seek, health, split, fuse, shove, by: by.id, damage: by.damage * harder, burn: by.lava ?? by.burn, prey: by.prey });
+  },
+  /** A burning one died: a moment later a ring of bullets comes out of it. Slide under, jump over, or parry. */
+  ember(e) { this.embers.push({ x: e.body.x, y: e.body.y + EMBER.height, z: e.body.z, wait: EMBER.wait, by: { id: e.id, damage: e.might, lava: true } }); },
+  stepEmbers(dt) {
+    for (const m of this.embers) {
+      if ((m.wait -= dt) > 0) continue;
+      const turn = Math.random() * 6.28;
+      for (let i = 0; i < EMBER.shots; i++) { const a = turn + (i / EMBER.shots) * Math.PI * 2; this.fire(m.by, 'spark', m, { x: Math.sin(a), y: 0, z: Math.cos(a) }, EMBER.damage); }
+      this.api.sound('spit', m);
+    }
+    if (this.embers.some((m) => m.wait <= 0)) this.embers = this.embers.filter((m) => m.wait > 0);
   },
   /** Turns a homing shot towards the player. */
   home(s, dt, player) {

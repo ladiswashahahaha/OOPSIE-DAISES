@@ -7,7 +7,7 @@ import { Horde, BLAST } from './enemies.js';
 import { HordeView, SHOT_COLOURS } from './enemymodels.js';
 import { Demolisher } from './demolisher.js';
 import { DemolisherView } from './bossmodel.js';
-import { GARDEN_EVERY, waveSpec, waveEnemies, waveTheme, pickBoss } from './waves.js';
+import { GARDEN_EVERY, waveSpec, waveEnemies, waveTheme, pickBoss, WILD, CROWD } from './waves.js';
 import { buildLavaPit } from './lavapit.js';
 import { Devourer } from './devourer.js';
 import { DevourerView } from './devourermodel.js';
@@ -190,7 +190,7 @@ export class Battle {
     this.game.fade(false); this.game.blackout(false); this.game.white(false);
   }
   clearShots() { this.share('clear'); }
-  wipeShots() { this.horde.shots = []; this.horde.rings = []; this.returned.list = []; this.effects.clearWarnings(); }
+  wipeShots() { this.horde.shots = []; this.horde.embers = []; this.horde.rings = []; this.returned.list = []; this.effects.clearWarnings(); }
   freshArena(kind) { return BOSSES[kind].arena(); }
   /** Called for every new arena. */
   arrive(map) {
@@ -222,9 +222,10 @@ export class Battle {
     this.phase = 'fight'; this.arrival = 0;
     const theme = waveTheme(this.wave);
     this.queue = waveEnemies(this.wave, Math.random, players, theme);
-    if (theme) { this.spec.gap *= theme.gap ?? 1; this.spec.maxAlive = Math.round(this.spec.maxAlive * (theme.alive ?? 1)); }
+    if (theme) { this.spec.gap *= theme.gap ?? 1; this.spec.maxAlive = Math.max(this.spec.maxAlive, Math.min(CROWD, Math.round(this.spec.maxAlive * (theme.alive ?? 1)))); }
     this.share('title', `WAVE ${this.wave}`, theme?.name ?? '');
     this.share('sound', 'wave');
+    if (this.wave === WILD + 1) this.share('announce', 'NOW THEY MEAN IT');
   }
   waveDone() {
     this.cleared++; this.wave++;
@@ -285,12 +286,7 @@ export class Battle {
       this.arrival -= dt;
       if (this.queue.length && this.arrival <= 0 && this.horde.list.length < this.spec.maxAlive) {
         this.arrival = this.spec.gap;
-        const spot = this.pickSpot();
-        if (spot) {
-          const kind = this.queue.shift(), big = this.horde.add(kind, spot, this.spec, false, Math.random() < this.spec.bigs).size > 1;
-          if (big) this.queue.pop(); // it takes the place of two
-          this.arriveAt(spot);
-        }
+        for (let i = 0; i < (this.spec.pack || 1) && this.queue.length && this.horde.list.length < this.spec.maxAlive; i++) this.arriveOne();
       }
       if (!this.left && !this.fallout.fires.length) this.waveDone(); // nobody goes home before the smoke clears
     }
@@ -310,6 +306,14 @@ export class Battle {
     this.boss.carry?.(dt, player);
     this.boss.harm?.(dt, player, this.footing);
     this.boss.bump(dt, player);
+  }
+  arriveOne() {
+    const spot = this.pickSpot();
+    if (!spot) return;
+    const kind = this.queue.shift(), burning = Math.random() < this.spec.burning; // burning or big, never both: one hit would be the end
+    const big = this.horde.add(kind, spot, this.spec, burning, !burning && Math.random() < this.spec.bigs).size > 1;
+    if (big) this.queue.pop(); // it takes the place of two
+    this.arriveAt(spot);
   }
   arriveAt(spot) { this.share('bits', { x: spot.x, y: spot.y + 0.8, z: spot.z }, ['#ff2e2e', '#ffb13d', '#ffffff'], 16, 6, 1.2); this.share('sound', 'arrive', spot); }
   /** Somewhere free, a fair distance away, that has a way to the player. */
@@ -356,6 +360,7 @@ export class Battle {
     if (!e.alive) return;
     e.alive = false;
     this.share('fell', e.id, e.kind, e.lava, this.horde.centre(e), sunk ? null : this.link?.hand ?? this.link?.me);
+    if (e.bursts && !sunk && !this.fallout.fires.length) this.horde.ember(e);
     if (e.kind === 'explody' && !sunk) this.explosion(e.body, BLAST, e, { damage: e.damage, burn: e.lava });
   }
 

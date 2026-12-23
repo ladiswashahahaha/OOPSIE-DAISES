@@ -4,6 +4,7 @@
 //   hurt, sound, shake, announce(text), warn(at, radius, seconds), splash(at), geyser(at),
 //   burst(at, count, speed, size), crumble(slab), pop(at, radius), choked(), bossDone
 import { raycast, raySphere } from './world.js';
+import { peak } from './boss.js';
 import { eatSlab, slabAt, stepSlabs, SPIRE } from './acidwell.js';
 
 const TAU = Math.PI * 2;
@@ -93,9 +94,9 @@ export class Devourer {
   constructor(level, map, nav, api, player) {
     Object.assign(this, { level, map, nav, api });
     this.acid = map.lavaLevel;
-    this.maxHealth = this.health = HEALTH * (1 + (level - 1) * 0.6);
-    this.power = 0.8 + (level - 1) * 0.2;
-    this.tempoBase = Math.min(1.4, 0.93 + (level - 1) * 0.07);
+    this.maxHealth = this.health = HEALTH * (1 + (level - 1) * 0.6) * peak(level).health;
+    this.power = (0.8 + (level - 1) * 0.2) * peak(level).power;
+    this.tempoBase = Math.min(1.4, 0.93 + (level - 1) * 0.07) + peak(level).tempo;
     this.enraged = false; this.alive = true; this.flash = 0; this.up = 1;
     this.time = 0; this.touchWait = 0; this.moves = 0; this.lastMove = '';
     this.blobs = []; this.bolts = []; this.puddles = []; this.chomps = []; // chomps: where its jaws just closed

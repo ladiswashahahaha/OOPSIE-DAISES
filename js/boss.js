@@ -30,13 +30,24 @@ export const RALLY = { rest: 0.25, cap: 160 };
  */
 export const LATER = { health: 1.4, power: 0.32, tempo: 0.09, angry: 0.15 };
 
+/**
+ * From wave 40 on (level 4) every boss goes crazy, like the waves around it. For each level past the third: health and
+ * power times this, and this much quicker. old: the Demolisher and the Devourer, who climb gently before that.
+ */
+const PEAK = { new: { health: 1.1, power: 1.1, tempo: 0.05 }, old: { health: 1.5, power: 1.2, tempo: 0.08 } };
+export function peak(level, who = 'old') {
+  const past = Math.max(0, level - 3), { health, power, tempo } = PEAK[who];
+  return { health: health ** past, power: power ** past, tempo: Math.min(0.35, tempo * past) };
+}
+
 export class Boss {
   /** health: at level 1. Any boss can be the first one you meet, so level 1 is always the gentle version. */
   constructor(level, map, nav, api, health) {
     Object.assign(this, { level, map, nav, api });
-    this.maxHealth = this.health = health * (1 + (level - 1) * LATER.health);
-    this.power = 1 + (level - 1) * LATER.power;
-    this.tempoBase = Math.min(1.5, 1 + (level - 1) * LATER.tempo);
+    const top = peak(level, 'new');
+    this.maxHealth = this.health = health * (1 + (level - 1) * LATER.health) * top.health;
+    this.power = (1 + (level - 1) * LATER.power) * top.power;
+    this.tempoBase = Math.min(1.5, 1 + (level - 1) * LATER.tempo) + top.tempo;
     this.enraged = false; this.alive = true; this.flash = 0; this.up = 1; this.time = 0;
     this.lastMove = ''; this.touchWait = 0; this.punch = null; // your latest punch: see RALLY
     this.waves = []; this.bolts = []; this.blobs = []; this.strikes = [];
