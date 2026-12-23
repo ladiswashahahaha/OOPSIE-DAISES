@@ -286,7 +286,7 @@ export class Bestiary {
       if (go) {
         go.disabled = !open;
         go.textContent = open ? 'Fight the boss' : 'Locked';
-        go.title = !open ? 'Meet it on a boss wave and beat it first.' : entry.secret ? entry.again : `Starts at wave ${BOSS_EVERY}. Doesn't count for your best.`;
+        go.title = !open ? 'Meet it on a boss wave and beat it first.' : entry.secret ? entry.again : 'Just the boss, with the weapons you pick.';
       }
       card.setAttribute('aria-pressed', entry === this.chosen);
       name.textContent = this.label(entry);
