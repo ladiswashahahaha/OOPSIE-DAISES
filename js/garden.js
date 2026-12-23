@@ -7,6 +7,7 @@ import { Rack, buildGun, PIXEL } from './gunmodels.js';
 import { GIFTS, SLOTS, START, weapon } from './guns.js';
 import { Gardener } from './gardener.js';
 import { GardenerFigure } from './gardenermodel.js';
+import { GRAIN, grain } from './snap.js';
 import { offer, offerWeapons, offerMods, BODY, GROWTHS, ALL } from './upgrades.js';
 
 const AREAS = { body: 'gardenbody', weapon: 'gardenguns', equipment: 'gardenitems', swap: 'gardenswap' };
@@ -19,9 +20,9 @@ const el = (tag, className, text) => { const e = document.createElement(tag); if
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 export class Garden {
-  /** draw: draws a scene on a small canvas. leave: called when the player wants to go back. picked: called after every pick. mood: how things are with the gardener: 'fine', 'touchy' (you can still get him angry), 'gone' or 'sorry'. poked: he was pressed while touchy. company: { you: your number, mates: the friends in here, see Garage.setMates, style: what you have on, own: the colour your scarf has to be }. has(kind): is this in your Index? */
-  constructor({ tiles, sheet, play, draw, leave, picked, company, mood = () => 'fine', poked, has = () => false, $ }) {
-    Object.assign(this, { play, draw, leave, pickedOne: picked, company, mood, poked, has, $ });
+  /** draw: draws a scene on a small canvas. leave: called when the player wants to go back. picked: called after every pick. mood: how things are with the gardener: 'fine', 'touchy' (you can still get him angry), 'gone' or 'sorry'. poked: he was pressed while touchy. broken: whether you go in and out through static instead of the shutter. company: { you: your number, mates: the friends in here, see Garage.setMates, style: what you have on, own: the colour your scarf has to be }. has(kind): is this in your Index? */
+  constructor({ tiles, sheet, play, draw, leave, picked, company, mood = () => 'fine', poked, broken = () => false, has = () => false, $ }) {
+    Object.assign(this, { play, draw, leave, pickedOne: picked, company, mood, poked, broken, has, $ });
     this.held = false; // everything stops: see snap.js
     this.garage = new Garage(tiles, sheet, play);
     this.needsMouse = true; // tests can go back without it
@@ -36,7 +37,7 @@ export class Garden {
       return { scene, camera };
     };
     // The gardener from Tel Aviv, in his corner of the window. He is drawn on top of the garage, so he stays put when the camera moves.
-    this.gardener = new Gardener(() => play('mutter'));
+    this.gardener = new Gardener(() => play('mutter'), Math.random, (pitch, long, loud) => play(long ? 'whistleLong' : 'whistle', loud, pitch));
     this.corner = this.stage(); this.corner.scene.background = null; this.corner.lights = this.corner.scene.children.filter((o) => o.isLight).map((o) => [o, o.color.getStyle()]);
     this.corner.him = new GardenerFigure(); this.corner.scene.add(this.corner.him.root);
     this.corner.camera.position.set(0, 0.72, 2.9); this.corner.camera.lookAt(0, 0.5, 0);
@@ -83,11 +84,12 @@ export class Garden {
     this.garage.open(build.levels, build.loadout, you, style, own); this.showGuns(build.loadout, build.levels);
     this.fill();
     this.gardener.hush(); this.jump = 0; this.held = false; this.settle();
+    this.fuzzy = this.broken(); this.clearFuzz();
     const visit = this.visit = {};
     await this.shutter(false);
     if (this.visit !== visit) return;
     this.inside = true; $('gardenmain').hidden = false; this.fit();
-    this.play('gardenOpen');
+    if (!this.fuzzy) this.play('gardenOpen');
     await this.shutter(true);
     if (this.visit === visit && this.inside) this.greet(this.mood() === 'sorry' ? 'sorry' : 'hello');
   }
@@ -121,8 +123,18 @@ export class Garden {
     if (!this.inside) this.$('garden').hidden = true;
   }
   /** Out at once, whatever was going on: the run is over. */
-  quit() { this.visit = null; this.inside = false; this.$('garden').hidden = true; }
+  quit() { this.visit = null; this.clearFuzz(); this.inside = false; this.$('garden').hidden = true; }
+  clearFuzz() { clearInterval(this.fuzzing); this.$('fuzz').hidden = true; }
+  /** Static instead: it comes up softly, and is gone again. Few pictures a second, dark and never a hard cut, because you see it a lot. */
+  async fuzz(up) {
+    const { visit } = this, c = this.$('fuzz'), g = c.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches, time = up ? 260 : 200;
+    if (!up) { this.clearFuzz(); grain(g, 0); c.hidden = false; this.play('static', 0.5); if (!still) this.fuzzing = setInterval(() => grain(g, 0), 1000 / GRAIN); }
+    c.animate([{ opacity: +up }, { opacity: +!up }], { duration: time, fill: 'forwards' });
+    await wait(time);
+    if (!up) await wait(140); else if (this.visit === visit) this.clearFuzz();
+  }
   async shutter(up) {
+    if (this.fuzzy) return this.fuzz(up);
     const door = this.$('shutter'), quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!up) this.play('shutterDown'); else this.play('shutterUp');
     const time = quick ? 120 : up ? 620 : 300;
@@ -299,7 +311,7 @@ export class Garden {
     const { gardener, corner: { camera, him }, $ } = this, box = $('gardener').getBoundingClientRect(), says = $('gardensays');
     if (him.root.visible) gardener.step(dt, true); else return void ($('gardensays').hidden = true);
     this.jump = Math.max(0, this.jump - dt * 2.6);
-    this.talk = (this.talk ?? 0) + (gardener.talking - (this.talk ?? 0)) * (1 - Math.exp(-12 * dt));
+    this.talk = (this.talk ?? 0) + ((gardener.talking ? 1 : gardener.tune.on ? 0.35 : 0) - (this.talk ?? 0)) * (1 - Math.exp(-12 * dt));
     him.root.rotation.y = -0.38 + Math.sin(this.garage.time * 0.6) * 0.1; // half turned towards you
     // The angrier, the redder it gets around him, and he comes closer.
     this.anger = (this.anger ?? 0) + (gardener.level / 3 - (this.anger ?? 0)) * (1 - Math.exp(-6 * dt));
