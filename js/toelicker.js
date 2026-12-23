@@ -5,7 +5,8 @@ import { raySphere, raycast } from './world.js';
 import { TAU, apart, clamp, ease, flat, gap, mix, unit } from './boss.js';
 import { Ordeal } from './ordeal.js';
 import { eatSlab, slabAt, stepSlabs } from './acidwell.js';
-import { FLOOD } from './footbath.js';
+import { FLOOD, GRAB } from './footbath.js';
+import { markFor } from './entrances.js';
 
 const HEALTH = 9500;
 const SIT = -4.5;             // how deep it sits in the bath
@@ -15,7 +16,6 @@ const BODY = [{ y: 4, z: 0, r: 7 }, { y: 8, z: 0.6, r: 5 }];
 export const LICK = { aim: 0.62, lash: 0.17, stuck: 0.26, r: 3.5, parry: 0.12 };
 export const SWEEP = { warn: 1, time: 6.4, speed: 2, reach: 44, low: 0.6, high: 1.6 }; // jump the low one, slide under the high one
 export const BREATH = { warn: 2, fire: 0.45 };
-export const GRAB = { show: 0.7, reach: 2, hold: 2.4, pull: 3, end: 4.1 }; // the seconds of being taken along
 export const LIE = { roll: 1.3, up: 3.4 };  // when it falls over, it falls on its side
 const BATH = { rise: 1.6, stay: 3.6, fall: 1.4 };
 const MOST_GONE = 4;          // toes it can have in its stomach at once
@@ -23,7 +23,7 @@ const MOST_GONE = 4;          // toes it can have in its stomach at once
 export class Toelicker extends Ordeal {
   constructor(level, map, nav, api, player) {
     super(level, map, nav, api, HEALTH);
-    this.x = 0; this.y = -26; this.z = 0; this.yaw = Math.atan2(player.x, player.z);
+    this.x = 0; this.y = -26; this.z = 0; const from = map?.spawns?.length ? markFor(map, this) : player; this.yaw = Math.atan2(from.x, from.z);
     this.mouth = 0; this.squash = 0; this.out = 0; this.tip = { x: 0, y: SIT, z: 0 }; this.full = 0; this.lids = 0; this.dark = 0; this.fall = 0;
     this.flood = null; this.sweeps = []; this.puddles = []; this.sent = 0; this.wait = 2; this.blown = false;
     this.enter('intro');
@@ -250,7 +250,7 @@ export class Toelicker extends Ordeal {
   /** Where the hand that is after this spot is now, and how far its fingers are closed. */
   handFor(at) {
     const c = this.clock, k = (a, b) => ease(clamp((c - a) / (b - a), 0, 1)), l = this.maw(), near = { x: mix(l.x, at.x, 0.42), y: Math.max(l.y, at.y) + 2.5, z: mix(l.z, at.z, 0.42) };
-    const out = k(GRAB.show, GRAB.show + 0.9), go = k(GRAB.reach, GRAB.hold), back = k(GRAB.pull, GRAB.end) ** 1.4, p = {};
+    const out = k(GRAB.show, GRAB.show + 1.1), go = k(GRAB.reach, GRAB.hold), back = k(GRAB.pull, GRAB.end) ** 1.4, p = {};
     for (const n of ['x', 'y', 'z']) p[n] = mix(mix(mix(l[n], near[n], out), at[n] + (n === 'y' ? 0.9 : 0), go), l[n], back);
     p.y += Math.sin(go * Math.PI) * 2.5 + Math.sin(back * Math.PI) * 1.5;
     return { ...p, closed: k(GRAB.hold - 0.08, GRAB.hold + 0.12), back };

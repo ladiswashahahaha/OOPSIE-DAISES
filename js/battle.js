@@ -21,6 +21,9 @@ import { buildObservatory } from './observatory.js';
 import { Toelicker } from './toelicker.js';
 import { ToelickerView } from './toelickermodel.js';
 import { buildFootbath } from './footbath.js';
+import { Sole } from './sole.js';
+import { SoleView } from './solemodel.js';
+import { buildStomach } from './stomach.js';
 import { Reaper } from './reaper.js';
 import { ReaperView } from './reapermodel.js';
 import { buildGraveyard } from './graveyard.js';
@@ -52,7 +55,7 @@ const GORE = {
 };
 const EMBERS = ['#ff5a1f', '#ffd23f', '#3a1a1c'];
 /** What flies up out of each kind of sea. */
-export const SPLASH = { lava: EMBERS, acid: ['#7dff2a', '#d8ff5a', '#1c3a12'], tar: ['#ffb648', '#5a3a1c', '#171017'], storm: ['#b98aff', '#f2e8ff', '#3a2266'], bath: ['#8ff0dc', '#ffffff', '#ff8fb4'], mist: ['#8fe8ff', '#e8fbff', '#22405a'] };
+export const SPLASH = { lava: EMBERS, acid: ['#7dff2a', '#d8ff5a', '#1c3a12'], tar: ['#ffb648', '#5a3a1c', '#171017'], storm: ['#b98aff', '#f2e8ff', '#3a2266'], bath: ['#8ff0dc', '#ffffff', '#ff8fb4'], mist: ['#8fe8ff', '#e8fbff', '#22405a'], belly: ['#a8ff4a', '#e8ffb0', '#8a1a30'] };
 const RUBBLE = ['#77748a', '#5b586e', '#3b3849', '#8d86a8'];
 const ROT = ['#c41826', '#15121b', '#ece6d8'];
 const PLATES = ['#8d8aa0', '#5b586e', '#ffb13d'];
@@ -62,7 +65,9 @@ export const BOSSES = {
   devourer: { name: 'THE DEVOURER', line: 'It has already eaten the stairs.', sign: 'Something is hungry', beaten: 'INDIGESTION', Fight: Devourer, View: DevourerView, arena: buildAcidWell },
   landlord: { name: 'THE LANDLORD', line: 'You are behind on the rent.', sign: 'That house was not there before', beaten: 'EVICTED', Fight: Landlord, View: LandlordView, arena: buildBackyard },
   overseer: { name: 'THE OVERSEER', line: 'It saw what you did.', sign: 'Something is watching', beaten: 'LIGHTS OUT', Fight: Overseer, View: OverseerView, arena: buildObservatory },
-  toelicker: { name: 'THE TOELICKER', line: 'Shoes will not save you.', sign: 'Keep your socks on', beaten: 'TONGUE-TIED', Fight: Toelicker, View: ToelickerView, arena: buildFootbath },
+  toelicker: { name: 'THE TOELICKER', line: 'Shoes will not save you.', sign: 'Keep your socks on', beaten: 'TONGUE-TIED', Fight: Toelicker, View: ToelickerView, arena: buildFootbath, next: 'sole' },
+  // What is inside the Toelicker. It never takes a wave's turn either: you get in by beating it. Beating this one counts as beating the Toelicker.
+  sole: { name: 'THE SOLE', line: 'Its soul. It was always going to be a foot.', sign: 'You are not out of it yet', beaten: 'DEFEETED', Fight: Sole, View: SoleView, arena: buildStomach, of: 'toelicker' },
   reaper: { name: 'THE REAPER', line: 'You are late for your appointment.', sign: 'Someone is checking a list', beaten: 'RESCHEDULED', Fight: Reaper, View: ReaperView, arena: buildGraveyard },
   // The secret one never takes a wave's turn: nightmare.js brings it in, and makes its arena out of the map you are on.
   oopsie: { name: 'THE OOPSIE', line: 'It grew here first.', beaten: 'FORGIVEN', Fight: Oopsie, View: OopsieView, arena: () => corrupt(generateMap('Oopsie')) },
@@ -107,9 +112,13 @@ export class Battle {
       },
       beaten: (kind, wave) => {
         this.kills++;
-        game.defeated(kind, true); game.heal();
+        game.defeated(BOSSES[kind].of ?? kind, true); game.heal();
         game.title(BOSSES[kind].beaten, `Wave ${wave} survived`);
       },
+      /** It looked beaten. */
+      tricked: (kind) => game.title(BOSSES[kind].beaten, `Wave ${this.wave} survived?`),
+      /** Down you all go, and whoever was out of the fight wakes up in there too. */
+      swallowed: () => { game.rise(); game.heal(); },
       dream: (what, ...args) => { if (!TOLD.has(what)) return; this.phase = 'dream'; this.dream[what](...args); },
       event: (what, ...args) => this.events.hear(what, ...args),
       forgiven: () => {
@@ -167,6 +176,7 @@ export class Battle {
       raise: (kind) => { const spot = this.pickSpot(); if (!spot) return; this.horde.add(kind, spot, this.spec); this.arriveAt(spot); },
       /** Whoever brought them is gone, and so are they. */
       dismiss: () => { for (const e of [...this.horde.list]) this.kill(e, true); },
+      beaten: () => this.share('tricked', this.spec.bossKind),
       bossDone: () => this.bossBeaten(),
     };
   }
@@ -258,7 +268,10 @@ export class Battle {
   startNightmare(map) { this.start(1, map); this.phase = 'dream'; this.dream.begin(true); }
   bossBeaten() {
     if (this.dream.phase) { this.share('forgiven'); return; } // the boss stays: it lies there until you wake up
-    this.boss = null; this.lastBoss = this.spec.bossKind; this.nextBoss = null;
+    const { next, of } = BOSSES[this.spec.bossKind];
+    this.boss = null;
+    if (next) { this.nextBoss = next; this.share('swallowed'); this.begin(); return; } // that was only the outside
+    this.lastBoss = of ?? this.spec.bossKind; this.nextBoss = null;
     this.share('beaten', this.spec.bossKind, this.wave);
     this.waveDone();
   }

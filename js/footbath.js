@@ -4,6 +4,7 @@ import { SectionBuilder } from './mapgen.js';
 import { slab } from './acidwell.js';
 
 export const RING = 27, FLOOD = 4.4; // how high the bath gets when it jumps in. Only the four tallest toes stay dry
+export const GRAB = { show: 0.8, reach: 2.7, hold: 3.1, pull: 3.9, end: 5.3 }; // the seconds of being taken along
 const TOPS = [[0, 3, 6], [1.5, 6, 3], [0, 3, 6], [1.5, 6, 3]], WIDE = 8.6;
 
 export function buildFootbath() {

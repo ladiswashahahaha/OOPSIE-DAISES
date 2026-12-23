@@ -4,6 +4,7 @@ import { raySphere, raycast } from './world.js';
 import { TAU, apart, clamp, ease, flat, gap, mix, unit } from './boss.js';
 import { Ordeal } from './ordeal.js';
 import { HALF } from './graveyard.js';
+import { markFor } from './entrances.js';
 import { Landlord } from './landlord.js';
 import { Overseer } from './overseer.js';
 
@@ -24,7 +25,7 @@ export class Reaper extends Ordeal {
   constructor(level, map, nav, api, player) {
     super(level, map, nav, api, HEALTH);
     this.x = 0; this.y = 0; this.z = 0; this.size = 1; this.face = 0; this.lean = 0; 
-    this.home = Math.atan2(player.x, player.z); this.yaw = this.home + Math.PI; // he has his back to you
+    const from = map?.spawns?.length ? markFor(map, this) : player; this.home = Math.atan2(from.x, from.z); this.yaw = this.home + Math.PI; // he has his back to you
     this.beams = [0, 1].map(() => ({ on: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, length: 0, t: 0 }));
     this.raised = null; this.woke = false; this.rest = 0; // a boss he dug up: { kind, body }
     this.lines = []; this.lash = 0; this.high = 0; this.blades = []; // his scythe, while it is in the air
