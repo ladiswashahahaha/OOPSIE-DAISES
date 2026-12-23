@@ -405,6 +405,7 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 #ride { position: absolute; right: 24px; bottom: 226px; width: 326px; padding: 14px 20px 16px; text-align: right; opacity: var(--see); border-image: url("assets/ui-plate.png") 10 fill / 30px stretch; image-rendering: pixelated; }
 #ride p { margin: 0 0 4px; font: 21px/1 var(--funny); color: var(--text); overflow-wrap: anywhere; }
 #ride div { display: flex; justify-content: flex-end; align-items: baseline; gap: 12px; font: 400 40px/1 var(--titles); color: var(--yolk); } #ridepoints { font-weight: 400; } #ridetimes { font-weight: 400; color: var(--leaf); }
+#ridegain { display: block; min-height: 19px; font: normal 18px/1.05 var(--hud); color: var(--leaf); }
 #ride > span { display: block; height: 8px; margin: 6px 0; background: var(--ink); box-shadow: 0 0 0 2px var(--ink); } #ride > span i { display: block; height: 100%; background: var(--yolk); transform-origin: left; }
 #ride .battery i { background: var(--leaf); } #ride .battery i.low { background: var(--red); }
 #ride small { display: flex; justify-content: space-between; gap: 12px; font: 16px/1.1 var(--hud); color: var(--quiet); } #ride small i { font-style: normal; }

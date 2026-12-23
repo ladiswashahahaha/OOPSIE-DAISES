@@ -5,6 +5,10 @@
 // hold decides which. Hold the slide key on the ground to drift, and along an edge to grind it. Everything you do in one go
 // is a combo: its points add up, times the number of things you did. The higher that number, the harder you hit whoever you
 // run over. Stop for a moment and the combo is banked. Land halfway through a trick and you lose it all.
+//
+// What it is good for: tricks put rounds back in your guns, so you can keep shooting without ever reloading. Running
+// people over heals you a little. Get off in the middle of a combo and the scooter flies on without you, to wherever you
+// look, and blows up: the longer the combo, the bigger the bang. That is also how you hurt a boss you can't reach.
 import { topAt } from './world.js';
 import { TUNING, pushPlayer, boostPlayer } from './player.js';
 
@@ -20,6 +24,12 @@ export const RIDE = {
   window: 2.4,               // seconds to do the next thing before the combo is banked
   slack: 0.18,               // how much of a turn may be missing when you land
   ram: { speed: 8, damage: 35, more: 2.6, most: 75, again: 0.6, grace: 0.3 }, // more: damage for every metre per second, up to `most` of them
+  home: { far: 16, wide: 0.3 }, // someone this close, and this little off your way (radians): it steers into them for you
+  rounds: 1600,              // points of a trick for a full magazine
+  heal: { kill: 6, boss: 3 },
+  save: 9,                   // getting on in mid air throws you up this fast, once until you land
+  // get off with at least this many steps and it flies on. The bang: damage and metres, and what every step adds, up to `most` steps
+  toss: { least: 3, damage: 45, each: 30, blast: 4, wider: 0.22, most: 26, shove: 15, cost: 0.2 }, // cost: battery
   power: { each: 0.1, most: 3 }, // how much harder you ram for every step of the combo
 };
 // flip and spin: turns. whip: turns of the scooter under your feet. time: seconds it takes.
@@ -48,10 +58,11 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export class Scooter {
   /**
    * game: { player(), foes(), solids(), strike(target, damage, at), shove(e, dir, force), touch(e): what frost and pollen do, grace(seconds),
-   *   sound(name, loud, pitch), burst(at, colours, count, speed), shout(text, big), landed(name): a trick is done, off(crashed): you are on foot again }
+   *   sound(name, loud, pitch), burst(at, colours, count, speed), shout(text, big), landed(name): a trick is done, reload(share): that much of a magazine back in your guns, heal(amount),
+   *   toss(damage, radius): the scooter flies on by itself, off(crashed): you are on foot again }
    */
   constructor(game, store = null) {
-    Object.assign(this, { game, store, best: 0 });
+    Object.assign(this, { game, store, best: 0, spent: false }); // spent: you already got on in mid air
     try { this.best = Math.max(0, Number(store?.getItem(SAVE)) || 0); } catch { /* storage may be blocked */ }
     this.clear();
   }
@@ -61,16 +72,25 @@ export class Scooter {
   // ---------- Getting on and off ----------
   mount(g, yaw = 0) {
     const p = this.game.player();
+    const saved = this.spent && !p.grounded;
     this.clear();
     Object.assign(this, { on: true, fuel: 1, g });
     if (p.grounded) pushPlayer(p, 0, 3.5, 0); // hop on
+    else if (!saved) { pushPlayer(p, 0, Math.max(0, RIDE.save - p.vy), 0); this.spent = true; } // back up from a fall
     const push = RIDE.start - Math.hypot(p.vx, p.vz);
     if (push > 0) pushPlayer(p, -Math.sin(yaw) * push, 0, -Math.cos(yaw) * push);
   }
-  /** Steps off, with the points. Returns how much of the battery is left. */
-  hop() {
+  /** What it would do if you got off now: { damage, blast }, or null when the combo is too short. */
+  get bang() {
+    const { toss } = RIDE, n = Math.min(toss.most, this.steps);
+    return this.on && this.steps >= toss.least ? { damage: toss.damage + toss.each * n, blast: toss.blast + toss.wider * n } : null;
+  }
+  /** Steps off, with the points. throws: and lets it fly on, if the combo is long enough. Returns how much of the battery is left. */
+  hop(throws = false) {
     if (!this.on) return 0;
+    const bang = throws && this.bang;
     this.bank();
+    if (bang) { this.fuel -= RIDE.toss.cost; this.game.toss(bang.damage, bang.blast); }
     const left = Math.max(0, this.fuel), p = this.game.player();
     this.on = false; this.trick = this.grind = this.climb = null;
     if (p.vy < 6) pushPlayer(p, 0, 6 - p.vy, 0);
@@ -95,7 +115,7 @@ export class Scooter {
   get wild() { return this.on ? Math.min(1, this.steps / WILD) : 0; }
   get power() { return Math.min(RIDE.power.most, 1 + RIDE.power.each * Math.max(0, this.steps - 1)); }
   /** One more thing in the combo. The same thing again is worth less every time. charge: how much battery it gives back.
-   *  After a few times it no longer makes the combo longer either, unless it is about people (crowd). */
+   *  After a few times it no longer makes the combo longer either, unless it is about people (crowd). Returns what it was worth, 0 to 1. */
   add(name, points, charge, crowd = false) {
     const again = this.seen.get(name) ?? 0, worth = 1 / (1 + again * 0.4);
     this.seen.set(name, again + 1);
@@ -107,6 +127,7 @@ export class Scooter {
     this.game.landed(name);
     const next = SHOUTS[this.shouted];
     if (next && this.steps >= next[0]) { this.shouted++; this.game.shout(next[1], false); this.game.sound('scootHorn', 1, 1 + this.shouted * 0.05); }
+    return worth;
   }
   bank() {
     const { total } = this;
@@ -115,6 +136,9 @@ export class Scooter {
     if (total > this.best) { this.best = total; try { this.store?.setItem(SAVE, String(total)); } catch { /* fine */ } }
     this.wipe();
   }
+
+  /** Every step you stand on something, riding or not. */
+  stand() { this.spent = false; }
 
   // ---------- Riding ----------
   /** Before the body moves. input: from readInput in main.js. Returns the input the body gets instead. */
@@ -146,7 +170,7 @@ export class Scooter {
   }
   steer(p, input, dt) {
     let speed = Math.hypot(p.vx, p.vz);
-    const want = input.yaw - input.right * RIDE.lean, now = speed > 1 ? Math.atan2(-p.vx, -p.vz) : want, off = swing(want - now);
+    const want = this.toward(p, input.yaw - input.right * RIDE.lean), now = speed > 1 ? Math.atan2(-p.vx, -p.vz) : want, off = swing(want - now);
     const rate = (p.grounded ? (this.drift ? RIDE.drift : RIDE.turn) : RIDE.air) * dt, heading = now + clamp(off, -rate, rate);
     if (p.grounded) speed = input.forward < 0 ? Math.max(0, speed - RIDE.brake * dt) : speed < RIDE.base ? Math.min(RIDE.base, speed + RIDE.accel * dt) : speed + RIDE.gain * dt;
     else if (speed < RIDE.base && input.forward >= 0) speed = Math.min(RIDE.base, speed + RIDE.float * dt);
@@ -154,10 +178,22 @@ export class Scooter {
     this.lean += (clamp(off * 0.9 - input.right * 0.25, -0.6, 0.6) - this.lean) * (1 - Math.exp(-9 * dt));
     if (this.drift) { this.points += this.steps ? 90 * dt : 0; this.slid += dt; if (this.slid < 2.5) this.time = Math.max(this.time, 0.6); } // keeps a combo going, for a while
   }
+  /** The way you want to go, or into someone who is almost there. */
+  toward(p, want) {
+    const foes = this.game.foes(), { far, wide } = RIDE.home;
+    let best = want, near = far;
+    for (const e of foes.list) {
+      if (!e.alive || e.appear > 0 || this.met.has(e)) continue;
+      const c = foes.centre(e), x = c.x - p.x, z = c.z - p.z, d = Math.hypot(x, z), way = Math.atan2(-x, -z);
+      if (d < near && d > 2 && Math.abs(c.y - p.y - 1) < 2.5 && Math.abs(swing(way - want)) < wide) { near = d; best = way; }
+    }
+    return best;
+  }
   finish() {
     const t = this.trick;
     this.trick = null;
-    this.add(t.name, t.points, 0.075);
+    const worth = this.add(t.name, t.points, 0.075);
+    this.game.reload((t.points / RIDE.rounds) * worth);
     const p = this.game.player(), speed = Math.hypot(p.vx, p.vz);
     if (speed > 1) { p.vx *= 1 + RIDE.boost / speed; p.vz *= 1 + RIDE.boost / speed; }
   }
@@ -268,7 +304,7 @@ export class Scooter {
       game.strike(e, damage, at);
       game.burst(at, ['#c1121f', '#ffffff', '#ffd23f'], 20, 12);
       game.sound('scootRam', 1, 1 + this.wild * 0.3);
-      if (e.alive === false) this.add('ROADKILL', 300, 0.09, true); else this.add(this.air > 0.3 ? 'FACE PLANT' : 'HIT AND RUN', 150, 0.05, true);
+      if (e.alive === false) { this.add('ROADKILL', 300, 0.09, true); game.heal(RIDE.heal.kill); } else this.add(this.air > 0.3 ? 'FACE PLANT' : 'HIT AND RUN', 150, 0.05, true);
     }
     // A boss is a wall that minds.
     const chest = { x: p.x, y: p.y + 1.1, z: p.z }, big = foes.hit(chest, dir, 2.4);
@@ -279,7 +315,7 @@ export class Scooter {
     game.burst(at, ['#ffffff', '#ffd23f'], 26, 12); game.sound('scootRam');
     boostPlayer(p, { x: -dir.x, y: 0, z: -dir.z }, speed * 0.7); pushPlayer(p, 0, Math.max(0, 11 - p.vy), 0);
     p.flapped = 0; this.climb = this.grind = null;
-    this.add('PARKING OFFENCE', 500, 0.08);
+    this.add('PARKING OFFENCE', 500, 0.08); game.heal(RIDE.heal.boss);
   }
 
   /** How it all stands right now, for drawing it here and on friends' screens: [flip, spin, whip, lean, squat], in radians and 0 to 1. */

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { NUKE } from './arsenal.js';
 import { Sculpt, SECTION, skin } from './sculpt.js';
+import { buildScooter } from './gardenermodel.js';
 
 const ring = (count, make) => { for (let i = 0; i < count; i++) make((i / count) * Math.PI * 2, i); };
 const lit = (tint, glow = 1) => ({ cell: 'plain', tint, glow });
@@ -88,7 +89,7 @@ const SHAPES = {
     ring(3, (a) => s.limb([Math.sin(a) * 0.05, Math.cos(a) * 0.05, 0.05], [Math.sin(a) * 0.17, Math.cos(a) * 0.17, 0.26], [[0, 0.06, 0.06], [0.5, 0.05, 0.05], [1, 0.01, 0.01]], { cell: 'bone', tint: '#ece6d8', section: SECTION.edge }));
   },
 };
-const COUNT = { wasp: 32, saw: 8, pumpkin: 6, tulip: 8, shroom: 9, jar: 8, claw: 1, nuke: 5, banana: 12, arrow: 16, burr: 90, melon: 8, gnome: 12, pigeon: 8, gulp: 4 };
+const COUNT = { wasp: 32, saw: 8, pumpkin: 6, tulip: 8, shroom: 9, jar: 8, claw: 1, nuke: 5, banana: 12, arrow: 16, burr: 90, melon: 8, gnome: 12, pigeon: 8, gulp: 4, scoot: 3 };
 const LINKS = 26; // leaves along the vine
 
 export class ArsenalView {
@@ -106,12 +107,13 @@ export class ArsenalView {
   /** A pool of one kind of thing. Made the first time it is needed. */
   kit(kind) {
     if (this.kits[kind]) return this.kits[kind];
+    if (kind === 'scoot') return (this.kits[kind] = Array.from({ length: COUNT[kind] }, () => { const root = new THREE.Group(), { root: it } = buildScooter(); it.scale.setScalar(1.45); it.position.y = -0.6; root.add(it); root.visible = false; this.scene.add(root); return root; }));
     const s = new Sculpt(56); s.joint('all', null, [0, 0, 0]); SHAPES[kind](s);
     const make = s.finish(), paint = skin({ rim: '#6a6488' });
     return (this.kits[kind] = Array.from({ length: COUNT[kind] }, () => { const { root } = make(paint); root.visible = false; this.scene.add(root); return root; }));
   }
   /** Gets everything for these weapons ready, so the first shot doesn't stutter. */
-  prepare(guns) { for (const g of guns) { const kind = g.shot ?? { hook: 'claw', blast: null, dash: null }[g.use] ?? (g.air && !['hook', 'blast', 'dash', 'swap', 'rewind', 'bubble', 'ride'].includes(g.use) ? g.use : null); if (kind) this.kit(kind); } }
+  prepare(guns) { for (const g of guns) { const kind = g.shot ?? { hook: 'claw', blast: null, dash: null, ride: 'scoot' }[g.use] ?? (g.air && !['hook', 'blast', 'dash', 'swap', 'rewind', 'bubble', 'ride'].includes(g.use) ? g.use : null); if (kind) this.kit(kind); } }
 
   /** muzzle: where the vine leaves the gun. */
   update(dt, arsenal, muzzle) {

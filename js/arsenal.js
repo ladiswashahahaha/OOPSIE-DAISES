@@ -6,6 +6,7 @@ import { boostPlayer, pushPlayer } from './player.js';
 const WASP = { speed: 46, turn: 9, life: 2.2, sight: 0.8 };   // turn: radians per second. sight: cosine of how wide they look
 const SAW = { speed: 48, life: 4, again: 0.22 };              // again: seconds before it can cut the same enemy again
 const PUMPKIN = { speed: 34, lift: 5, life: 5 };
+const SCOOT = { speed: 62, lift: 2 };
 const TOSS = { speed: 26, lift: 4 };
 const HOOK = { speed: 27, time: 1.7, close: 2.4, heavy: 1.5 }; // heavy: enemies weighing more than this pull you instead
 const DASH = { time: 0.26, grace: 0.32 };
@@ -51,6 +52,7 @@ export class Arsenal {
     if (g.shot === 'wasp') s.target = this.nearest(from, dir, WASP.sight, 70);
     if (g.shot === 'saw') { s.left = g.bounces; s.cut = new Map(); }
     if (g.shot === 'pumpkin') Object.assign(s, { vx: dir.x * PUMPKIN.speed, vy: dir.y * PUMPKIN.speed + PUMPKIN.lift, vz: dir.z * PUMPKIN.speed });
+    if (g.shot === 'scoot') Object.assign(s, { vx: dir.x * SCOOT.speed, vy: dir.y * SCOOT.speed + SCOOT.lift, vz: dir.z * SCOOT.speed });
     if (g.shot === 'banana') s.cut = new Set();
     if (g.shot === 'arrow') { const v = ARROW.speed + ARROW.more * drawn; Object.assign(s, { vx: dir.x * v, vy: dir.y * v, vz: dir.z * v, met: new Set(), drawn, left: drawn > 0.95 ? g.pierce : 1, power: power * (g.draw.least + (1 - g.draw.least) * drawn ** 1.5) }); }
     if (g.shot === 'melon') Object.assign(s, { vx: dir.x * MELON.speed, vy: dir.y * MELON.speed + 1, vz: dir.z * MELON.speed, cut: new Map(), hits: 0 });
@@ -474,6 +476,12 @@ export class Arsenal {
     const met = this.fly(s, dt);
     if (!met) return s.age < PUMPKIN.life && s.y > this.game.floor();
     return this.burstOpen(s, met, p, 'pop', ['#c1121f', '#8fd06a', '#e9e0d2', '#ffe58a'], 'squash');
+  }
+  /** A scooter without anybody on it. */
+  scoot(s, dt, p) {
+    const met = this.fly(s, dt);
+    if (!met) return s.age < PUMPKIN.life && s.y > this.game.floor();
+    return this.burstOpen(s, met, p, 'pumpkin', ['#86dd36', '#ffffff', '#4b485c', '#ff7a1c'], 'scootCrash');
   }
   /** Turns towards what its owner is looking at, no faster than a pigeon can. */
   pigeon(s, dt, p) {

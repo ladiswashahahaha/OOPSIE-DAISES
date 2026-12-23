@@ -40,7 +40,7 @@ import { Aim } from './aim.js';
 import { Between } from './between.js';
 import { Fist, swingPose, PUNCH, PARRY } from './punch.js';
 import { Knuckles } from './fists.js';
-import { Scooter } from './scooter.js';
+import { RIDE, Scooter } from './scooter.js';
 import { RideView } from './scooterview.js';
 import { Dials } from './dials.js';
 import { GunPanel, Poster, Sway } from './display.js';
@@ -469,11 +469,23 @@ const scooter = new Scooter({
   touch: (e) => arsenal.touch(e, guns[2]), grace(seconds) { gadgets.grace = Math.max(gadgets.grace, seconds); },
   sound: (name, loud, pitch) => play(name, loud, pitch), burst: (...a) => effects.burst(...a), shout,
   landed(name) { shake = Math.max(shake, 0.12 + scooter.wild * 0.35); if (/KILL|RUN|PLANT|DELIVERY|PARKING/.test(name)) shake = Math.max(shake, 0.5); hinted = true; },
+  reload(share) {
+    for (const i of [0, 1]) if (ammo[i] < guns[i].clip) ammo[i] = Math.min(guns[i].clip, ammo[i] + Math.max(1, Math.round(guns[i].clip * share)));
+    if (reloadTime > 0 && ammo[gun] >= guns[gun].clip) { reloadTime = 0; play('ready'); }
+    rideGain = { text: 'Guns reloaded', left: 0.9 };
+  },
+  heal(amount) { if (helpless() || health <= 0 || health >= fullest()) return; health = Math.min(fullest(), health + amount); rideGain = { text: `+${amount} health`, left: 0.9 }; },
+  toss(damage, blast) {
+    lineUp();
+    arsenal.launch({ slot: 3, id: 'scooter', shot: 'scoot', damage, blast, shove: RIDE.toss.shove }, from, aim, 1);
+    play('scootHorn'); shareFist(['scoot', blast]);
+  },
   off(crashed) { shapeBody(); if (crashed) shake = 1.2; },
 }, storage), rideView = new RideView(scene, figure);
+let rideGain = { text: '', left: 0 }; // what the last thing you did on it got you
 let hinted = false, pulled = 0; // pulled: how far the camera has moved out of your eyes, 0 to 1
 /** Steps off the scooter. What is left in its battery stays in it. */
-function stepOff() { if (scooter.on) ammo[2] = Math.max(ammo[2], scooter.hop() * 0.95); }
+function stepOff(throws = false) { if (scooter.on) ammo[2] = Math.max(ammo[2], scooter.hop(throws) * 0.95); }
 /** Loud words over your head, a little crooked. */
 function shout(text, big) {
   const el = document.createElement('b'), turn = (Math.random() - 0.5) * 12, size = big ? 1.3 : 1;
@@ -950,7 +962,7 @@ let handy = 0; // the gun you had before the gadget
 /** You can't hold the scooter while you are on it. */
 const carried = () => (scooter.on ? 2 : GUNS.length);
 function swapGun(index) {
-  if (scooter.on && index === 2) { stepOff(); return; }
+  if (scooter.on && index === 2) { stepOff(true); return; }
   if (index === gun || !GUNS[index]) return;
   if (gun < 2) handy = gun;
   gun = index; reloadTime = 0; gadgets.tricks.drew(); swapTime = 0.06; // only a quick flick to look at; you can fire at once
@@ -1009,7 +1021,8 @@ function updateGun(dt) {
   if (ammo[gun] === 0 && fireWait[gun] <= 0) reload();
 }
 
-function fire(g) {
+/** Sets from and aim, so that what you shoot goes exactly where the crosshair is. */
+function lineUp() {
   camera.updateMatrixWorld();
   camera.matrixWorld.extractBasis(right, up, aim);
   aim.negate();
@@ -1020,6 +1033,9 @@ function fire(g) {
     const way = from.clone().sub(eyes), far = way.length();
     if (far > 0.05 && raycast(map.solids, eyes, way.divideScalar(far), far)) from.copy(eyes);
   }
+}
+function fire(g) {
+  lineUp();
   if (g.use === 'ride') scooter.mount(g, yaw);
   else if (g.use && g.use !== 'blast' && !arsenal.use(g, from, aim)) { play('empty'); fireWait[gun] = 0.15; return; } // nothing there to hook: keep the charge
   ammo[gun]--;
@@ -1314,6 +1330,8 @@ function simulate(dt) {
   const keysNow = readInput();
   stepPlayer(player, scooter.on ? scooter.before(keysNow, dt) : keysNow, dt, map); slideWas = held('slide');
   if (scooter.on) scooter.after(dt);
+  if (player.grounded) scooter.stand();
+  rideGain.left -= dt;
   if (mode === 'versus') for (const kit of [arsenal, ...crew.kits]) kit.after(); // molasses holds players too
   for (const e of player.events) {
     play(e);
@@ -1548,6 +1566,8 @@ function showRide() {
   if (!on) return;
   const { steps, names, wild } = scooter;
   show('ridename', steps ? trickList(names) : hinted ? 'Do something stupid' : `${controls.keyFor('slide')} in the air: tricks. ${controls.keyFor('gun3')}: get off`, (v) => { $('ridename').textContent = v; });
+  const { bang } = scooter;
+  show('ridegain', rideGain.left > 0 ? rideGain.text : bang ? `${controls.keyFor('gun3')}: throw it for ${bang.damage}` : '', (v) => { $('ridegain').textContent = v; });
   show('ridepoints', Math.round(scooter.points), (v) => { $('ridepoints').textContent = v; });
   show('ridetimes', steps, (v) => { $('ridetimes').textContent = `x${v}`; if (v) $('ridetimes').animate([{ transform: 'scale(1.7) rotate(-8deg)' }, { transform: 'none' }], 180); });
   show('ridescore', scooter.score, (v) => { $('ridescore').textContent = `Score ${v}`; }); show('ridebest', scooter.best, (v) => { $('ridebest').textContent = `Best combo ${v}`; });
