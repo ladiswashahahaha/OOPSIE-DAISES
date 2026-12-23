@@ -23,7 +23,10 @@ export const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)
 export function blend(a, b, k, key = '') {
   if (typeof a === 'number' && typeof b === 'number') return TURNS.has(key) ? turn(a, b, k) : a + (b - a) * k;
   if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length ? a.map((v, i) => blend(v, b[i], k)) : a;
-  if (a && b && typeof a === 'object' && typeof b === 'object') return Object.fromEntries(Object.keys(a).map((n) => [n, blend(a[n], b[n], k, n)]));
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    const next = a.state !== b.state; // it starts on something else in between: its clock goes back to 0 then, not halfway there
+    return Object.fromEntries(Object.keys(a).map((n) => [n, next && n === 'clock' ? a[n] : blend(a[n], b[n], k, n)]));
+  }
   return a;
 }
 

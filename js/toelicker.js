@@ -14,7 +14,7 @@ export const MOUTH = { x: 0, y: 4.6, z: 6.2 };
 export const EYES = [{ x: 2.1, y: 10.3, z: 4.4, r: 1.9 }, { x: -2.1, y: 10.3, z: 4.4, r: 1.9 }];
 const BODY = [{ y: 4, z: 0, r: 7 }, { y: 8, z: 0.6, r: 5 }];
 export const LICK = { aim: 0.62, lash: 0.17, stuck: 0.26, r: 3.5, parry: 0.12 };
-export const SWEEP = { warn: 1, time: 6.4, speed: 2, reach: 44, low: 0.6, high: 1.6 }; // jump the low one, slide under the high one
+export const SWEEP = { warn: 1, time: 6.4, speed: 2, reach: 44, low: 0.6, high: 1.6, fork: 2 }; // jump the low one, slide under the high one
 export const BREATH = { warn: 2, fire: 0.45 };
 export const LIE = { roll: 1.3, up: 3.4 };  // when it falls over, it falls on its side
 const BATH = { rise: 1.6, stay: 3.6, fall: 1.4 };
@@ -141,14 +141,14 @@ export class Toelicker extends Ordeal {
     this.settle(dt); this.mouth = this.near(this.mouth, 1, 8, dt);
     if (this.at(0, 0)) {
       this.api.sound('alarm'); this.api.announce('LICKETY SPLIT'); this.way = Math.random() < 0.5 ? 1 : -1;
-      const n = this.stage ? 2 : 1, a = Math.atan2(player.x, player.z) + Math.PI * (n > 1 ? 0.5 : 1);
-      this.sweeps = Array.from({ length: n }, (_, i) => ({ angle: a + (i / n) * TAU, high: i % 2, live: 0, y: footing.y }));
+      const n = this.stage ? 2 : 1, a = Math.atan2(player.x, player.z) + Math.PI; // later on it is forked, one half low and one half high
+      this.sweeps = Array.from({ length: n }, (_, i) => ({ angle: a + (i - (n - 1) / 2) * SWEEP.fork, high: i % 2, live: 0, y: footing.y }));
     }
     if (this.at(1, SWEEP.warn)) { this.api.sound('beam'); for (const s of this.sweeps) s.live = 1; }
     const speed = clamp((this.clock - SWEEP.warn) * 2, 0, 1) * SWEEP.speed * this.way;
     if (this.at(2, SWEEP.warn + SWEEP.time * 0.5)) { this.api.sound('glint', this); if (this.enraged || this.mad(3)) this.way *= -1; for (const s of this.sweeps) s.high = 1 - s.high; }
     for (const s of this.sweeps) { s.angle += speed * dt; s.y = this.near(s.y, footing.y, 5, dt); }
-    if (this.sweeps[0]) this.yaw = this.sweeps[0].angle;
+    if (this.sweeps[0]) this.yaw = this.sweeps[0].angle + ((this.sweeps.length - 1) / 2) * SWEEP.fork;
     if (this.clock > SWEEP.warn + SWEEP.time) { this.sweeps = []; this.enter('sniff'); }
   }
   /** It takes the whole toe. You had better not be on it. */
