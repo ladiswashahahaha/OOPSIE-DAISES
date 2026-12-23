@@ -87,7 +87,7 @@ export const SPECIALS = [
 ];
 // Given to you, once, by somebody who is sorry: see grudge.js. drink: the health you get back for every drop that lands.
 export const GIFTS = [
-  special('sunlamp', { id: 'wateringcan', row: 36, name: 'His Watering Can', text: 'Pour it on somebody and they regret it. You are a flower, so you get better from it.', damage: 6.2, focus: { most: 1.8, time: 1.2 }, drink: 0.32, clip: 70, range: 60, beam: '#7fd0ff', sound: 'watercan', skip: [...(WEAPONS.find((w) => w.id === 'sunlamp').skip ?? [])] }),
+  special('sunlamp', { id: 'wateringcan', row: 36, name: 'His Watering Can', text: 'Pour it on somebody and they regret it. You are a flower, so you get better from it.', damage: 6.2, focus: { most: 1.8, time: 1.2 }, drink: 0.32, clip: 70, range: 60, beam: '#7fd0ff', sound: 'watercan', load: 'dip', grip: [0, 11, 16], hold: [0, 36, 27], skip: [...(WEAPONS.find((w) => w.id === 'sunlamp').skip ?? [])] }),
 ];
 export const weapon = Object.fromEntries([...WEAPONS, ...SPECIALS, ...GIFTS, ...FISTS].map((w) => [w.id, w]));
 /** What you start every run with, by slot. */
