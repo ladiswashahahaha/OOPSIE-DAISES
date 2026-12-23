@@ -43,6 +43,7 @@ import { Events } from './events.js';
 import { EventView } from './eventview.js';
 import { TEMPER, Temper } from './gardener.js';
 import { Grudge } from './grudge.js';
+import { dreadOf } from './dread.js';
 import { GrudgeView } from './grudgemodel.js';
 import { buildAllotment } from './allotment.js';
 import { Hunger } from './hunger.js';
@@ -374,6 +375,7 @@ export class Battle {
     }
     this.returned.step(dt, this, this.map.solids, (shot, hit) => this.landReturned(shot, hit));
     const team = this.team.length ? this.team : [this.solo];
+    this.horde.dread = this.phase === 'fight' ? dreadOf(this) : 0;
     this.horde.lead(dt, team, floor);
     if (this.boss) { const prey = this.bossPrey(team); this.boss.crowd = team.map((m) => m.body); this.boss.think(dt, prey.body, prey.footing); }
     this.each(() => this.own(dt, yours));

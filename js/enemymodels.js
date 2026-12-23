@@ -374,7 +374,7 @@ function mould(kind) {
 }
 /** A figure of one kind: { root, joints, material, stride }. */
 export function buildEnemy(kind, lava = false) {
-  const look = { ...mould(kind)(skin({ lava, rim: RIM[kind] })), kind, stride: 0, lean: 0, air: 0, turn: 0 };
+  const look = { ...mould(kind)(skin({ lava, rim: RIM[kind] })), kind, stride: 0, lean: 0, air: 0, turn: 0, scare: { peek: 0, balk: 0, bolt: 0 } };
   look.root.rotation.order = 'YXZ';
   look.glide = new Glide(Object.values(look.joints), { far: 2 });
   return look;
@@ -488,7 +488,23 @@ export function poseEnemy(m, e, dt, time) {
     j.head.rotation.z += Math.sin(time * 1.3 + e.phase) * 0.12 * (1 - m.open); // tilts its head, like a curious bird
   }
   poseSpecial(m, e, { ease, breath, step, run, time, low });
+  poseScared(m, e, ease, time);
   m.material.userData.flash.value = white;
+}
+/** Scared of who is coming (dread.js): a look over the shoulder, shaking on the spot, or running with its arms up. */
+function poseScared({ joints: j, scare }, e, ease, time) {
+  for (const act of ['peek', 'balk', 'bolt']) scare[act] += ((e.act === act ? 1 : 0) - scare[act]) * ease * (act === 'peek' ? 0.6 : 1);
+  const { peek, balk, bolt } = scare, side = e.id % 2 ? 1 : -1;
+  if (peek + balk + bolt < 0.01) return;
+  const shiver = (Math.sin(time * 47 + e.phase) + Math.sin(time * 31)) * 0.035 * (balk + peek * 0.4 + bolt * 0.3);
+  j.hips.position.y -= balk * 0.13 + peek * 0.04;
+  j.body.rotation.y += peek * side * (j.head ? 1 : 1.9) + shiver;
+  j.body.rotation.x += balk * 0.32 + bolt * 0.12;
+  for (const n of j.thighL ? ['L', 'R'] : []) { j['thigh' + n].rotation.x -= balk * 0.5; j['shin' + n].rotation.x += balk * 0.85; j['foot' + n].rotation.x -= balk * 0.35; }
+  j.body.rotation.z += shiver;
+  if (j.head) { j.head.rotation.y += peek * side * 1.15 + balk * Math.sin(time * 5 + e.phase) * 0.45 - shiver; j.head.rotation.x += balk * 0.25; }
+  if (j.shield) return;
+  for (const n of ['L', 'R']) if (j['arm' + n]) j['arm' + n].rotation.x -= balk * 1.1 + bolt * (1.9 + Math.sin(time * 22 + (n === 'L' ? 0 : 2)) * 0.35);
 }
 
 // ---------- Bullets ----------
@@ -532,7 +548,7 @@ export class HordeView {
   take(e) {
     const key = e.kind + e.lava;
     const look = (this.spare[key] ??= []).pop() ?? traceable(buildEnemy(e.kind, e.lava));
-    Object.assign(look, { key, stride: e.phase, lean: 0, air: 0, turn: 0, open: 0, climb: 0, climbed: e.body.stepUp });
+    Object.assign(look, { key, stride: e.phase, lean: 0, air: 0, turn: 0, open: 0, climb: 0, climbed: e.body.stepUp, scare: { peek: 0, balk: 0, bolt: 0 } });
     look.glide.reset();
     this.scene.add(look.root);
     this.used.set(e, look);
