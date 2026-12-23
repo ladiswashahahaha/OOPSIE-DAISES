@@ -332,7 +332,7 @@ export class Garden {
     });
     const busy = !!garage.job, spots = Object.entries(this.buttons.body).map(([id, b]) => ({ b, ...garage.marker(id) }));
     // Names go to the side their part is on, spread out so they never sit on top of each other.
-    const middle = box.left + box.width / 2, reach = Math.min(box.width * 0.29, box.height * 0.6), order = Object.keys(this.buttons.body);
+    const middle = box.left + box.width / 2, reach = Math.min(box.width * 0.275, box.height * 0.6), order = Object.keys(this.buttons.body);
     spots.forEach((s, i) => {
       const side = ['head', 'torso', 'arms', 'feet', 'compost'].includes(order[i]) ? 1 : -1, x = s.x * innerWidth, y = s.y * innerHeight;
       // With friends beside you the names move all the way out, so you can see who is standing there.

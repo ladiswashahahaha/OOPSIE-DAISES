@@ -328,7 +328,7 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 .explain dl { display: grid; grid-template-columns: 1fr auto; gap: 0 14px; margin: 4px 0; font: 16px/1.25 var(--hud); } .explain dt { color: #6a5f50; } .explain dd { margin: 0; white-space: nowrap; } .explain dd b { color: #2c6b10; font-weight: 400; } .explain dd i { font-style: normal; color: #766a58; }
 .explain .confirm { width: 100%; border-width: 4px 6px 9px; border-image-width: 8px 8px 12px; font-weight: 700; font-size: 19px; line-height: 1.1; padding: 0; color: var(--ink); } .explain .confirm:not(:hover) { --key: url("assets/ui-key-leaf.png"); }
 .installed { display: block; text-align: center; color: #2c6b10; }
-#gardenbody .explain { position: absolute; left: 6px; bottom: 6px; width: 296px; cursor: default; } #gardenbody .explain dl { gap: 0 8px; font-size: 15px; } #gardenbody .explain dt { white-space: nowrap; } #gardenbody .explain.empty { width: auto; padding: 5px 14px; background: var(--ink); }
+#gardenbody .explain { position: absolute; left: 6px; bottom: 6px; width: 288px; cursor: default; } #gardenbody .explain dl { gap: 0 8px; font-size: 15px; } #gardenbody .explain dt { white-space: nowrap; } #gardenbody .explain.empty { width: auto; padding: 5px 14px; background: var(--ink); }
 #garden.working .confirm { visibility: hidden; }
 /* the armory */
 #gardenguns { display: flex; flex-direction: column; min-height: 0; } #gunlist { flex: 0 0 auto; display: flex; flex-direction: column; gap: 5px; }
@@ -364,7 +364,7 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 #gardener, #gardener:hover { position: absolute; z-index: 1; right: -4px; bottom: -8px; width: 104px; height: 122px; padding: 0; border: 0; border-image: none; } #gardener:active:not(:disabled) { translate: none; }
 #gardensays { position: absolute; z-index: 2; right: 96px; bottom: 58px; width: max-content; max-width: 236px; padding: 7px 13px 9px; font: 21px/1 var(--funny); color: var(--pencil); background: var(--text); box-shadow: 0 3px var(--ink), 0 -3px var(--ink), 3px 0 var(--ink), -3px 0 var(--ink); pointer-events: none; }
 #gardensays::after { content: ""; position: absolute; right: -15px; bottom: 12px; border: 9px solid transparent; border-right: 0; border-left: 15px solid var(--text); }
-#gardenbody:has(> .explain:not(.empty)) #gardensays { right: 100px; bottom: 12px; max-width: 140px; padding: 6px 9px 7px; font-size: 19px; } #gardenbody:has(> .explain:not(.empty)) #gardensays::after { bottom: 58px; } /* between the paper and him */
+#gardenbody:has(> .explain:not(.empty)) #gardensays { right: 98px; bottom: 12px; max-width: 132px; padding: 6px 9px 7px; font-size: 19px; } #gardenbody:has(> .explain:not(.empty)) #gardensays::after { bottom: 58px; } /* between the paper and him */
 /* What he says in the opening scene */
 #sceneline { position: absolute; left: 10vw; right: 10vw; bottom: 0; height: 11vh; display: grid; place-items: center; z-index: 1; text-align: center; font: calc(34px * var(--ui))/1.1 var(--funny); color: #fff; text-shadow: 0 0 3px #000, 3px 3px 0 #000; }
 #join { position: absolute; z-index: 1; right: 3vw; bottom: 3.6vh; font-size: calc(24px * var(--ui)); font-weight: 700; color: var(--yolk); }
