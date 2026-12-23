@@ -30,6 +30,7 @@ JavaScript modules in files opened that way.
 | `js/reload.js` | How each gun and your hands move while reloading. Follows the reload times in `js/guns.js` |
 | `js/waves.js` | Waves mode: which enemies come when, and how fast it gets harder |
 | `js/enemies.js` | The regular enemies: health, speed and damage, and how the first four think |
+| `js/dread.js` | How scared the enemies are on the gardener's route: when they look behind them, freeze or run, and what keeps a wave a fight |
 | `js/specials.js` | The five special enemies (Stompy, Yoinky, Snipey, Healy, Sneaky) and Bony, the Reaper's skeletons: numbers and how they think. Looks, lasers and shockwaves are in `js/specialmodels.js` |
 | `js/gunners.js` | The four bullet-heavy enemies, and every kind of bullet: speed, size, homing, splitting |
 | `js/demolisher.js` | The Demolisher, one of the four regular bosses (`BOSSES_ABOUT` in `js/waves.js`; each boss wave picks one, and from wave 20 on also from `HARD_BOSSES`): its health, attacks and timing |
