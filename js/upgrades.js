@@ -292,6 +292,7 @@ function gunFacts(g) {
 }
 
 function some(list, count, random) {
+  if (random.rank) return list.map((o) => [random.rank(o.id ?? o), o]).sort((a, b) => a[0] - b[0]).slice(0, count).map(([, o]) => o); // see daily.js
   const left = list.slice(), out = [];
   while (left.length && out.length < count) out.push(left.splice(Math.floor(random() * left.length), 1)[0]);
   return out;

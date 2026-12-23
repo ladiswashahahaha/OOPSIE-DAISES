@@ -70,11 +70,11 @@ export class Garden {
   }
   get ready() { return this.picked === PICKS && !this.garage.job; }
 
-  /** The shutter comes down over the fight and goes up on the garage. wave: the one you survived, or a few words about what you did instead. */
-  async open(build, wave) {
+  /** The shutter comes down over the fight and goes up on the garage. wave: the one you survived, or a few words about what you did instead. random, has: only if this visit needs its own. */
+  async open(build, wave, { random = Math.random, has = this.has } = {}) {
     const { $ } = this;
     this.been.clear();
-    this.build = build; this.offers = { ...offer(build), swap: offerWeapons(build, Math.random, this.has) }; this.gift(); this.picked = 0; this.chosen = null; this.done = {};
+    this.build = build; this.random = random; this.offers = { ...offer(build, random), swap: offerWeapons(build, random, has) }; this.gift(); this.picked = 0; this.chosen = null; this.done = {};
     $('garden').hidden = false; $('gardenmain').hidden = true;
     $('gardenwave').textContent = `${typeof wave === 'string' ? wave : `Wave ${wave} survived`}. Pick a body part, a mod and an item. New weapons are optional.`;
     $('gardennote').textContent = '';
@@ -276,7 +276,7 @@ export class Garden {
     (byId[id].on ? marks.querySelector('.pips .second') : marks.querySelectorAll('.pips i:not(.second)')[this.build.level(id) - 1])?.classList.add('on');
     if (swap) { // a mod that does nothing on the new weapon makes room for one that does
       const { slot } = weapon[id], { offers, done } = this, old = offers.weapon.filter((m) => m.gun === slot);
-      if (!done.weapon) offers.weapon = [0, 1, 2].flatMap((gun) => (gun === slot ? offerMods(this.build, gun, Math.random, old) : offers.weapon.filter((m) => m.gun === gun)));
+      if (!done.weapon) offers.weapon = [0, 1, 2].flatMap((gun) => (gun === slot ? offerMods(this.build, gun, this.random, old) : offers.weapon.filter((m) => m.gun === gun)));
       this.fillMods();
     }
     $(AREAS[kind]).classList.add('done');

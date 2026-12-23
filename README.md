@@ -65,6 +65,7 @@ JavaScript modules in files opened that way.
 | `js/versus.js`, `js/versuslink.js`, `js/versusplate.js` | Versus: teams, rounds and score, its messages between browsers, and its plate in the menu |
 | `js/bots.js` | The bots in versus: how well they aim, move and choose |
 | `js/pvp.js` | How hard players hit each other. Waves and bosses don't use it |
+| `js/daily.js` | The daily run: the same maps, enemies, events, bosses and Garden offers for everyone on the same day (which starts at midnight UTC), and one try. Anything new that chance decides about a run should ask `battle.dice('its name')` instead of `Math.random` |
 | `js/lead.js`, `js/follow.js`, `js/wire.js` | The host's computer runs the enemies and tells the others (lead); theirs act it out and report what they hit (follow); the small messages in between (wire) |
 | `js/nav.js` | How enemies find their way around any map |
 | `js/bossmodel.js`, `js/devourermodel.js`, `js/landlordmodel.js`, `js/overseermodel.js`, `js/toelickermodel.js`, `js/solemodel.js`, `js/reapermodel.js`, `js/bossview.js` | What the bosses look like |

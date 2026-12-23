@@ -22,6 +22,7 @@ import { Battle, BOSSES, SPLASH } from './battle.js';
 import { RULES as RULES_EVENTS, onStall, STALL } from './events.js';
 import { BOOSTS } from './boosts.js';
 import { checkForUpdate } from './update.js';
+import { Daily, untilNext } from './daily.js';
 import { Coop, REVIVE, COLOURS, TOGETHER } from './coop.js';
 import { Versus, TEAMS, RULES } from './versus.js';
 import { VersusPlate } from './versusplate.js';
@@ -53,7 +54,8 @@ import { play, prepareSounds, wakeAudio, setVolume, setMusic, setMusicVolume } f
 import { cueFor, prepareMusic } from './music.js';
 
 checkForUpdate();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !playing && !gardening && !coop.role) checkForUpdate(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !playing && !gardening && !coop.role && !daily.running) checkForUpdate(); }); // a daily run can't be started again
+addEventListener('beforeunload', (e) => { if (daily.running && daily.tried) e.preventDefault(); }); // so ask first
 
 const STEP = 1 / 120;
 const FALL_DAMAGE = 35; // waves mode: a fall hurts and puts you back, instead of ending the run
@@ -112,6 +114,7 @@ const battle = new Battle(scene, art.tiles, effects, {
   player: () => player,
   hurt: hurtPlayer,
   heal() { health = Math.max(health, build.stats.maxHealth); burning = 0; },
+  dice: (what, wave) => daily.dice(what, wave), fixed: () => !!daily.running, reached: (wave) => daily.reach(wave),
   drink(amount) { if (!helpless() && health > 0) health = Math.max(health, Math.min(build.stats.maxHealth, health + amount)); },
   cleared(wave) { waveCleared(wave); if (status === 'down' || status === 'out') getUp(REVIVE.wakeWith, status === 'out'); if (status === 'late') return; if (wave % GARDEN_EVERY === 0) gardenWait = (wave % BOSS_EVERY ? 1.1 : 2.8); }, // time to see the last one fall
   shake(amount) { shake = Math.max(shake, amount); },
@@ -389,7 +392,7 @@ function openGarden(wave) {
   earned(closet.add('gardens'));
   setPlaying(false);
   document.exitPointerLock?.();
-  garden.open(build, wave);
+  garden.open(build, wave, daily.running ? { random: daily.dice('garden', wave), has: () => false } : {}); // what only some have unlocked wouldn't be fair
 }
 function closeGarden() {
   garden.close(() => {
@@ -409,6 +412,7 @@ function closeGarden() {
 // ---------- The Index: what you've beaten ----------
 let storage = null;
 try { storage = localStorage; } catch { /* storage may be blocked */ }
+const daily = new Daily(storage, location.origin + location.pathname);
 const progress = new Progress(GOALS, storage);
 const bestiary = new Bestiary(art.tiles, progress, drawPicture, (kind) => {
   if (coop.members.size >= TOGETHER) { $('notice').textContent = 'That takes four at most. Versus has room for all of you.'; return; }
@@ -547,7 +551,7 @@ function enterMap(next) {
   backdrop.sun.shadow.needsUpdate = true;
   getReady();
   drawMinimap($('minimap'), map);
-  $('mapname').textContent = map.seed; $('mapname').classList.toggle('called', summons(map.seed));
+  $('mapname').textContent = `${daily.running ? 'Daily run: ' : ''}${map.seed}`; $('mapname').classList.toggle('called', summons(map.seed));
   if (map.boss) return; // the boss arena is always the same, so it has no name to share
   $('seed').value = map.seed;
   try { history.replaceState(null, '', `#${encodeURIComponent(map.seed)}`); } catch { /* fine */ }
@@ -560,7 +564,7 @@ function loadMap(seed) {
   mode = 'practice'; foes = targets; started = false;
   newBuild();
   GUNS.forEach((g, i) => { ammo[i] = Math.min(ammo[i], g.clip); });
-  battle.stop(); versus.stop();
+  battle.stop(); versus.stop(); daily.stop();
   enterMap(generateMap(seed));
   targets.reset(map);
   spawn();
@@ -570,17 +574,21 @@ function loadMap(seed) {
   if (called) { play('hush'); toast('Something ', 'heard you', '.'); }
 }
 /** nightmare: go straight to The Oopsie instead. invite: a friend is the host, and this is what they said (see coop.js). */
-function startWaves(wave, nightmare = false, invite = null, boss = null) {
+function startWaves(wave, nightmare = false, invite = null, boss = null, today = false) {
+  const first = today && daily.start();
+  if (!today) daily.stop();
   if (gardening) { garden.quit(); gardening = false; }
   if (invite) {
     enterMap(invite.boss ? BOSSES[invite.boss].arena() : generateMap(String(invite.seed)));
     for (const [n, forever] of invite.gone) eatSlab(map.slabs[n], forever);
-  } else if (map.boss) enterMap(generateMap(randomSeedName()));
+  } else if (first) enterMap(generateMap(first));
+  else if (map.boss) enterMap(generateMap(randomSeedName()));
   targets.reset({ spots: [] });
   mode = 'waves'; foes = battle; started = true;
   oopsies = 0;
   newBuild();
   guns.forEach((g, i) => { ammo[i] = g.clip; });
+  battle.wave = wave;
   spawn();
   battle.stop(); versus.stop();
   crew.clear();
@@ -600,6 +608,7 @@ function startWaves(wave, nightmare = false, invite = null, boss = null) {
 }
 /** Team against team. invite: a friend is the host, and this is how far their match is (see versus.js). */
 function startVersus(invite = null) {
+  daily.stop();
   if (gardening) { garden.quit(); gardening = false; }
   if (map.boss) enterMap(generateMap(randomSeedName()));
   targets.reset({ spots: [] });
@@ -634,6 +643,7 @@ function matchOver(score) {
 const begin = {
   versus: () => startVersus(),
   waves: () => startWaves(1),
+  daily() { if (!daily.tried && !coop.role) startWaves(1, false, null, null, true); },
   boss: (kind = 'demolisher', level = 1) => startWaves(BOSS_EVERY * level, false, null, kind),
   oopsie: () => startWaves(1, true),
   practice() { if (coop.running) return; popped = oopsies = 0; loadMap(map.boss ? randomSeedName() : map.seed); started = true; },
@@ -645,8 +655,10 @@ function endRun() {
   const { wave, kills, startWave } = battle;
   const full = startWave === 1, old = best;
   if (full && wave > best) { best = wave; showBest(); try { localStorage.setItem('oopsie-best-wave', best); } catch { /* fine */ } }
+  const today = daily.running;
+  daily.finish(wave);
   stared();
-  leaveRun(`You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed. ${!full ? 'Runs that start at the boss don\'t count for your best.' : wave > old ? 'New best!' : `Your best is wave ${old}.`}`);
+  leaveRun(today ? `Daily run: wave ${wave}` : `You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed. ${!full ? 'Runs that start at the boss don\'t count for your best.' : wave > old ? 'New best!' : `Your best is wave ${old}.`}`);
 }
 function rematchEnd(won) { leaveRun(won ? `${coop.role ? 'Together you' : 'You'} beat The Oopsie` : 'The Oopsie won', won ? 'It gets to rest now. Until you wake it up again.' : 'It says you can try again whenever you like.'); }
 function leaveRun(title, text) {
@@ -695,7 +707,7 @@ function spawn() {
   fist.reset(); knuckles.reset(); freeze = 0;
 }
 function placePlayer() {
-  const at = (versus.on && versus.home) || map.spawns[Math.floor(Math.random() * map.spawns.length)];
+  const at = (versus.on && versus.home) || map.spawns[Math.floor(daily.dice('spawn', battle.wave)() * map.spawns.length)];
   player = createPlayer(at);
   shapeBody();
   previous = { x: player.x, y: player.y, z: player.z };
@@ -821,14 +833,38 @@ function setPlaying(on) {
   if (!on && tabs.current === 'index') bestiary.fill();
   if (!on && tabs.current === 'wardrobe') wardrobeTab.open();
   if (on && status === 'late') { if (versus.on) status = 'out'; else getUp(1, true); }
-  if (on) { $('notice').textContent = ''; document.activeElement?.blur(); }
+  if (on) { warned = false; $('notice').textContent = ''; document.activeElement?.blur(); }
 }
 function showMenuButtons() {
   $('resume').hidden = !started;
   $('resume').textContent = status === 'late' ? 'Jump in!' : 'Resume';
   $('play').disabled = coop.role === 'guest' || coop.running; $('practice').disabled = coop.running;
   $('hud').dataset.mode = mode;
+  showDaily();
 }
+/** Anything else you start would end a daily run you paused, so that takes a second press. Returns whether to go ahead. */
+let warned = false;
+function sure() {
+  if (!daily.running || warned) return true;
+  warned = true;
+  $('notice').textContent = "That ends today's daily run, and you only get one. Press again if you mean it.";
+  return false;
+}
+/** The daily run's button: play it, or once you have, copy how it went. */
+function showDaily() {
+  const done = daily.tried, now = !!daily.running;
+  $('daily').disabled = now || (!done && !!coop.role);
+  $('dailytext').textContent = now ? "You're in the middle of it." : done ? 'Press to copy it for a friend.' : coop.role ? 'You play this one alone. Leave the room first.' : 'Same maps, bosses and Gardens for everyone. One try.';
+  $('dailyscore').textContent = done && !now ? `Wave ${done.wave}` : '';
+  $('dailynext').textContent = done && !now ? `Next in ${untilNext(Date.now())}` : '';
+}
+setInterval(() => { if (!playing) showDaily(); }, 20000);
+$('daily').addEventListener('click', async () => {
+  const done = daily.tried;
+  if (!done) { launch(begin.daily); return; }
+  try { await navigator.clipboard.writeText(done.text); $('dailytext').textContent = 'Copied! Now send it to someone.'; } catch { $('dailytext').textContent = "The browser wouldn't let me copy it."; }
+  setTimeout(showDaily, 2200);
+});
 async function lockMouse() {
   wakeAudio();
   try {
@@ -840,7 +876,7 @@ async function lockMouse() {
   }
 }
 /** what: a function that starts a game, or null to carry on with the one that is paused. */
-function launch(what) { wanted = what; lockMouse(); }
+function launch(what) { if (what && !sure()) return; wanted = what; lockMouse(); }
 $('resume').addEventListener('click', () => launch(null));
 $('play').addEventListener('click', () => launch(begin.waves));
 $('practice').addEventListener('click', () => launch(begin.practice));
@@ -855,8 +891,8 @@ document.addEventListener('pointerlockchange', () => {
   setPlaying(locked);
 });
 const tabs = makeTabs((id) => { controls.cancel(); $('menu').dataset.tab = id; if (id === 'index') bestiary.fill(); if (id === 'wardrobe') wardrobeTab.open(); });
-$('newmap').addEventListener('click', () => loadMap(randomSeedName()));
-$('seedform').addEventListener('submit', (e) => { e.preventDefault(); loadMap($('seed').value.trim() || randomSeedName()); });
+$('newmap').addEventListener('click', () => { if (sure()) loadMap(randomSeedName()); });
+$('seedform').addEventListener('submit', (e) => { e.preventDefault(); if (sure()) loadMap($('seed').value.trim() || randomSeedName()); });
 
 // ---------- Guns ----------
 let handy = 0; // the gun you had before the gadget
@@ -1760,6 +1796,7 @@ battle.view.prepare(getReady);
 addEventListener('hashchange', () => { let s = ''; try { s = decodeURIComponent(location.hash.slice(1)).slice(0, 40); } catch { /* ignore */ } if (s && s !== map.seed) loadMap(s); });
 $('version').textContent = `Version ${document.querySelector('meta[name="version"]').content}`;
 for (const b of document.querySelectorAll('#modes button')) b.disabled = false;
+showDaily();
 $('play').firstElementChild.textContent = 'Survive the waves';
 prepareSounds();
 prepareMusic();
@@ -1777,7 +1814,7 @@ window.oopsie = {
   trigger(on) { firing = firePressed = on; },
   swapGun, reload, aiming, settings, press, release, defeated, progress, tabs,
   get build() { return build; }, gadgets, arsenal, garden, snap, opening, gadgetView, openGarden, closeGarden, applyBuild, coop, crew, lobby, closet, wardrobeTab, versus, versusPlate, get status() { return status; },
-  knuckles, scooter, get tune() { return tune; }, get dream() { return battle.dream; },
+  knuckles, scooter, get tune() { return tune; }, get dream() { return battle.dream; }, daily,
   setAmmo(v) { ammo[gun] = v; },
   event(kind) { battle.startEvent(kind); }, // starts one from events.js right away
   arm(id) { build.swap(id); applyBuild(); guns.forEach((g, i) => { ammo[i] = g.clip; }); }, // takes any weapon from guns.js
