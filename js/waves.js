@@ -37,9 +37,14 @@ const THEMES = [
 ];
 /** What wave n is about, or null for a mixed one. About every other wave has a theme, and never one that brings a newcomer. */
 export function waveTheme(n, random = Math.random) {
-  if (n < THEMES_FROM || n % BOSS_EVERY === 0 || ROSTER.some((r) => r.from === n) || random() > 0.55) return null;
-  const open = THEMES.filter((t) => t.from <= n);
-  return open[Math.min(open.length - 1, Math.floor(random() * open.length))];
+  const wild = wildness(n);
+  if (n < THEMES_FROM || n % BOSS_EVERY === 0 || ROSTER.some((r) => r.from === n) || (!wild && random() > 0.55)) return null;
+  const open = THEMES.filter((t) => t.from <= n), draw = () => open.splice(Math.min(open.length - 1, Math.floor(random() * open.length)), 1)[0];
+  const one = draw();
+  if (wild < TWO_AT_ONCE) return one;
+  const two = draw(), of = { ...one.of };
+  for (const [kind, weight] of Object.entries(two.of)) of[kind] = (of[kind] ?? 0) + weight;
+  return { name: `${one.name} + ${two.name}`, of, gap: Math.min(one.gap ?? 1, two.gap ?? 1), alive: Math.max(one.alive ?? 1, two.alive ?? 1), most: Math.max(one.most ?? 1, two.most ?? 1) };
 }
 
 /** How much more every extra player brings with them: more enemies, a bit tougher, and much tougher bosses. */
@@ -47,22 +52,34 @@ export const FRIENDS = { budget: 0.65, alive: 0.35, health: 0.15, boss: 0.75 };
 
 /** After this wave it climbs a bit faster than before. */
 const LATE = 15;
+/**
+ * After this wave it goes crazy. By now you have so many upgrades that holding the trigger would be enough, so besides
+ * tougher enemies it brings things you can't just shoot at: packs that drop in together, faster bullets, burning
+ * enemies that burst into a ring of bullets when they die, and a theme every wave (two at once a little later).
+ */
+export const WILD = 30;
+export const wildness = (n) => Math.max(0, n - WILD);
+const TWO_AT_ONCE = 6; // this many waves in
+export const CROWD = 56;      // never more than this at once, however many friends: computers have limits too
 
 /** Everything about wave n. Health and damage never stop growing; the rest levels off. */
 export function waveSpec(n, players = 1) {
-  const extra = players - 1, late = Math.max(0, n - LATE);
+  const extra = players - 1, late = Math.max(0, n - LATE), wild = wildness(n);
   return {
     n,
     boss: n % BOSS_EVERY === 0,
     bossLevel: Math.ceil(n / BOSS_EVERY),
-    budget: (4 + n * 1.8 + late * 0.3) * (1 + FRIENDS.budget * extra),
+    budget: (4 + n * 1.8 + late * 0.3) * (1 + wild * 0.04) * (1 + FRIENDS.budget * extra),
     bossHealth: 1 + FRIENDS.boss * extra,
-    health: (1 + (n - 1) * 0.05 + late ** 2 * 0.0004) * (1 + FRIENDS.health * extra),
-    damage: 1 + (n - 1) * 0.035 + late * 0.006,
-    speed: Math.min(1.35, 1 + (n - 1) * 0.012),
-    maxAlive: Math.round((Math.min(20, 6 + Math.floor(n * 0.6)) + Math.min(5, Math.floor(late / 7))) * (1 + FRIENDS.alive * extra)),
-    haste: Math.min(1.3, 1 + late * 0.01), // how much shorter they wait between attacks
-    bigs: n < 12 ? 0 : Math.min(0.2, (n - 8) * 0.01), // the chance that one of them is a big one
+    health: (1 + (n - 1) * 0.05 + late ** 2 * 0.0004) * 1.05 ** wild * (1 + FRIENDS.health * extra),
+    damage: (1 + (n - 1) * 0.035 + late * 0.006) * 1.02 ** wild,
+    speed: Math.min(1.35, 1 + (n - 1) * 0.012) + Math.min(0.35, wild * 0.015),
+    maxAlive: Math.min(CROWD, Math.round((Math.min(20, 6 + Math.floor(n * 0.6)) + Math.min(5, Math.floor(late / 7)) + (wild && Math.min(18, 3 + Math.floor(wild * 0.9)))) * (1 + FRIENDS.alive * extra))),
+    haste: Math.min(1.3, 1 + late * 0.01) + (wild && Math.min(1.2, 0.1 + wild * 0.05)), // how much shorter they wait between attacks
+    bigs: n < 12 ? 0 : Math.min(0.2, (n - 8) * 0.01) + Math.min(0.15, wild * 0.01), // the chance that one of them is a big one
+    burning: wild && Math.min(0.6, 0.18 + wild * 0.03), // the chance that one comes burning, and bursts when it dies
+    pack: wild && Math.min(8, 3 + Math.floor(wild / 4)),  // how many arrive together
+    zip: 1 + (wild && Math.min(0.6, 0.08 + wild * 0.025)), // how much faster their bullets fly
     gap: Math.max(0.25, 0.9 - n * 0.03) / (1 + FRIENDS.budget * extra), // seconds between arrivals
   };
 }
@@ -77,7 +94,7 @@ export function pickBoss(last = null, random = Math.random) {
 export function waveEnemies(n, random = Math.random, players = 1, theme = null) {
   const known = ROSTER.filter((r) => r.from <= n);
   const open = theme ? known.filter((r) => theme.of[r.kind]).map((r) => ({ ...r, weight: theme.of[r.kind] })) : known;
-  const count = {}, limit = (theme?.most ?? 1) * (1 + (players - 1) * 0.5) * (1 + Math.max(0, n - 20) * 0.02);
+  const count = {}, limit = Math.min(4, (theme?.most ?? 1) * (1 + Math.max(0, n - 20) * 0.02)) * (1 + (players - 1) * 0.5);
   const list = open.filter((r) => r.from === n).map((r) => r.kind);
   let left = waveSpec(n, players).budget - open.filter((r) => r.from === n).reduce((sum, r) => sum + r.cost, 0);
   for (const kind of list) count[kind] = 1;

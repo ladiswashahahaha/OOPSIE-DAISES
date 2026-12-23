@@ -6,8 +6,9 @@ import { Nav } from '../js/nav.js';
 import { Horde, KINDS } from '../js/enemies.js';
 import { SHOTS } from '../js/gunners.js';
 import { Demolisher } from '../js/demolisher.js';
+import { peak } from '../js/boss.js';
 import { STOMP } from '../js/specials.js';
-import { BOSS_EVERY, THEMES_FROM, waveSpec, waveEnemies, waveTheme, waveTrack } from '../js/waves.js';
+import { BOSS_EVERY, CROWD, THEMES_FROM, WILD, wildness, waveSpec, waveEnemies, waveTheme, waveTrack } from '../js/waves.js';
 import { createPlayer, stepPlayer } from '../js/player.js';
 import { makeRng } from '../js/rng.js';
 
@@ -90,15 +91,45 @@ test('early waves are as they were, and late ones climb a little faster', () => 
   const s = waveSpec(15);
   assert.deepEqual([s.budget, s.maxAlive, s.haste].map((v) => +v.toFixed(3)), [31, 15, 1]);
   assert.equal(waveSpec(11).bigs, 0);
-  const old = 1 + 45 * 0.05, now = waveSpec(46).health;
-  assert.ok(now > old * 1.05 && now < old * 1.2, `wave 46: ${now} against ${old}`);
+  const old = 1 + 29 * 0.05, now = waveSpec(30).health;
+  assert.ok(now > old * 1.02 && now < old * 1.1, `wave 30: ${now} against ${old}`);
+});
+test('after wave 30 it goes crazy, faster and faster, and nothing before that changes', () => {
+  const calm = waveSpec(WILD), at = (n) => waveSpec(n);
+  assert.deepEqual([calm.burning, calm.pack, calm.zip, wildness(WILD)], [0, 0, 1, 0]);
+  assert.deepEqual([calm.maxAlive, calm.haste, calm.speed, calm.budget].map((v) => +v.toFixed(3)), [22, 1.15, 1.348, 62.5]);
+  assert.ok(at(40).budget > calm.budget * 1.6 && at(50).budget > at(40).budget * 1.5);
+  assert.ok(at(50).health / at(40).health > at(30).health / at(20).health, 'it keeps accelerating');
+  for (let n = WILD + 1; n < 90; n++) {
+    for (const players of [1, 4]) assert.ok(at(n, players).maxAlive <= CROWD);
+    if (n % BOSS_EVERY) assert.ok(waveTheme(n), `wave ${n} has no theme`);
+  }
+  assert.ok(waveTheme(41).name.includes(' + '));
+  for (const who of ['old', 'new']) { assert.deepEqual(peak(3, who), { health: 1, power: 1, tempo: 0 }); assert.ok(peak(5, who).health > peak(4, who).health && peak(4, who).health > 1); }
+});
+test('a burning one bursts a moment after it dies, and sliding takes you under it', () => {
+  const run = (input) => {
+    let hits = 0;
+    const a = arena(open), e = a.horde.add('zoomy', { x: 0, y: 0, z: 5 }, waveSpec(40), true);
+    a.api.hurt = () => hits++;
+    assert.ok(e.bursts && !a.horde.add('zoomy', { x: 0, y: 0, z: 50 }, waveSpec(40)).bursts && !a.horde.add('zoomy', { x: 0, y: 0, z: 50 }, waveSpec(20), true).bursts);
+    a.horde.list.length = 0; a.horde.ember(e);
+    a.horde.stepEmbers(DT); assert.equal(a.horde.shots.length, 0, 'there is a warning first');
+    let most = 0;
+    for (let t = 0; t < 2; t += DT) { stepPlayer(a.player, input, DT, open); a.player.x = a.player.z = 0; a.horde.stepEmbers(DT); a.horde.stepShots(DT, a.player); most = Math.max(most, a.horde.shots.length); }
+    assert.equal(a.horde.embers.length, 0); assert.ok(most >= 8);
+    return hits;
+  };
+  let still = 0;
+  for (let i = 0; i < 30; i++) { still += run(idle); assert.equal(run({ ...idle, slide: true }), 0); }
+  assert.ok(still > 3, `only ${still} hits`);
 });
 test('some later waves are about one thing, and no wave drowns in medics or snipers', () => {
   const seen = new Set();
   for (let n = 1; n < 70; n++) for (let i = 0; i < 20; i++) {
     const theme = waveTheme(n), list = waveEnemies(n, Math.random, 1, theme), of = (k) => list.filter((x) => x === k).length;
     if (theme) { seen.add(theme.name); assert.ok(n >= THEMES_FROM && n % BOSS_EVERY); assert.ok(list.every((k) => theme.of[k])); }
-    assert.ok(of('healy') <= 9 && of('snipey') <= 13, `wave ${n}: ${of('healy')} healy, ${of('snipey')} snipey`);
+    assert.ok(of('healy') <= 9 && of('snipey') <= 16, `wave ${n}: ${of('healy')} healy, ${of('snipey')} snipey`);
     assert.ok(list.length >= 3);
   }
   assert.ok(seen.size >= 6);
