@@ -68,6 +68,7 @@ const RUBBLE = ['#77748a', '#5b586e', '#3b3849', '#8d86a8'];
 const ROT = ['#c41826', '#15121b', '#ece6d8'];
 const PLATES = ['#8d8aa0', '#5b586e', '#ffb13d'];
 // Everything that differs between the bosses. Which ones can turn up is in waves.js.
+const SAVOUR = 4.5; // seconds between beating a boss from the Index and the menu
 export const BOSSES = {
   demolisher: { name: 'THE DEMOLISHER', line: 'An unfortunate amount of machinery.', sign: 'Something is down there', beaten: 'DEMOLISHED', Fight: Demolisher, View: DemolisherView, arena: buildLavaPit },
   devourer: { name: 'THE DEVOURER', line: 'It has already eaten the stairs.', sign: 'Something is hungry', beaten: 'INDIGESTION', Fight: Devourer, View: DevourerView, arena: buildAcidWell },
@@ -94,7 +95,7 @@ export class Battle {
     this.effects = effects; this.game = game;
     this.view = new HordeView(scene); this.bossViews = Object.fromEntries(Object.entries(BOSSES).map(([kind, b]) => [kind, new b.View(scene, tiles)]));
     for (const [kind, view] of Object.entries(this.bossViews)) if (kind !== 'oopsie') traceable(view); // he is meant to vanish
-    this.on = false; this.horde = null; this.boss = null; this.returned = new Returned();
+    this.on = false; this.duel = null; this.horde = null; this.boss = null; this.returned = new Returned();
     this.dream = new Nightmare(this, game); this.dreamView = new NightmareView(scene);
     this.fallout = new Fallout(this);
     this.events = new Events(this, game); this.eventView = new EventView(scene, game.sheet);
@@ -127,7 +128,8 @@ export class Battle {
         this.kills++;
         if (kind === 'gardener') { this.grudge = false; this.made = true; }
         game.defeated(BOSSES[kind].of ?? kind, true); game.heal();
-        game.title(BOSSES[kind].beaten, `Wave ${wave} survived`);
+        if (this.duel) game.rise();
+        game.title(BOSSES[kind].beaten, this.duel ? 'That was all of it' : `Wave ${wave} survived`);
       },
       /** Somebody keeps pressing the gardener. */
       temper: (level) => game.temper?.(level),
@@ -136,7 +138,7 @@ export class Battle {
       /** It looked beaten. */
       tricked: (kind) => { // it isn't over, so everyone has to be there for what comes next
         game.rise(); game.heal();
-        game.title(BOSSES[kind].almost ?? BOSSES[kind].beaten, `Wave ${this.wave} survived${BOSSES[kind].almost ? '' : '?'}`);
+        game.title(BOSSES[kind].almost ?? BOSSES[kind].beaten, `${this.duel ? 'That was all of it' : `Wave ${this.wave} survived`}${BOSSES[kind].almost && !this.duel ? '' : '?'}`);
       },
       /** Down you all go, and whoever was out of the fight wakes up in there too. */
       swallowed: () => { this.inside = true; game.rise(); game.heal(); }, // on the way down nothing burns you
@@ -214,8 +216,9 @@ export class Battle {
   get team() { return this.link?.team ?? [this.solo]; }
 
   // ---------- The run ----------
-  /** kind: which boss comes first, if it matters. */
-  start(wave, map, kind = null) {
+  /** kind: which boss comes first, if it matters. duel: that boss is all there is, and beating it is the end. */
+  start(wave, map, kind = null, duel = false) {
+    this.duel = duel ? kind : null;
     this.inside = false; this.grudge = this.made = false; this.temper.calm();
     this.nextBoss = kind; this.called = wave === 1 && summons(map.seed); // somebody typed his name
     this.on = true; this.events.reset(); this.kills = 0; this.wave = wave; this.startWave = wave; this.cleared = 0;
@@ -223,8 +226,8 @@ export class Battle {
     this.calm(1.5);
   }
   /** A friend's computer runs this fight: just get everything ready to follow it. */
-  join(map, wave, startWave, { grudge = false, made = false } = {}) {
-    Object.assign(this, { grudge: !!grudge, made: !!made, called: false });
+  join(map, wave, startWave, { grudge = false, made = false, duel = null } = {}) {
+    Object.assign(this, { grudge: !!grudge, made: !!made, called: false, duel: Object.hasOwn(BOSSES, duel ?? '') ? duel : null });
     this.on = true; this.kills = 0; this.wave = wave; this.startWave = startWave; this.cleared = 0; this.phase = 'calm'; this.timer = 0;
     this.arrive(map);
   }
@@ -242,9 +245,13 @@ export class Battle {
   /** How much has grown over everything, and how much of it is in flower, both from 0 to 1. */
   get wild() { return !this.on || this.map?.dream ? { grown: 0, flowers: 0 } : this.map?.boss === 'gardener' ? { grown: 1, flowers: this.boss?.bloomed ?? (this.made ? 1 : 0) } : this.made ? { grown: 1, flowers: 1 } : { grown: this.grudge ? growth(this.wave) : 0, flowers: 0 }; }
   /** This boss is beaten, but there is another one inside: nothing hurts you until you get there. */
-  get spared() { return this.inside || !!this.boss?.resting || (!!BOSSES[this.map?.boss]?.next && !!this.boss && !this.boss.alive); }
+  get spared() { return this.won || this.inside || !!this.boss?.resting || (!!BOSSES[this.map?.boss]?.next && !!this.boss && !this.boss.alive); }
+  /** The fight was all there was, and it is over. */
+  get won() { return this.phase === 'won'; }
+  /** What stands above a fight. */
+  get heading() { return this.duel ? 'BOSS FIGHT' : `WAVE ${this.wave}`; }
   stop() {
-    this.inside = this.grudge = this.made = false;
+    this.duel = null; this.inside = this.grudge = this.made = false;
     this.on = false; this.phase = null; this.horde = null; this.boss = null; this.queue = []; this.fallout.clear(); this.events.reset(); this.eventView.update(this.events, 0, 0);
     this.view.clear(); for (const v of Object.values(this.bossViews)) v.update(null, 0, 0);
     this.returned.list = []; this.effects.showReturned([]);
@@ -277,7 +284,7 @@ export class Battle {
     if (this.spec.bossKind !== (this.map.boss ?? null)) { this.phase = 'dark'; this.timer = FADE; this.share('fade', true); return; }
     if (this.spec.boss && this.grudge && !['gardener', 'hunger'].includes(this.spec.bossKind)) { // everything is there but the boss
       this.phase = 'nobody'; this.timer = NOBODY_CAME.leaves; this.told = false;
-      this.share('title', `WAVE ${this.wave}`, BOSSES[this.spec.bossKind].sign);
+      this.share('title', this.heading, BOSSES[this.spec.bossKind].sign);
       return;
     }
     if (this.spec.boss) {
@@ -285,7 +292,7 @@ export class Battle {
       this.boss = new BOSSES[this.spec.bossKind].Fight(this.spec.bossLevel, this.map, this.nav, this.api, this.team[0]?.body ?? this.game.player());
       this.boss.maxHealth = this.boss.health *= this.spec.bossHealth;
       this.hunted = null;
-      this.share('title', `WAVE ${this.wave}`, BOSSES[this.spec.bossKind].sign);
+      this.share('title', this.heading, BOSSES[this.spec.bossKind].sign);
       return;
     }
     this.phase = 'fight'; this.arrival = 0;
@@ -312,7 +319,7 @@ export class Battle {
   startEvent(kind) { this.phase = 'event'; this.events.begin(kind); }
   eventOver() { this.calm(CALM); }
   /** Straight into the nightmare, from the Index. */
-  startNightmare(map) { this.start(1, map); this.phase = 'dream'; this.dream.begin(true); }
+  startNightmare(map) { this.start(1, map, 'oopsie', true); this.nextBoss = null; this.phase = 'dream'; this.dream.begin(true); }
   bossBeaten() {
     if (this.dream.phase) { this.share('forgiven'); return; } // the boss stays: it lies there until you wake up
     const { next, of } = BOSSES[this.spec.bossKind];
@@ -320,6 +327,7 @@ export class Battle {
     if (next) { this.nextBoss = next; this.share('swallowed'); this.begin(); return; } // that was only the outside
     this.lastBoss = of ?? this.spec.bossKind; this.nextBoss = null;
     this.share('beaten', this.spec.bossKind, this.wave);
+    if (this.duel) { this.phase = 'won'; this.timer = SAVOUR; return; } // time to enjoy it
     this.waveDone();
   }
   /** Enemies still to deal with in this wave. */
@@ -349,6 +357,7 @@ export class Battle {
     if (this.phase === 'calm' && !this.link && this.scene.holds) this.timer = Math.max(this.timer, 1.5); // nothing starts behind a scene's back
     if (this.phase === 'dream') { this.dream.step(dt); if (this.phase !== 'dream' || this.dream.holds) return; }
     if (this.phase === 'calm' && this.timer <= 0) this.begin();
+    if (this.won && this.timer <= 0) { this.game.rematchOver(true); return; }
     if (this.phase === 'dark' && this.timer <= 0) {
       this.share('enter', this.spec.bossKind, randomSeedName());
       this.share('fade', false);
