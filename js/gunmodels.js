@@ -10,7 +10,7 @@ const box = (part, x0, x1, y0, y1 = 31) => (x, y) => (x >= x0 && x <= x1 && y >=
 // Every gadget has its charge lights and its front end in the same place.
 const charging = (x, y) => (x >= 57 ? 'nozzle' : y >= 8 && y <= 11 && x >= 19 && x <= 30 ? `cell${Math.floor((x - 19) / 4)}` : null);
 // Pieces that move on their own, by where they are in the gun's picture. Everything else is the body.
-const PARTS = {
+export const PARTS = {
   rifle: (x, y) => (y >= 17 && x >= 34 ? 'mag' : null),
   whacker: (x, y) => (x >= 62 ? 'spin' : box('mag', 36, 43, 16)(x, y)),
   thorn: box('mag', 35, 45, 16),

@@ -90,12 +90,23 @@ function breakOpen(t, rounds, { hold }) {
   };
 }
 
+// Nothing to click in or out: the whole can goes down into the water, comes up full, and drips.
+function dip(t, rounds, { hold }) {
+  const full = knock(t, 0.8, 0.16);
+  return {
+    ...REST, left: hold,
+    turn: add(track(t, [[0, [0, 0, 0]], [0.22, [-0.55, 0.12, 0.1]], [0.6, [-0.4, 0.12, 0.16]], [0.8, [0.3, 0.05, 0]], [1, [0, 0, 0]]]), [full * 0.06, 0, 0]),
+    move: add(track(t, [[0, [0, 0, 0]], [0.22, [-2, -22, 4]], [0.4, [-2, -26, 4]], [0.6, [-2, -22, 4]], [0.8, [0, 3, 2]], [1, [0, 0, 0]]]), [0, full * -2, 0]),
+  };
+}
+
 /** By the `load` of a gun in guns.js: pose(t, rounds, gun). */
-export const POSES = { mag: magazine, shells: shotgun, break: breakOpen };
+export const POSES = { mag: magazine, shells: shotgun, break: breakOpen, dip };
 
 /** [time, sound] for each click and clack, in order. */
 export function cues(load, rounds) {
   if (load === 'mag') return [[0.13, 'magOut'], [0.56, 'magIn'], [0.72, 'boltBack'], [0.87, 'boltHome']];
+  if (load === 'dip') return [[0.16, 'pour']];
   if (load === 'break') return [[0.23, 'boltBack'], [0.61, 'shell'], [0.86, 'magIn']];
   const n = pushes(rounds);
   const loads = Array.from({ length: n }, (_, i) => [LOAD_FROM + ((LOAD_TO - LOAD_FROM) * (i + 0.75)) / n, 'shell']);

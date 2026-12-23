@@ -1,10 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { POSES, blasterPull, cues, pushes } from '../js/reload.js';
-import { WEAPONS } from '../js/guns.js';
+import { registerHooks } from 'node:module';
+import { GIFTS, SPECIALS, WEAPONS } from '../js/guns.js';
 
-const RELOADING = WEAPONS.filter((w) => POSES[w.load]);
-test('everything but the gadgets has a reload', () => assert.ok(WEAPONS.every((w) => (w.slot === 2 ? w.load === 'charge' && !w.reload : POSES[w.load] && w.reload > 0))));
+registerHooks({ resolve: (name, context, next) => next(name === 'three' ? new URL('../vendor/three.min.js', import.meta.url).href : name, context) });
+const { PARTS } = await import('../js/gunmodels.js');
+
+const EVERY = [...WEAPONS, ...SPECIALS, ...GIFTS], RELOADING = EVERY.filter((w) => POSES[w.load]);
+test('everything but the gadgets has a reload', () => assert.ok(EVERY.every((w) => (w.slot === 2 ? w.load === 'charge' && !w.reload : POSES[w.load] && w.reload > 0))));
+
+// The hands move the magazine every frame, so a gun without one stops the whole picture. The watering can did.
+test('a gun that reloads with a magazine has one in its picture', () => {
+  for (const w of EVERY.filter((g) => g.load === 'mag')) {
+    const part = PARTS[w.id] ?? PARTS[w.from], found = Array.from({ length: 77 * 32 }, (_, i) => part?.(i % 77, Math.floor(i / 77)));
+    assert.ok(found.includes('mag'), w.name);
+  }
+});
 
 const close = (a, b, slack = 1e-6) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) <= slack, `${a} is not ${b}`));
 
