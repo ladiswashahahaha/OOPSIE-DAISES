@@ -9,6 +9,7 @@ import { Landlord } from './landlord.js';
 import { Overseer } from './overseer.js';
 
 const HEALTH = 9000;
+const MIGHT = 0.85;          // he never leaves you alone, so every single thing hurts a little less
 const EDGE = HALF - 3;
 const SIZES = [1, 1.1, 1.45];         // how big he is in each part of the fight
 const GLIDE = [10, 13, 14];          // metres a second
@@ -24,6 +25,7 @@ export const HEAD = { y: 6.7, r: 1.25 };
 export class Reaper extends Ordeal {
   constructor(level, map, nav, api, player) {
     super(level, map, nav, api, HEALTH);
+    this.power *= MIGHT;
     this.x = 0; this.y = 0; this.z = 0; this.size = 1; this.face = 0; this.lean = 0; 
     const from = map?.spawns?.length ? markFor(map, this) : player; this.home = Math.atan2(from.x, from.z); this.yaw = this.home + Math.PI; // he has his back to you
     this.beams = [0, 1].map(() => ({ on: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, length: 0, t: 0 }));

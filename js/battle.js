@@ -103,7 +103,7 @@ export class Battle {
       fade: (on) => game.fade(on),
       cleared: (wave) => game.cleared?.(wave),
       clear: () => this.wipeShots(),
-      enter: (kind, seed) => game.enter(kind ? BOSSES[kind].arena() : generateMap(seed)),
+      enter: (kind, seed) => { this.inside = false; game.enter(kind ? BOSSES[kind].arena() : generateMap(seed)); },
       fell: (id, kind, lava, at, by) => {
         this.kills++;
         game.defeated(kind, !this.link || by === this.link.me, at);
@@ -118,7 +118,7 @@ export class Battle {
       /** It looked beaten. */
       tricked: (kind) => game.title(BOSSES[kind].beaten, `Wave ${this.wave} survived?`),
       /** Down you all go, and whoever was out of the fight wakes up in there too. */
-      swallowed: () => { game.rise(); game.heal(); },
+      swallowed: () => { this.inside = true; game.rise(); game.heal(); }, // on the way down nothing burns you
       dream: (what, ...args) => { if (!TOLD.has(what)) return; this.phase = 'dream'; this.dream[what](...args); },
       event: (what, ...args) => this.events.hear(what, ...args),
       forgiven: () => {
@@ -194,6 +194,7 @@ export class Battle {
   // ---------- The run ----------
   /** kind: which boss comes first, if it matters. */
   start(wave, map, kind = null) {
+    this.inside = false;
     this.nextBoss = kind;
     this.on = true; this.events.reset(); this.kills = 0; this.wave = wave; this.startWave = wave; this.cleared = 0;
     this.arrive(map);
@@ -205,6 +206,7 @@ export class Battle {
     this.arrive(map);
   }
   stop() {
+    this.inside = false;
     this.on = false; this.phase = null; this.horde = null; this.boss = null; this.queue = []; this.fallout.clear(); this.events.reset(); this.eventView.update(this.events, 0, 0);
     this.view.clear(); for (const v of Object.values(this.bossViews)) v.update(null, 0, 0);
     this.returned.list = []; this.effects.showReturned([]);

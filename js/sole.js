@@ -8,6 +8,7 @@ import { FLOOR } from './stomach.js';
 import { markFor } from './entrances.js';
 
 const HEALTH = 4200;
+const MIGHT = 0.85;            // you have already been through a whole fight
 export const LONG = 11;        // from heel to toe
 export const EYES = { y: 7, z: 1.4, r: 2.1 };
 const BODY = [1.4, 3.6, 5.8, 8, 10];   // along the foot, from the heel up
@@ -19,6 +20,7 @@ const PIGS = ['THIS LITTLE PIGGY WENT TO MARKET', 'THIS LITTLE PIGGY IS COMING F
 export class Sole extends Ordeal {
   constructor(level, map, nav, api, player) {
     super(level, map, nav, api, HEALTH);
+    this.power *= MIGHT;
     this.parts = [0.5];
     this.x = 0; this.y = -14; this.z = 0; const from = map?.spawns?.length ? markFor(map, this) : player; this.yaw = Math.atan2(from.x, from.z);
     this.tilt = 0;              // 0: standing on its heel, looking at you. 1: flat on the ground
