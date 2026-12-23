@@ -7,6 +7,8 @@ import { buildGraveyard } from '../js/graveyard.js';
 import { BREATH, LICK, Toelicker } from '../js/toelicker.js';
 import { KICK, Sole } from '../js/sole.js';
 import { Reaper, SCYTHE } from '../js/reaper.js';
+import { Hunger, SWEEP } from '../js/hunger.js';
+import { buildLarder } from '../js/larder.js';
 import { reachable } from '../js/entrances.js';
 import { BONES } from '../js/specials.js';
 import { Horde } from '../js/enemies.js';
@@ -15,7 +17,7 @@ import { createPlayer, stepPlayer, pushPlayer } from '../js/player.js';
 import { BOSSES_ABOUT, HARD_BOSSES, HARD_FROM, pickBoss } from '../js/waves.js';
 
 const DT = 1 / 120, idle = { forward: 0, right: 0, jump: false, slide: false, yaw: 0 };
-const KINDS = [['The Toelicker', Toelicker, buildFootbath], ['The Sole', Sole, buildStomach], ['The Reaper', Reaper, buildGraveyard]];
+const KINDS = [['The Toelicker', Toelicker, buildFootbath], ['The Sole', Sole, buildStomach], ['The Reaper', Reaper, buildGraveyard], ['The Hunger', Hunger, buildLarder]];
 
 function setUp(Fight, arena, at, level = 2) {
   const map = arena(), nav = new Nav(map), player = createPlayer(at ?? map.spawns[0]), log = { hurt: 0, done: 0, raised: 0, dismissed: 0, beaten: 0 };
@@ -90,7 +92,7 @@ for (const [name, Fight, arena] of KINDS) {
       const before = f.log.hurt; f.go(12); assert.equal(f.log.hurt, before, 'a dead boss hurts nobody');
       assert.equal(f.log.done, 1); assert.equal(f.boss.state, 'gone');
     }
-    const all = { [Toelicker.name]: ['sniff', 'hungry', 'starving', 'lick', 'sweep', 'gulp', 'spit', 'nails', 'flop', 'breath'], [Sole.name]: ['hop', 'drops', 'stomp', 'kick', 'piggy', 'twirl', 'prints'], [Reaper.name]: ['glide', 'overtime', 'serious', 'reap', 'drop', 'toss', 'point', 'souls', 'rites', 'deadline', 'raise', 'dark'] }[Fight.name];
+    const all = { [Toelicker.name]: ['sniff', 'hungry', 'starving', 'lick', 'sweep', 'gulp', 'spit', 'nails', 'flop', 'breath'], [Sole.name]: ['hop', 'drops', 'stomp', 'kick', 'piggy', 'twirl', 'prints'], [Reaper.name]: ['glide', 'overtime', 'serious', 'reap', 'drop', 'toss', 'point', 'souls', 'rites', 'deadline', 'raise', 'dark'], [Hunger.name]: ['prowl', 'hungrier', 'starving', 'slap', 'sweep', 'swallow', 'retch', 'crawl', 'roots', 'scream', 'listen', 'lunge', 'hang'] }[Fight.name];
     assert.deepEqual(all.filter((s) => !states.has(s)), []);
   });
   test(`${name}: tougher every time it comes back`, () => {
@@ -100,7 +102,7 @@ for (const [name, Fight, arena] of KINDS) {
 }
 
 test('punching the blow away at the right moment leaves each of them wide open, and hurts you nothing', () => {
-  const cases = [[Toelicker, buildFootbath, 'lick', LICK.aim + LICK.lash * 0.6], [Sole, buildStomach, 'kick', KICK.wind + 0.02], [Reaper, buildGraveyard, 'reap', SCYTHE.back - 0.03]];
+  const cases = [[Toelicker, buildFootbath, 'lick', LICK.aim + LICK.lash * 0.6], [Sole, buildStomach, 'kick', KICK.wind + 0.02], [Reaper, buildGraveyard, 'reap', SCYTHE.back - 0.03], [Hunger, buildLarder, 'sweep', SWEEP.wind + SWEEP.lash * 0.45]];
   for (const [Fight, arena, move, moment] of cases) {
     const f = setUp(Fight, arena), { boss, player } = f; f.start();
     if (Fight !== Toelicker) Object.assign(player, { x: boss.x + Math.sin(boss.yaw) * 8, y: 0.05, z: boss.z + Math.cos(boss.yaw) * 8 });

@@ -91,6 +91,16 @@ const SHOTS = {
       { until: 6.9, fov: 58, view: (t, k) => ({ at: at(mix(18, 15, k), -3.5, 2.2), look: at(0, 0, 6.4), roll: 0.08 }) },
     ];
   },
+  // Something is folded up in the middle of the floor, eating. It stops. It is a lot taller than that.
+  hunger(boss, mark) {
+    const l = Math.hypot(mark.x, mark.z), f = { x: mark.x / l, z: mark.z / l }, at = (out, side, y) => ({ x: f.x * out + f.z * side, y, z: f.z * out - f.x * side });
+    return [
+      { until: 2.1, fov: 46, view: (t, k) => ({ at: at(mix(16, 11.5, ease(k)), 2.5, mix(1.7, 2.3, k)), look: at(0, 0, 2.6) }) },
+      { until: 4.4, fov: 66, view: (t, k) => ({ at: at(mix(8.5, 9.5, k), -2.2, 0.8), look: at(0.5, 0, mix(2.8, 8, ease(k))), roll: 0.05 }) },
+      { until: 5.35, fov: 32, view: (t, k) => ({ at: at(mix(12, 10.5, k), 1.4, 6.6), look: at(0.6, 0, mix(9.4, 7.6, ease(k))), roll: -0.05 }) },
+      { until: 6.9, fov: 68, view: (t, k) => ({ at: at(mix(11.5, 8.6, ease(k)), 0.6, 4.4), look: at(0, 0, 7.2), roll: 0.08 }) },
+    ];
+  },
   // He has his back to you. He heard that. His head comes round first.
   reaper(boss, mark) {
     const l = Math.hypot(mark.x, mark.z), f = { x: mark.x / l, z: mark.z / l }, at = (out, side, y) => ({ x: f.x * out + f.z * side, y, z: f.z * out - f.x * side });

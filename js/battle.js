@@ -7,7 +7,7 @@ import { Horde, BLAST } from './enemies.js';
 import { HordeView, SHOT_COLOURS } from './enemymodels.js';
 import { Demolisher } from './demolisher.js';
 import { DemolisherView } from './bossmodel.js';
-import { GARDEN_EVERY, GRUDGE_WAVE, growth, waveSpec, waveEnemies, waveTheme, pickBoss, WILD, CROWD } from './waves.js';
+import { GARDEN_EVERY, GRUDGE_WAVE, growth, waveSpec, waveEnemies, waveTheme, pickBoss, WILD, CROWD, summons, BOSS_EVERY } from './waves.js';
 import { buildLavaPit } from './lavapit.js';
 import { Devourer } from './devourer.js';
 import { DevourerView } from './devourermodel.js';
@@ -45,6 +45,9 @@ import { TEMPER, Temper } from './gardener.js';
 import { Grudge } from './grudge.js';
 import { GrudgeView } from './grudgemodel.js';
 import { buildAllotment } from './allotment.js';
+import { Hunger } from './hunger.js';
+import { HungerView } from './hungermodel.js';
+import { buildLarder } from './larder.js';
 
 const CALM = 4;          // seconds between waves
 const NOBODY_CAME = { says: 4, leaves: 8 }; // seconds in a boss's arena, when there is no boss
@@ -60,7 +63,7 @@ const GORE = {
 };
 const EMBERS = ['#ff5a1f', '#ffd23f', '#3a1a1c'];
 /** What flies up out of each kind of sea. */
-export const SPLASH = { lava: EMBERS, acid: ['#7dff2a', '#d8ff5a', '#1c3a12'], tar: ['#ffb648', '#5a3a1c', '#171017'], storm: ['#b98aff', '#f2e8ff', '#3a2266'], bath: ['#8ff0dc', '#ffffff', '#ff8fb4'], mist: ['#8fe8ff', '#e8fbff', '#22405a'], belly: ['#a8ff4a', '#e8ffb0', '#8a1a30'], pond: ['#5fae2e', '#c8f07a', '#2a1c12'] };
+export const SPLASH = { lava: EMBERS, acid: ['#7dff2a', '#d8ff5a', '#1c3a12'], tar: ['#ffb648', '#5a3a1c', '#171017'], storm: ['#b98aff', '#f2e8ff', '#3a2266'], bath: ['#8ff0dc', '#ffffff', '#ff8fb4'], mist: ['#8fe8ff', '#e8fbff', '#22405a'], belly: ['#a8ff4a', '#e8ffb0', '#8a1a30'], pond: ['#5fae2e', '#c8f07a', '#2a1c12'], larder: ['#8a1418', '#d8a080', '#1a0a0a'] };
 const RUBBLE = ['#77748a', '#5b586e', '#3b3849', '#8d86a8'];
 const ROT = ['#c41826', '#15121b', '#ece6d8'];
 const PLATES = ['#8d8aa0', '#5b586e', '#ffb13d'];
@@ -76,6 +79,8 @@ export const BOSSES = {
   reaper: { name: 'THE REAPER', line: 'You are late for your appointment.', sign: 'Someone is checking a list', beaten: 'RESCHEDULED', Fight: Reaper, View: ReaperView, arena: buildGraveyard },
   // Only for whoever wouldn't leave him alone, at GRUDGE_WAVE. almost: what it says the first time he goes down.
   gardener: { name: 'THE GARDENER', line: 'He told you to stop.', sign: 'You know who it is', beaten: 'UPROOTED', almost: 'PRUNED', Fight: Grudge, View: GrudgeView, arena: buildAllotment },
+  // Only for whoever knows his map code, on the first boss wave. See SUMMONS in waves.js.
+  hunger: { name: 'THE HUNGER', line: 'It has not eaten since you were planted.', sign: 'Something can hear you', beaten: 'STARVED', Fight: Hunger, View: HungerView, arena: buildLarder },
   // The secret one never takes a wave's turn: nightmare.js brings it in, and makes its arena out of the map you are on.
   oopsie: { name: 'THE OOPSIE', line: 'It grew here first.', beaten: 'FORGIVEN', Fight: Oopsie, View: OopsieView, arena: () => corrupt(generateMap('Oopsie')) },
 };
@@ -93,7 +98,7 @@ export class Battle {
     this.dream = new Nightmare(this, game); this.dreamView = new NightmareView(scene);
     this.fallout = new Fallout(this);
     this.events = new Events(this, game); this.eventView = new EventView(scene, game.sheet);
-    this.grudge = false; this.made = false; this.temper = new Temper(); // the gardener's: he went away angry, or you made up again
+    this.grudge = this.made = this.called = false; this.temper = new Temper(); // the gardener's: he went away angry, or you made up again
     this.scene = new Cutscene(); this.entrances = new Entrances(this, game, BOSSES);
     this.link = null;    // to the other computers, when playing with friends
     this.by = 0;         // whose doing it is, while showing something a friend did
@@ -212,14 +217,14 @@ export class Battle {
   /** kind: which boss comes first, if it matters. */
   start(wave, map, kind = null) {
     this.inside = false; this.grudge = this.made = false; this.temper.calm();
-    this.nextBoss = kind;
+    this.nextBoss = kind; this.called = wave === 1 && summons(map.seed); // somebody typed his name
     this.on = true; this.events.reset(); this.kills = 0; this.wave = wave; this.startWave = wave; this.cleared = 0;
     this.arrive(map);
     this.calm(1.5);
   }
   /** A friend's computer runs this fight: just get everything ready to follow it. */
   join(map, wave, startWave, { grudge = false, made = false } = {}) {
-    Object.assign(this, { grudge: !!grudge, made: !!made });
+    Object.assign(this, { grudge: !!grudge, made: !!made, called: false });
     this.on = true; this.kills = 0; this.wave = wave; this.startWave = startWave; this.cleared = 0; this.phase = 'calm'; this.timer = 0;
     this.arrive(map);
   }
@@ -267,9 +272,10 @@ export class Battle {
     const players = this.link?.players ?? 1;
     this.spec = waveSpec(this.wave, players);
     if (this.grudge && this.spec.boss && this.wave >= GRUDGE_WAVE) this.nextBoss = 'gardener';
+    if (this.called && this.wave === BOSS_EVERY) this.nextBoss = 'hunger';
     this.spec.bossKind = this.spec.boss ? (this.nextBoss ??= pickBoss(this.lastBoss, Math.random, this.wave)) : null; // the same one again once its arena is there
     if (this.spec.bossKind !== (this.map.boss ?? null)) { this.phase = 'dark'; this.timer = FADE; this.share('fade', true); return; }
-    if (this.spec.boss && this.grudge && this.spec.bossKind !== 'gardener') { // everything is there but the boss
+    if (this.spec.boss && this.grudge && !['gardener', 'hunger'].includes(this.spec.bossKind)) { // everything is there but the boss
       this.phase = 'nobody'; this.timer = NOBODY_CAME.leaves; this.told = false;
       this.share('title', `WAVE ${this.wave}`, BOSSES[this.spec.bossKind].sign);
       return;

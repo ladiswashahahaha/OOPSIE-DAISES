@@ -341,6 +341,36 @@ export const SONGS = {
     ],
   },
 
+  emptystomach: { // the Hunger: slow enough to hear it coming, and then it isn't slow
+    bpm: 136, root: 31, form: 'AABACCBD', parts: [
+      { play: 'guitar', gain: 0.68, levels: [1, 2],
+        A: ['0! . . . . . . . 1! . . . 0! . . .', '0! . . . . . 0 0 6! . . . 5! . . .', '0! . . . . . . . 1! . . . 0! . . .', '-1! . . . . . . . 6! . . . 1! . . .'],
+        B: ['0 0 . 0 0 . 0 0 . 0 0 . 1! . . .', '0 0 . 0 0 . 0 0 . 0 0 . 6! . 5! .', '0 0 . 0 0 . 0 0 . 0 0 . 1! . . .', '3! . . 1! . . 0! . . -1! . . 1! . -1! .'],
+        C: ['0! . . . . . _ . . . . . . . . .', '1! . . . . . _ . . . . . . . . .', '0! . . . . . _ . . . . . . . . .', '6! . . . . . _ . 5! . . . . . _ .'],
+        D: ['0 0 0 0 1! . 0 0 0 0 6! . 5! . 1! .', '0 0 0 0 1! . 0 0 0 0 7! . 6! . 1! .', '0 0 0 0 1! . 0 0 0 0 6! . 5! . 1! .', '-1! . . . . . . . -1 -1 -1 -1 -1 -1 -1 -1'] },
+      { play: 'bass', gain: 0.5, down: 0, levels: [1, 2],
+        A: ['0 . . . . . . . 1 . . . 0 . . .', '0 . . . . . 0 0 6 . . . 5 . . .', '0 . . . . . . . 1 . . . 0 . . .', '-1 . . . . . . . 6 . . . 1 . . .'],
+        B: ['0 0 . 0 0 . 0 0 . 0 0 . 1 . . .', '0 0 . 0 0 . 0 0 . 0 0 . 6 . 5 .', '0 0 . 0 0 . 0 0 . 0 0 . 1 . . .', '3 . . 1 . . 0 . . -1 . . 1 . -1 .'],
+        C: ['0 . . . . . . . . . . . . . 0 .', '1 . . . . . . . . . . . . . 1 .', '0 . . . . . . . . . . . . . 0 .', '6 . . . . . . . 5 . . . . . . .'],
+        D: ['0 0 0 0 1 . 0 0 0 0 6 . 5 . 1 .', '0 0 0 0 1 . 0 0 0 0 7 . 6 . 1 .', '0 0 0 0 1 . 0 0 0 0 6 . 5 . 1 .', '-1 . . . . . . . -1 -1 -1 -1 -1 -1 -1 -1'] },
+      { play: 'choir', gain: 0.42, up: 12, hall: 0.6, levels: [1, 2], A: ['0+1 . . . . . . . . . . . . . . .', '. . . . . . . . 6 . . . . . . .', '0+1 . . . . . . . . . . . . . . .', '-1+5 . . . . . . . . . . . . . . .'], C: ['0+6 . . . . . . . . . . . . . . .', '1+7 . . . . . . . . . . . . . . .', '0+6 . . . . . . . . . . . . . . .', '6+12 . . . . . . . 5+11 . . . . . . .'] },
+      { play: 'pluck', gain: 0.3, up: 36, hall: 0.8, levels: [1, 2], C: ['0 . . 1 . . 0 . . . 6 . . . . .', '. . . . 7 . . . 6 . . . 1 . . .', '0 . . 1 . . 0 . . . 11 . . . . .', '12 . . . . . 6 . . . 5 . . . . .'] },
+      { play: 'lead', gain: 0.24, up: 24, hall: 0.45, levels: [2], B: ['12 . . . . . 13 . 12 . . . . . . .', '18 . . . . . 17 . 13 . . . . . . .', '12 . . . . . 13 . 12 . . . . . . .', '15 . . 13 . . 12 . . 11 . . 13 . 11 .'], D: ['12 13 12 13 12 13 12 13 18 17 18 17 13 12 13 12', '12 13 12 13 12 13 12 13 19 18 19 18 13 12 13 12', '12 13 12 13 12 13 12 13 18 17 18 17 13 12 13 12', '11 . . . . . . . . . . . . . . .'] },
+      { play: 'kick', gain: 0.9, levels: [1], A: ['X.......X...X...', 'X.....xxX...X...'], B: ['XX.XX.XX.XX.X...'], C: ['X.............x.'], D: ['XxXxX.XxXxX.X.X.', 'XxXxX.XxXxX.X.X.', 'XxXxX.XxXxX.X.X.', 'X.......XxXxXxXx'] },
+      { play: 'kick', gain: 0.72, levels: [2], A: ['X..xx...X..xX..x', 'X..xx.xxX..xX.xx'], B: ['XX.XX.XX.XX.XxXx'], C: ['X.....x.x.....x.', 'X...x.x.X...xxxx'], D: ['XxxxxxxxXxxxxxxx'] },
+      { play: 'snare', gain: 0.85, hall: 0.2, levels: [1, 2], A: ['....X.......X...', '....X.......X..o'], B: ['....X.......X...', '....X.......X.xx'], C: ['........X.......', '........X.......', '........X.......', '........X...x.rr'], D: ['....X.......X...', '....X.......X...', '....X.......X...', 'X.......x.x.XrXr'] },
+      { play: 'tom', gain: 0.55, hall: 0.35, levels: [0, 1, 2], C: ['X..x............', 'X..x............', 'X..x............', 'X..x......x.x.x.'], A: ['................', '..........x.x.x.'] },
+      { play: 'hat', gain: 0.22, levels: [1], A: ['x...x...x...x...'], B: ['x..x..x..x..x.x.'], D: ['x.x.x.x.x.x.x.x.'] },
+      { play: 'ride', gain: 0.28, levels: [2], '*': ['X...x...X...x...'] },
+      { play: 'crash', gain: 0.42, hall: 0.3, levels: [1, 2], A: ['X...............', REST, REST, REST], B: ['X...............', REST, REST, REST], C: ['X...............', REST, 'X...............', REST], D: ['X...............', REST, REST, 'X...............'] },
+      { play: 'steam', gain: 0.16, hall: 0.6, levels: [0, 1, 2], A: [REST, '............x...'], C: ['....x...........', REST] },
+      { play: 'drone', gain: 0.7, hall: 0.4, levels: [0], '*': ['0 . . . . . . . . . . . . . . .', '. . . . . . . . . . . . . . . .', '1 . . . . . . . . . . . . . . .', '. . . . . . . . . . . . . . . .'] },
+      { play: 'hammer', gain: 0.34, hall: 0.9, levels: [0], '*': ['X...............', REST, REST, REST] },
+      { play: 'choir', gain: 0.26, up: 12, hall: 0.8, levels: [0], '*': ['0+1 . . . . . . . . . . . . . . .', '. . . . . . . . . . . . . . . .', '0+6 . . . . . . . . . . . . . . .', '. . . . . . . . . . . . . . . .'] },
+      { play: 'tom', gain: 0.4, hall: 0.6, levels: [0], '*': ['X..x............', REST] },
+    ],
+  },
+
   // ---------- The nightmare ----------
   forgetmenot: { // the corrupted map: the menu's tune, on a music box that has lost some of its teeth
     bpm: 58, root: 38, loud: 1.6, form: 'AABA', parts: [
@@ -392,5 +422,5 @@ export const SONGS = {
 };
 
 export const WAVE_SONGS = ['weedkiller', 'rootrot', 'thorns'];
-export const BOSS_SONGS = { demolisher: 'machinery', devourer: 'stomachacid', landlord: 'arrears', overseer: 'unblinking', toelicker: 'footloose', sole: 'footloose', reaper: 'overtime', gardener: 'neighbours', oopsie: 'neverwatered' };
+export const BOSS_SONGS = { demolisher: 'machinery', devourer: 'stomachacid', landlord: 'arrears', overseer: 'unblinking', toelicker: 'footloose', sole: 'footloose', reaper: 'overtime', hunger: 'emptystomach', gardener: 'neighbours', oopsie: 'neverwatered' };
 export const QUIET_SONG = 'forgetmenot'; // the nightmare, while nothing is fighting you

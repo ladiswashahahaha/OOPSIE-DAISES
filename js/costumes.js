@@ -228,6 +228,11 @@ const link = (s, tint, at, turn) => { for (const [x, y, w, h] of [[-0.024, 0, 0.
 const bulb = (s, [x, y, z], i) => s.loft([[-0.022, 0.012, 0.012], [-0.006, 0.032, 0.032], [0.01, 0.03, 0.03], [0.02, 0.014, 0.014]].map(([v, w, d]) => [y + v, w, d, x, z]), lit(['#ffd23f', '#ff5fa8', '#4fd0ff', '#7af05a'][i % 4], 1.7));
 const fluff = (s, tint, at, i, k = 1) => { for (let n = 0; n < 4; n++) s.slab(LEAFSHAPE(0.075 * k, 0.125 * k), 0.012, { cell: 'plain', tint, at, turn: [n * 1.57 + i * 0.7, i * 1.1 + n, n * 1.57 + i * 0.5] }); };
 const star = (s, at, r, turn) => ring(4, (a) => s.slab([[-r * 0.3, 0], [r * 0.3, 0], [0, r * 1.3]], 0.026, { cell: 'plain', tint: '#fff6c0', glow: 1.6, at, turn: [0, turn, a] }));
+/** A length of gut along these points: [x, y, z]. */
+const gut = (s, points, r, tint = '#b03a34') => points.slice(1).forEach((to, i) => {
+  const from = points[i], fat = (n) => r * (1 + 0.16 * Math.sin((i + n) * 2.6)), over = 0.12, out = to.map((v, n) => v + (v - from[n]) * over); // each piece reaches into the next
+  s.limb(from, out, [[0, fat(0) * 2, fat(0) * 2], [0.5, r * 2.25, r * 2.25], [1, fat(1) * 2, fat(1) * 2]], { cell: 'sinew', tint, shade: [0.5, 1.25], glow: 0.08 });
+});
 const SCARVES = {
   poppy: { wrap: (s, own) => wrap(s, wool(own)), tail: (s, own) => flat(s, TAIL, wool(own)), end: (s, own) => flat(s, END, wool(own), 0.016) },
   stripes: {
@@ -261,6 +266,21 @@ const SCARVES = {
     wrap(s, own) { wrap(s, wool(own)); for (const x of [-0.1, 0.1]) s.limb([x, 0.43, 0.07], [x * 1.1, 0.43, 0.095], [[0, 0.05, 0.05], [1, 0.035, 0.035]], plain(GOLD)); },
     tail: (s, own) => flat(s, [[-0.17, 0.02], [0.07, 0.02], [0.13, -0.28], [-0.23, -0.28]], wool(own), 0.02),
     end: (s, own) => flat(s, [[-0.23, 0], [0.13, 0], [0.18, -0.36], [0.1, -0.3], [0.02, -0.38], [-0.06, -0.31], [-0.14, -0.39], [-0.2, -0.3], [-0.28, -0.35]], wool(own), 0.018),
+  },
+  intestines: { // it goes where a cape goes, over what is left of a cloth in your colour
+    wrap(s, own) {
+      wrap(s, wool(own)); gut(s, Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * Math.PI * 2, r = 0.128 + 0.012 * Math.sin(i * 2.4); return [Math.sin(a) * r, 0.447 + 0.022 * Math.sin(i * 1.9), Math.cos(a) * r * 0.93]; }), 0.028);
+      gut(s, [[0.05, 0.45, 0.115], [0.075, 0.39, 0.145], [0.03, 0.34, 0.15], [-0.02, 0.38, 0.148], [-0.06, 0.45, 0.115]], 0.02, '#c8564a'); // and one slipped round to the front
+    },
+    tail(s, own) {
+      flat(s, [[-0.17, 0.02], [0.07, 0.02], [0.12, -0.28], [-0.22, -0.28]], wool(own));
+      for (const [y, sag, r, tint] of [[0, 0.045, 0.03, '#b03a34'], [-0.07, 0.06, 0.032, '#8e2028'], [-0.145, 0.05, 0.03, '#c8564a'], [-0.215, 0.055, 0.032, '#a02c2c']]) gut(s, Array.from({ length: 7 }, (_, i) => { const k = i / 6, w = 0.13 - y * 0.2; return [-0.05 + (k * 2 - 1) * w, y - sag * Math.sin(k * Math.PI) + 0.012 * Math.sin(i * 2.7), -0.022 + 0.01 * Math.cos(i * 2.2)]; }), r, tint);
+    },
+    end(s, own) {
+      flat(s, [[-0.21, 0], [0.11, 0], [0.13, -0.2], [0.06, -0.14], [0, -0.24], [-0.07, -0.15], [-0.14, -0.25], [-0.24, -0.17]], wool(own), 0.016);
+      for (const [x, l, r, tint, n] of [[-0.2, 0.3, 0.026, '#8e2028', 0], [-0.12, 0.42, 0.03, '#b03a34', 1], [-0.04, 0.34, 0.026, '#c8564a', 2], [0.04, 0.46, 0.03, '#a02c2c', 3], [0.11, 0.28, 0.024, '#b03a34', 4]]) gut(s, Array.from({ length: 7 }, (_, i) => { const k = i / 6; return [x + 0.035 * Math.sin(i * 1.7 + n * 2), 0.02 - k * l, -0.02 + 0.022 * Math.cos(i * 1.9 + n)]; }), r, tint);
+      gut(s, [[-0.12, -0.1, -0.03], [-0.07, -0.17, -0.045], [-0.01, -0.14, -0.045], [0.04, -0.08, -0.03]], 0.024, '#c8564a');
+    },
   },
   ember: {
     wrap(s, own) { wrap(s, wool(own)); },
