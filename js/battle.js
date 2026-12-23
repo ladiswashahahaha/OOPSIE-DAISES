@@ -44,6 +44,7 @@ import { EventView } from './eventview.js';
 import { TEMPER, Temper } from './gardener.js';
 import { Grudge } from './grudge.js';
 import { dreadOf } from './dread.js';
+import { Echo } from './whistle.js';
 import { GrudgeView } from './grudgemodel.js';
 import { buildAllotment } from './allotment.js';
 import { Hunger } from './hunger.js';
@@ -100,7 +101,7 @@ export class Battle {
     this.dream = new Nightmare(this, game); this.dreamView = new NightmareView(scene);
     this.fallout = new Fallout(this);
     this.events = new Events(this, game); this.eventView = new EventView(scene, game.sheet);
-    this.grudge = this.made = this.called = false; this.temper = new Temper(); // the gardener's: he went away angry, or you made up again
+    this.grudge = this.made = this.called = false; this.temper = new Temper(); this.echo = new Echo(); // the gardener's: he went away angry, or you made up again
     this.scene = new Cutscene(); this.entrances = new Entrances(this, game, BOSSES);
     this.link = null;    // to the other computers, when playing with friends
     this.by = 0;         // whose doing it is, while showing something a friend did
@@ -136,6 +137,8 @@ export class Battle {
       temper: (level) => game.temper?.(level),
       /** And that was once too often. by: who did it. */
       snapped: (by) => { this.grudge = true; game.snapped?.(by === (this.link?.me ?? 0)); },
+      /** His tune, from somewhere out there. */
+      whistle: () => game.whistle?.(),
       /** It looked beaten. */
       tricked: (kind) => { // it isn't over, so everyone has to be there for what comes next
         game.rise(); game.heal();
@@ -223,7 +226,7 @@ export class Battle {
   start(wave, map, kind = null, duel = false) {
     this.duel = duel ? kind : null;
     if (this.game.fixed()) this.lastBoss = null; // the same bosses for everyone, whoever you met before
-    this.inside = false; this.grudge = this.made = false; this.temper.calm();
+    this.inside = false; this.grudge = this.made = false; this.temper.calm(); this.echo.reset();
     this.nextBoss = kind; this.called = wave === 1 && summons(map.seed); // somebody typed his name
     this.on = true; this.events.reset(); this.kills = 0; this.wave = wave; this.startWave = wave; this.cleared = 0;
     this.arrive(map);
@@ -359,6 +362,7 @@ export class Battle {
       return;
     }
     this.fallout.step(dt);
+    if (this.echo.step(dt, this)) this.share('whistle');
     this.timer -= dt;
     if (this.phase === 'calm' && this.link?.waiting) this.timer = Math.max(this.timer, 2.5);
     if (this.phase === 'calm' && !this.link && this.scene.holds) this.timer = Math.max(this.timer, 1.5); // nothing starts behind a scene's back

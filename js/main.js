@@ -13,7 +13,7 @@ import { Arsenal } from './arsenal.js';
 import { NukeView } from './nuke.js';
 import { ArsenalView } from './arsenalview.js';
 import { PIXEL } from './gunmodels.js';
-import { BOSS_EVERY, BOSSES_ABOUT, GARDEN_EVERY, waveTrack, SUMMONS, summons } from './waves.js';
+import { BOSS_EVERY, BOSSES_ABOUT, GARDEN_EVERY, STATIC_FROM, growth, waveTrack, SUMMONS, summons } from './waves.js';
 import { ViewModel } from './viewmodel.js';
 import { PlayerFigure } from './playermodel.js';
 import { loadArt } from './art.js';
@@ -52,6 +52,7 @@ import { GadgetView } from './gadgetview.js';
 import { Outfit, Bolts, dressHands } from './parts.js';
 import { Garden } from './garden.js';
 import { Snap } from './snap.js';
+import { Whistle, nearness } from './whistle.js';
 import { Overgrowth } from './overgrowth.js';
 import { Opening } from './opening.js';
 import { play, prepareSounds, wakeAudio, setVolume, setMusic, setMusicVolume } from './audio.js';
@@ -132,6 +133,7 @@ const battle = new Battle(scene, art.tiles, effects, {
   enter(next) { enterMap(next); placePlayer(); burning = 0; battle.arrive(next); },
   // The gardener, when you won't leave him alone.
   temper(level) { if (garden.inside && garden.mood() !== 'gone') garden.gardener.mind(level); },
+  whistle() { whistle.start(nearness(battle.wave)); },
   twist: () => snap.twist(),
   snapped(yours) { if (status === 'late') return; garden.held = true; garden.gardener.hush(); snap.start(yours); },
   // The rest is for the nightmare (see nightmare.js).
@@ -233,8 +235,9 @@ const arsenal = new Arsenal({
 const arsenalView = new ArsenalView(scene), nukeView = new NukeView(scene), loaded = []; // loaded: the weapons that were last filled up
 const wardrobe = [new Outfit(figure), new Outfit(portrait.figure), new Bolts(viewModel.guns)], dressArms = dressHands(viewModel.arms);
 /** Too far. Everything stops, he looks at you, and then he isn't there any more. */
+const whistle = new Whistle((pitch, long, loud) => play(`whistle${growth(battle.wave) > 0.35 ? 'Far' : ''}${long ? 'Long' : ''}`, loud, pitch));
 const snap = new Snap($, { play: (name) => play(name), done() { garden.settle(); garden.held = false; } });
-const garden = new Garden({ mood: () => (battle.grudge ? 'gone' : battle.made ? 'sorry' : battle.touchy ? 'touchy' : 'fine'), poked: () => battle.poke(),
+const garden = new Garden({ mood: () => (battle.grudge ? 'gone' : battle.made ? 'sorry' : battle.touchy ? 'touchy' : 'fine'), poked: () => battle.poke(), broken: () => battle.grudge && battle.wave >= STATIC_FROM,
    tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => lockMouse(), has: (kind) => progress.unlocked(kind), picked: () => coop.dress(), company: () => ({ style: closet.style, own: ownColour(), you: coop.running ? coop.you.id : 0, mates: coop.running ? crew.inGarden(coop.members, garden.been) : [] }), $ });
 const opening = new Opening(art.tiles, art.guns, play, (on) => battle.game.fade(on));
 /** Puts everything in `build` to work. Call it whenever the build changes. */
@@ -1789,6 +1792,7 @@ function advance(dt) {
   parryFlash = running ? Math.max(0, parryFlash - dt) : 0;
   time += dt;
   snap.step(dt);
+  if (snap.on || !battle.grudge) whistle.stop(); else whistle.step(dt);
   if (gardening) { garden.update(dt); if (!running) return; } // the fight stands still
   if (live) {
     leftover += dt;

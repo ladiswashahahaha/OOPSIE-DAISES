@@ -23,6 +23,13 @@ export function whiteNoise(ctx) {
 export const dirtCurve = (drive) => Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * drive) / Math.tanh(drive));
 
 const some = (from, to) => from + Math.random() * (to - from);
+/** Lips, not a machine: it slides up into the note, and there is air around it. An A; play() makes the others out of it. */
+function whistled(k, hold, attack = 0.018) {
+  k.tone(0, 'sine', 838, 880, 1, 0.1, { attack, hold, over: 0.05 });
+  k.tone(0, 'sine', 1690, 1762, 0.05, 0.07, { attack, hold, over: 0.05 });
+  k.hiss(0, 'bandpass', 900, 900, 0.5, 0.08, { q: 9, attack, hold });
+  k.hiss(0, 'highpass', 3200, 3200, 0.025, 0.05, { attack: 0.01, hold });
+}
 
 /** The layers. Every one starts at t (seconds) and takes a loudness and a length in seconds. */
 function layers(ctx, out, noise) {
@@ -325,6 +332,11 @@ export const RECIPES = {
   babbleLoud: sound(0.38, -12, (k) => { const f = some(190, 270), open = some(1.1, 1.7); k.voice(0, f, f * some(0.55, 0.8), 1.2, 0.09, { mouth: [520 * open, 1250 * open, 2900], shut: some(0.6, 1), rough: some(45, 90), attack: 0.012, hold: 0.1 }); k.growl(0, f / 3, f / 4, 0.8, 0.12, { cut: 1500, rough: 41, attack: 0.008, hold: 0.08 }); k.crack(0, 1, 0.02); }, { drive: 6.5, takes: 6, room: 0.32, wander: 0.05 }),
   // The gardener from Tel Aviv: small, warm and pleased with himself
   mutter: sound(0.2, -23, (k) => { const f = some(190, 280), open = some(0.85, 1.35); k.voice(0, f, f * some(0.85, 1.3), 0.9, 0.04, { mouth: [560 * open, 1500 * open, 2700], shut: some(0.75, 1.3), rough: some(18, 30), attack: 0.014, hold: some(0.025, 0.06) }); if (Math.random() < 0.3) k.crack(0, 0.3, 0.008); }, { drive: 2.2, takes: 12, room: 0.1, wander: 0.07 }),
+  // One note of his whistle (whistle.js): nearly clean, with breath in it. The Far ones are what is left of it across the map.
+  whistle: sound(0.42, -19, (k) => whistled(k, 0.1), { drive: 1.1, takes: 3, room: 0.22, wander: 0.004 }),
+  whistleLong: sound(0.85, -19, (k) => whistled(k, 0.3), { drive: 1.1, takes: 3, room: 0.22, wander: 0.004 }),
+  whistleFar: sound(0.5, -17, (k) => whistled(k, 0.1, 0.03), { drive: 1.1, takes: 3, room: 1.1, wander: 0.007 }),
+  whistleFarLong: sound(0.95, -17, (k) => whistled(k, 0.32, 0.03), { drive: 1.1, takes: 3, room: 1.1, wander: 0.007 }),
   // And the same one when he has stopped being pleased with anything. Then the light going, and the static he leaves in.
   roarLow: sound(0.9, -10, (k) => { k.voice(0, some(58, 66), 44, 1.3, 0.34, { mouth: [360, 840, 1900], shut: 0.6, rough: 27, attack: 0.02, hold: 0.16 }); k.thump(0, 78, 30, 2.2, 0.3); k.hiss(0, 'bandpass', 1800, 700, 0.8, 0.2); }, { drive: 5, takes: 3, room: 0.2 }),
   watercan: sound(0.24, -23, (k) => { k.hiss(0, 'bandpass', 2400, 1700, 0.9, 0.1, { q: 0.9, attack: 0.01, hold: 0.04 }); k.wet(0, 0.8, 0.09, 5); k.thump(0, 190, 90, 0.7, 0.06); }, { drive: 2.6, takes: 4, room: 0.08, wander: 0.07 }),

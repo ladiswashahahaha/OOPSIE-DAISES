@@ -384,7 +384,8 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 .item { position: relative; display: grid; grid-template-columns: 38% 1fr; gap: 8px; align-items: center; padding: 0 2px; text-align: left; } .item b { display: block; font-size: 18px; line-height: 1; margin-bottom: 3px; } .item small { display: block; font-size: 15px; line-height: 1.05; } .item .pips { position: absolute; left: 8px; bottom: 6px; }
 #gardenitems .explain { align-self: end; } #gardenitems .explain.empty { align-self: center; }
 #gardennote { position: absolute; left: 0; right: 0; bottom: 20px; text-align: center; color: var(--yolk); pointer-events: none; } #gardennote:not(:empty) { background: var(--ink); padding: 6px; z-index: 2; }
-/* the shutter */
+/* the shutter, and what comes instead of it on the gardener's route */
+#fuzz { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
 #shutter { position: absolute; inset: 0; transform: translateY(-101%); display: grid; place-items: center; background: linear-gradient(rgb(0 0 0 / .35), transparent 20%, transparent 80%, rgb(0 0 0 / .5)), repeating-linear-gradient(#5d7a4a 0 10px, #4a663a 10px 26px, #2c3f22 26px 30px); border-bottom: 16px solid; border-image: repeating-linear-gradient(-45deg, #f0b020 0 14px, #17131d 14px 28px) 16; }
 #shutter b { font: 400 clamp(30px, 6vw, 84px)/1 var(--titles); color: rgb(12 26 6 / .55); }
 @media (prefers-reduced-motion: reduce) { #gardengo:not(:disabled) { animation: none; } }

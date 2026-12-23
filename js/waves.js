@@ -6,6 +6,7 @@ export const SUMMONS = 'organs-for-feet'; // a map code. A run from the start on
 /** Is this what you type to wake him up? However you space it or shout it. */
 export const summons = (code) => String(code).trim().toLowerCase().replace(/[\s_-]+/g, '-') === SUMMONS;
 export const GRUDGE_WAVE = 30; // where the gardener is waiting, once you have made him angry. Until then no boss turns up at all
+export const STATIC_FROM = 15; // from here on you go in and out of The Garden through static on that route, not through the shutter
 /** Until then the maps get greener every wave: how overgrown this one is, from 0 to 1. */
 export const growth = (wave) => Math.max(0, Math.min(1, (wave - GARDEN_EVERY) / (GRUDGE_WAVE - GARDEN_EVERY)));
 export const HARD_BOSSES = ['toelicker', 'reaper']; // from HARD_FROM on they can too, and twice as often as each of the others
