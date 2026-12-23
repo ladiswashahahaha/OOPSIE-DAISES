@@ -107,11 +107,12 @@ export const gunners = {
     this.look(e, dt, player);
     e.around ??= Math.atan2(b.x - player.x, b.z - player.z); e.way ??= Math.random() < 0.5 ? -1 : 1;
     e.around += e.way * 0.35 * dt;
-    const out = e.sees ? HOVER.out : 5; // lost sight of you: come closer and look from above
+    const scared = this.scared(e, dt, player), away = e.act === 'bolt';
+    const out = away ? HOVER.out * 2.5 : e.sees ? HOVER.out : 5; // lost sight of you: come closer and look from above
     const goal = { x: player.x + Math.sin(e.around) * out, y: player.y + HOVER.above + (e.sees ? 0 : 5) + Math.sin(e.phase + e.clock * 1.7), z: player.z + Math.cos(e.around) * out };
     goal.y = Math.max(goal.y, this.nav.ground(b.x, b.z, player.y + 40) + 3, floor + 14);
     const dx = goal.x - b.x, dy = goal.y - b.y, dz = goal.z - b.z, far = Math.hypot(dx, dy, dz) || 1;
-    const pace = Math.min(e.speed, far * 1.2) * (e.act === 'burst' ? 0.35 : 1), ease = 1 - Math.exp(-2.6 * dt);
+    const pace = Math.min(e.speed, far * 1.2) * (e.act === 'burst' ? 0.35 : scared && !away ? 0.1 : 1), ease = 1 - Math.exp(-2.6 * dt);
     b.vx += ((dx / far) * pace - b.vx) * ease; b.vy += ((dy / far) * pace - b.vy) * ease; b.vz += ((dz / far) * pace - b.vz) * ease;
     const speed = Math.hypot(b.vx, b.vy, b.vz);
     if (speed > 0.01) {
@@ -123,7 +124,8 @@ export const gunners = {
       }
     }
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-    this.floaty(e, dt, player, flat(b, player));
+    if (!scared) this.floaty(e, dt, player, flat(b, player));
+    else if (away) this.face(e, Math.atan2(b.x - player.x, b.z - player.z), dt);
     e.stuck = e.sees ? 0 : e.stuck + dt;
     if (e.stuck > 7) { e.stuck = 0; this.api.relocate(e); }
   },
