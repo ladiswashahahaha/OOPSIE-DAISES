@@ -48,6 +48,7 @@ JavaScript modules in files opened that way.
 | `js/hunger.js`, `js/hungerbody.js`, `js/hungermodel.js`, `js/larder.js` | The Hunger, the secret boss behind the map code in `js/waves.js`: the fight, its body, how it moves, and its arena |
 | `js/grudge.js`, `js/grudgemodel.js`, `js/fury.js`, `js/wrongface.js`, `js/allotment.js` | The gardener as a secret boss on wave 30: both parts of the fight, the sunset in between, what he looks like when he is angry, and his garden |
 | `js/snap.js` | The black screen with the eyes and the static |
+| `js/whistle.js` | The gardener's tune: the notes, and when you hear it out in the waves once he has gone |
 | `js/overgrowth.js` | The plants that take over the maps, a bit more every wave |
 | `js/upgrades.js` | The Garden: every upgrade, what each level does, and what is on offer after a wave |
 | `js/tricks.js` | Upgrades that change how you play: second growths, coins, the cloud, the fire trail and the conditional bonuses |

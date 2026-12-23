@@ -8,7 +8,7 @@ export const LOST = { still: 0, eyes: 0.9, words: Infinity, each: 1, noise: 10.9
 /** You thought you had won. Static first, then the eyes, and hardly time to read it. Then you are back in there: grudge.js knows how long this takes. */
 export const TWIST = { first: 0.36, still: 0, eyes: 0.5, words: 0.95, each: 0.34, noise: 2.5, over: 2.86, loud: true };
 export const SAYS = { twist: 'ITS NOT OVER', yours: 'you know what you did', theirs: 'one of you knows what they did' };
-const GRAIN = 9; // pictures of static a second. Few and never bright, so it isn't a flash
+export const GRAIN = 9; // pictures of static a second. Few and never bright, so it isn't a flash
 
 /** What he has said of it after this many seconds. */
 export const spoken = (line, t, plan = SNAP) => (t < plan.words ? '' : line.split(' ').slice(0, Math.max(0, Math.floor((t - plan.words) / plan.each) + 1)).join(' '));
@@ -63,9 +63,11 @@ export class Snap {
       if (open === 1) { g.fillStyle = '#e8e6ea'; g.fillRect(x - Math.round(r * 0.2), y - Math.round(r * 0.22), 2, 2); }
     }
   }
-  grain() {
-    const { g } = this, picture = g.createImageData(W, H), d = new Uint32Array(picture.data.buffer);
-    for (let y = 0; y < H; y++) { const band = Math.random() < 0.12 ? 34 : 0; for (let x = 0; x < W; x += 2) { const v = Math.floor(Math.random() * 96) + band; d[y * W + x] = d[y * W + x + 1] = 0xff000000 | (v << 16) | (v << 8) | v; } }
-    g.putImageData(picture, 0, 0);
-  }
+  grain() { grain(this.g); }
+}
+/** One picture of static. Dark and without contrast, so it never flashes. bands: with stripes through it. */
+export function grain(g, bands = 0.12) {
+  const picture = g.createImageData(W, H), d = new Uint32Array(picture.data.buffer);
+  for (let y = 0; y < H; y++) { const band = Math.random() < bands ? 34 : 0; for (let x = 0; x < W; x += 2) { const v = Math.floor(Math.random() * 96) + band; d[y * W + x] = d[y * W + x + 1] = 0xff000000 | (v << 16) | (v << 8) | v; } }
+  g.putImageData(picture, 0, 0);
 }
