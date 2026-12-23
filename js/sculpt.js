@@ -63,11 +63,11 @@ function paint() {
 /**
  * The paint for one figure. Set userData.flash (0 to 1) to make it light up when hit.
  * clear: parts closer to your eyes than this many metres dissolve, so nobody can blind you.
- * lava: cracked open, with light coming out. crack: its colour. burnt: how black that turns the rest. whole: how much of it never cracked.
+ * lava: cracked open, with light coming out. crack: its colour. burnt: how black that turns the rest. whole: how much of it never cracked. lit: how well it can be seen in the dark.
  */
-export function skin({ lava = false, rim = '#6a5a90', clear = 1, crack = '#ff7e24', burnt = 1, whole = 0 } = {}) {
+export function skin({ lava = false, rim = '#6a5a90', clear = 1, crack = '#ff7e24', burnt = 1, whole = 0, lit = 0 } = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const own = { paint: { value: paint() }, flash: { value: 0 }, lava: { value: +lava }, rim: { value: new THREE.Color(lava && rim === '#6a5a90' ? '#7a1804' : rim) }, crack: { value: new THREE.Color(crack) }, pulse: { value: 1 }, solid: { value: 1 }, bleach: { value: 0 }, burnt: { value: burnt }, whole: { value: whole }, clear: { value: clear } };
+  const own = { paint: { value: paint() }, flash: { value: 0 }, lava: { value: +lava }, rim: { value: new THREE.Color(lava && rim === '#6a5a90' ? '#7a1804' : rim) }, crack: { value: new THREE.Color(crack) }, pulse: { value: 1 }, solid: { value: 1 }, bleach: { value: 0 }, burnt: { value: burnt }, whole: { value: whole }, clear: { value: clear }, lit: { value: lit } };
   m.userData = { flash: own.flash, pulse: own.pulse, solid: own.solid, bleach: own.bleach }; // solid: 1 is all there, near 0 almost see-through
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
@@ -75,7 +75,7 @@ export function skin({ lava = false, rim = '#6a5a90', clear = 1, crack = '#ff7e2
       .replace('#include <common>', '#include <common>\nattribute vec2 px; attribute vec4 cell; attribute float glow; varying vec2 vPx; varying vec4 vCell; varying float vGlow;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPx = px; vCell = cell; vGlow = glow;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D paint; uniform float flash, lava, pulse, solid, clear, burnt, whole, bleach; uniform vec3 rim, crack; varying vec2 vPx; varying vec4 vCell; varying float vGlow; float cracked;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D paint; uniform float flash, lava, pulse, solid, clear, burnt, whole, bleach, lit; uniform vec3 rim, crack; varying vec2 vPx; varying vec4 vCell; varying float vGlow; float cracked;')
       .replace('#include <color_fragment>', `
         if (vViewPosition.z < clear) { // a checkerboard of holes, denser the closer it is
           vec2 q = mod(gl_FragCoord.xy, 2.);
@@ -96,7 +96,7 @@ export function skin({ lava = false, rim = '#6a5a90', clear = 1, crack = '#ff7e2
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.4, .26, .26) + vec3(.012, .004, .004), lava * burnt * step(vGlow, .01));`)
       .replace('#include <emissivemap_fragment>', `
         float facing = 1. - abs(dot(normal, normalize(vViewPosition)));
-        totalEmissiveRadiance += rim * facing * facing * facing * .5;
+        totalEmissiveRadiance += rim * facing * facing * facing * .5 + diffuseColor.rgb * lit;
         totalEmissiveRadiance += mix(mix(vColor.rgb, crack, lava), vec3(.27, .8, 1.), bleach) * vGlow * pulse * (.8 + .3 * worn);
         totalEmissiveRadiance += crack * cracked * 1.1 + vec3(flash);`);
   };
