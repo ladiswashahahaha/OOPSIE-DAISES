@@ -105,7 +105,7 @@ h1 .loose { transform-origin: 14% 12%; transform: rotate(24deg); animation: loos
 #armsracks b { margin-top: auto; font-size: 22px; line-height: 1; } #armsracks p { min-height: 80px; margin-top: 4px; font-size: 17px; line-height: 1.12; color: var(--quiet); }
 #armsfoot { display: flex; align-items: center; gap: 6px; margin-top: 10px; } #armsfoot button { font-size: 23px; font-weight: 700; } #armsnote { flex: 1; padding: 0 12px; text-align: right; color: var(--yolk); }
 #armsfoot #armsgo { min-width: 230px; font: 400 30px/1.15 var(--titles); } [data-kind="boss"] #armsgo:not(:hover) { --key: url("assets/ui-key-red.png"); color: var(--text); }
-.doors { display: flex; gap: 6px; margin-top: 8px; font: 700 19px/1.2 var(--menu); } #modes .doors button { flex: 1; padding: 1px 4px; text-align: center; white-space: nowrap; }
+#modes:has(.doors) #poster { display: none; } .doors { display: flex; gap: 6px; margin-top: 8px; font: 700 19px/1.2 var(--menu); } #modes .doors button { flex: 1; padding: 1px 4px; text-align: center; white-space: nowrap; }
 
 /* Sliders: a bar of blocks with a daisy to drag. --at (0 to 1) is set by main.js. */
 .slider { display: grid; grid-template-columns: 1fr auto; align-items: end; margin-bottom: 9px; }

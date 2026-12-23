@@ -697,7 +697,7 @@ function fightEnd(won) {
   const kind = battle.duel, { name } = ENTRIES.find((e) => e.kind === kind), host = coop.role !== 'guest';
   if (!won) stared();
   leaveRun(won ? `${coop.role ? 'Together you' : 'You'} beat ${name}` : `${name} won`,
-    kind === 'oopsie' ? (won ? 'It gets to rest now. Until you wake it up again.' : 'It says you can try again whenever you like.') : won ? `Beaten ${progress.counts[kind]} times now. It is already asking for a rematch.` : 'You lose nothing. Except this one.',
+    kind === 'oopsie' ? (won ? 'It gets to rest now. Until you wake it up again.' : 'It says you can try again whenever you like.') : won ? `Beaten ${progress.counts[kind] === 1 ? 'once' : `${progress.counts[kind]} times`} now. It is already asking for a rematch.` : 'You lose nothing. Except this one.',
     [...(host ? [['Fight again', () => again()], ['Weapons', () => prepare(kind)]] : []), ['The Index', () => tabs.open('index')]]);
 }
 /** doors: buttons under the text, as [name, what it does]. */
