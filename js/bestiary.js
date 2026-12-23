@@ -203,6 +203,7 @@ export class Bestiary {
     this.stages = {};
     this.night = new THREE.MeshBasicMaterial({ color: '#050308' });
     this.drawn = ''; this.chosen = ENTRIES[0]; this.cards = null;
+    this.last = { boss: ENTRIES.find((e) => e.boss) }; // the page you had open on each rack
   }
   stage(entry) {
     if (this.stages[entry.kind]) return this.stages[entry.kind];
@@ -225,20 +226,29 @@ export class Bestiary {
   }
   picture(entry, canvas, dt, time, turn) {
     const s = this.stage(entry), open = this.progress.unlocked(entry.kind);
-    const [x, y, z] = entry.eye, [lx, ly, lz] = entry.look, c = Math.cos(turn), n = Math.sin(turn);
+    const [lx, ly, lz] = entry.look, near = dt || entry.boss ? 1 : 0.68, drop = dt || entry.boss ? 0 : 0.22; // the small pictures of enemies are closer, and the tape goes under their feet
+    const [x, y, z] = entry.eye.map((v, i) => entry.look[i] + (v - entry.look[i]) * near), c = Math.cos(turn), n = Math.sin(turn);
     s.camera.position.set(lx + (x - lx) * c + (z - lz) * n, y, lz + (z - lz) * c - (x - lx) * n);
-    s.camera.lookAt(lx, ly, lz);
+    s.camera.position.y -= drop; s.camera.lookAt(lx, ly - drop, lz);
     s.scene.background = new THREE.Color(open ? '#2a0b12' : '#3a3648');
     s.scene.overrideMaterial = open ? null : this.night;
     s.update(dt, time);
     this.draw(s.scene, s.camera, canvas);
   }
+  get rack() { return this.chosen.boss ? 'boss' : 'enemy'; }
   label(entry) { return this.progress.unlocked(entry.kind) ? entry.name : '???'; }
 
   makeCards() {
+    this.racks = [['enemy', 'Enemies'], ['boss', 'Bosses']].map(([rack, name]) => {
+      const b = document.createElement('button');
+      b.append(name, document.createElement('small'));
+      b.addEventListener('click', () => { if (rack === this.rack) return; this.last[this.rack] = this.chosen; this.chosen = this.last[rack] ?? ENTRIES[0]; this.fill(); });
+      this.$('indexracks').append(b);
+      return { b, rack };
+    });
     this.cards = ENTRIES.map((entry) => {
       const card = document.createElement('button'), canvas = document.createElement('canvas');
-      canvas.dataset.w = 130; canvas.dataset.h = 46;
+      canvas.dataset.w = 130; canvas.dataset.h = entry.boss ? 80 : 46;
       card.append(canvas, document.createElement('b'), document.createElement('small'));
       card.addEventListener('click', () => { this.chosen = entry; this.fill(); });
       const cell = document.createElement('div');
@@ -256,6 +266,12 @@ export class Bestiary {
   fill() {
     if (!this.cards) this.makeCards();
     const { progress, $ } = this;
+    for (const { b, rack } of this.racks) {
+      const list = ENTRIES.filter((e) => !!e.boss === (rack === 'boss')), known = list.filter((e) => progress.unlocked(e.kind));
+      b.setAttribute('aria-pressed', rack === this.rack);
+      b.lastElementChild.textContent = `${known.length}/${list.filter((e) => !e.secret || known.includes(e)).length}`; // doesn't give away that there are secret ones
+      $(`${rack}cards`).hidden = rack !== this.rack;
+    }
     ENTRIES.forEach((entry, i) => {
       const card = this.cards[i], open = progress.unlocked(entry.kind), [, name, note] = card.children;
       card.classList.toggle('locked', !open);
@@ -272,6 +288,7 @@ export class Bestiary {
     });
     const entry = this.chosen, open = progress.unlocked(entry.kind), left = progress.goals[entry.kind] - progress.counts[entry.kind];
     $('entry').dataset.kind = entry.boss ? 'boss' : 'enemy';
+    $('entrypicture').dataset.h = entry.boss ? 72 : 84;
     $('entryname').textContent = this.label(entry);
     $('entryline').textContent = open ? entry.line : entry.tease;
     const facts = [['First seen', entry.secret ? entry.seen : entry.boss ? (HARD_BOSSES.includes(entry.kind) ? `Boss waves, from wave ${HARD_FROM}` : 'Any boss wave') : entry.seen ? `Wave ${entry.seen}` : 'With the Reaper']];

@@ -13,7 +13,7 @@ const AREAS = { body: 'gardenbody', weapon: 'gardenguns', equipment: 'gardenitem
 const RED = new THREE.Color('#ff2010');
 const PICKS = 3; // body, weapon and equipment; swapping a weapon is up to you
 // How far down the window each name sits.
-const ROWS = { head: 0.12, shoulders: 0.12, torso: 0.33, back: 0.28, arms: 0.54, legs: 0.44, feet: 0.66, compost: 0.12 };
+const ROWS = { head: 0.1, shoulders: 0.1, torso: 0.26, back: 0.26, arms: 0.42, legs: 0.42, feet: 0.58, compost: 0.1 };
 const byId = { ...Object.fromEntries(ALL.map((u) => [u.id, u])), ...weapon };
 const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -76,7 +76,7 @@ export class Garden {
     this.been.clear();
     this.build = build; this.offers = { ...offer(build), swap: offerWeapons(build, Math.random, this.has) }; this.gift(); this.picked = 0; this.chosen = null; this.done = {};
     $('garden').hidden = false; $('gardenmain').hidden = true;
-    $('gardenwave').textContent = `${typeof wave === 'string' ? wave : `Wave ${wave} survived`}. Pick a body part, a weapon mod and an item. New weapons are optional.`;
+    $('gardenwave').textContent = `${typeof wave === 'string' ? wave : `Wave ${wave} survived`}. Pick a body part, a mod and an item. New weapons are optional.`;
     $('gardennote').textContent = '';
     const { you, style, own } = this.company();
     this.rack.paint(style.gun);
@@ -332,7 +332,7 @@ export class Garden {
     });
     const busy = !!garage.job, spots = Object.entries(this.buttons.body).map(([id, b]) => ({ b, ...garage.marker(id) }));
     // Names go to the side their part is on, spread out so they never sit on top of each other.
-    const middle = box.left + box.width / 2, reach = Math.min(box.width * 0.29, box.height * 0.6), order = Object.keys(this.buttons.body);
+    const middle = box.left + box.width / 2, reach = Math.min(box.width * 0.275, box.height * 0.6), order = Object.keys(this.buttons.body);
     spots.forEach((s, i) => {
       const side = ['head', 'torso', 'arms', 'feet', 'compost'].includes(order[i]) ? 1 : -1, x = s.x * innerWidth, y = s.y * innerHeight;
       // With friends beside you the names move all the way out, so you can see who is standing there.

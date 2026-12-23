@@ -88,8 +88,8 @@ export class Sway {
 /** The picture on the waves button: everything that is coming for you, black against the old red sun. */
 export class Poster {
   constructor() {
-    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
-    this.camera.position.set(0, 0.7, 8.4); this.camera.lookAt(0, 1.3, 0);
+    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(20, 1, 0.1, 60);
+    this.camera.position.set(0, 0.7, 10.5); this.camera.lookAt(0, 1.25, 0);
     this.scene.background = sunset();
     this.scene.overrideMaterial = new THREE.MeshBasicMaterial({ color: '#12080f' });
     this.crowd = [['zoomy', -1.2, 2.6], ['shieldy', 1.5, 1.4], ['shooty', -2.7, 1], ['explody', 0.35, 2.9], ['spinny', 3.4, 0.4], ['splitty', -4.3, -0.4], ['zoomy', 2.9, 2.9], ['shooty', 0.1, -1.6], ['zoomy', -3.7, 2.6], ['explody', 4.6, 1.6]].map(([kind, x, z], i) => {
@@ -107,10 +107,10 @@ export class Poster {
   }
 }
 function sunset() {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), w = c.width = 172, h = c.height = 90;
-  ['#5a1230', '#7d1a30', '#a8272c', '#cf4022', '#ee6a1c', '#ffa02a'].forEach((colour, i) => { g.fillStyle = colour; g.fillRect(0, i * 13, w, h); });
+  const c = document.createElement('canvas'), g = c.getContext('2d'), w = c.width = 172, h = c.height = 45;
+  ['#5a1230', '#7d1a30', '#a8272c', '#cf4022', '#ee6a1c', '#ffa02a'].forEach((colour, i) => { g.fillStyle = colour; g.fillRect(0, i * 5, w, h); });
   g.fillStyle = '#ffd23f';
-  for (let y = -34; y <= 34; y++) { const half = Math.floor(Math.sqrt(34 * 34 - y * y)); g.fillRect(104 - half, 44 + y, half * 2, 1); }
+  for (let y = -19; y <= 19; y++) { const half = Math.floor(Math.sqrt(19 * 19 - y * y)); g.fillRect(104 - half, 25 + y, half * 2, 1); }
   const t = new THREE.CanvasTexture(c);
   t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
   return t;

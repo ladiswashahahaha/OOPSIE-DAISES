@@ -67,7 +67,7 @@ export class Controls {
       const none = !this.binds[a.id].some(Boolean);
       this.slots[a.id].forEach((b, slot) => {
         const code = this.binds[a.id][slot], waiting = this.waiting?.id === a.id && this.waiting.slot === slot;
-        b.textContent = waiting ? 'Press a key' : code ? this.name(code) : none && !slot ? 'Not set' : '+';
+        b.textContent = waiting ? 'Press…' : code ? this.name(code) : none && !slot ? 'Not set' : '+';
         b.className = waiting ? 'waiting' : code ? '' : none && !slot ? 'missing' : 'empty';
         b.setAttribute('aria-label', `${a.name}, ${slot ? 'second' : 'first'} key: ${waiting ? 'press a key' : code ? this.name(code) : 'not set'}`);
       });
