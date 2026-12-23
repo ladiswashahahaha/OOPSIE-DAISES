@@ -90,7 +90,7 @@ for (const [name, Fight, arena] of KINDS) {
       const before = f.log.hurt; f.go(12); assert.equal(f.log.hurt, before, 'a dead boss hurts nobody');
       assert.equal(f.log.done, 1); assert.equal(f.boss.state, 'gone');
     }
-    const all = { [Toelicker.name]: ['sniff', 'hungry', 'starving', 'lick', 'sweep', 'gulp', 'spit', 'nails', 'flop', 'breath'], [Sole.name]: ['hop', 'drops', 'stomp', 'kick', 'piggy', 'twirl', 'prints'], [Reaper.name]: ['glide', 'overtime', 'serious', 'reap', 'drop', 'toss', 'point', 'souls', 'rites', 'deadline', 'raise'] }[Fight.name];
+    const all = { [Toelicker.name]: ['sniff', 'hungry', 'starving', 'lick', 'sweep', 'gulp', 'spit', 'nails', 'flop', 'breath'], [Sole.name]: ['hop', 'drops', 'stomp', 'kick', 'piggy', 'twirl', 'prints'], [Reaper.name]: ['glide', 'overtime', 'serious', 'reap', 'drop', 'toss', 'point', 'souls', 'rites', 'deadline', 'raise', 'dark'] }[Fight.name];
     assert.deepEqual(all.filter((s) => !states.has(s)), []);
   });
   test(`${name}: tougher every time it comes back`, () => {

@@ -38,13 +38,15 @@ function farIslands() {
 export function createBackdrop(scene, tiles) {
   scene.fog = new THREE.Fog(HAZE, 70, 420);
   const light = { haze: { value: new THREE.Color() }, middle: { value: new THREE.Color() }, sunTop: { value: new THREE.Color() }, sunLow: { value: new THREE.Color() }, glow: { value: new THREE.Color() } };
+  const dim = { value: 1 };
+  let gloom = 0, mood = MOODS.lava;
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(700, 32, 24),
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: light,
+      uniforms: { ...light, dim },
       vertexShader: 'varying vec3 dir; void main(){ dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform vec3 haze, middle, sunTop, sunLow, glow; varying vec3 dir;
+      fragmentShader: `uniform float dim; uniform vec3 haze, middle, sunTop, sunLow, glow; varying vec3 dir;
         float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         void main(){
           vec3 d = normalize(dir);
@@ -62,7 +64,7 @@ export function createBackdrop(scene, tiles) {
           }
           vec2 cell = floor(vec2(atan(d.z, d.x) * 90., d.y * 110.));
           if (h > .15 && l > .2 && hash(cell) > .9965) c += vec3(.55, .45, .6) * smoothstep(.15, .5, h);
-          gl_FragColor = vec4(c, 1.);
+          gl_FragColor = vec4(c * dim, 1.);
         }`,
     }),
   );
@@ -133,11 +135,19 @@ export function createBackdrop(scene, tiles) {
     sky, sun,
     /** kind: a name from MOODS. Changes the light and the sky along with it. */
     setSea(y, kind = 'lava') {
-      const mood = MOODS[kind];
+      mood = MOODS[kind]; gloom = -1; this.setGloom(0);
       sea.position.y = y;
-      sea.material.map = seas[kind]; sea.material.color.set(mood.sea ?? '#ffffff'); windows.color.set(mood.lamps ?? '#ffa040');
+      sea.material.map = seas[kind];
       for (const name of Object.keys(light)) light[name].value.set(mood[name]);
-      scene.fog.color.set(mood.haze); ambient.groundColor.set(mood.below); sun.color.set(mood.sun); drift.colour.value.set(mood.ember);
+      ambient.groundColor.set(mood.below); sun.color.set(mood.sun); drift.colour.value.set(mood.ember);
+    },
+    /** The dark closing in: from 0, as it always is, to 1, where you can't see your own feet. What glows by itself still does. */
+    setGloom(k) {
+      if (k === gloom) return;
+      gloom = k; const left = 1 - k;
+      ambient.intensity = 2.5 * (0.05 + 0.95 * left * left); sun.intensity = 5.2 * (0.03 + 0.97 * left); dim.value = 0.015 + 0.985 * left;
+      scene.fog.near = 70 * left * left + 5; scene.fog.far = 420 * left * left + 46; scene.fog.color.set(mood.haze).multiplyScalar(dim.value);
+      sea.material.color.set(mood.sea ?? '#ffffff').multiplyScalar(dim.value); windows.color.set(mood.lamps ?? '#ffa040').multiplyScalar(dim.value);
     },
     update(time, eye) {
       drift.time.value = time; drift.eye.value.copy(eye);
@@ -157,7 +167,7 @@ export function buildArena(map, tiles) {
     let material = glowAmber;
     if (tile !== 'glow') { material = keep(tiles[tile].clone()); material.vertexColors = true; if (dead && tile === 'lava') material.color.set('#3a3946'); }
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.castShadow = tile !== 'lava' && tile !== 'glow'; mesh.receiveShadow = true;
+    mesh.castShadow = tile !== 'lava' && tile !== 'glow' && !(map.sea === 'belly' && tile === 'flesh'); // that one is a roof too, and it would be night mesh.receiveShadow = true;
     group.add(mesh);
   }
   const m = new THREE.Matrix4();

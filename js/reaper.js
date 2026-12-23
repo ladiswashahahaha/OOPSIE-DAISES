@@ -16,6 +16,8 @@ const GLIDE = [10, 13, 14];          // metres a second
 export const SCYTHE = { back: 0.42, lash: 0.16, every: 0.82, reach: 11, wide: 1.25, low: 0.95, high: 1.3, parry: 0.13 }; // jump the low ones, slide under the high ones
 export const FINGER = { aim: 0.6, lock: 0.24, live: 0.14, width: 0.75, reach: 90 };
 export const LINE = { speed: 15, gap: 7, thick: 0.8, tall: 26, from: 40 }; // a deadline: a wall of light with one way through
+const DIM = [0.25, 0.42, 0.6];         // how dark it gets in each part of the fight
+export const DARK = { out: 1.7, back: 0.42, near: 8 }; // lights out: how long you stand in the dark, how long you have once he is there, and how far behind you that is
 const THROW = { wind: 0.7, speed: 27, past: 11, r: 2, every: 0.55 };
 const DEAD = { crowd: 3, chance: 0.08, health: 0.1, power: 0.65, wait: 9 }; // who he raises. chance: that it is a whole boss, at most once a fight
 const LATE = { landlord: [Landlord, 'THE LATE LANDLORD'], overseer: [Overseer, 'THE LATE OVERSEER'] };
@@ -26,7 +28,7 @@ export class Reaper extends Ordeal {
   constructor(level, map, nav, api, player) {
     super(level, map, nav, api, HEALTH);
     this.power *= MIGHT;
-    this.x = 0; this.y = 0; this.z = 0; this.size = 1; this.face = 0; this.lean = 0; 
+    this.x = 0; this.y = 0; this.z = 0; this.size = 1; this.face = 0; this.lean = 0; this.neck = 0; this.beatWait = 0;
     const from = map?.spawns?.length ? markFor(map, this) : player; this.home = Math.atan2(from.x, from.z); this.yaw = this.home + Math.PI; // he has his back to you
     this.beams = [0, 1].map(() => ({ on: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, length: 0, t: 0 }));
     this.raised = null; this.woke = false; this.rest = 0; // a boss he dug up: { kind, body }
@@ -58,14 +60,24 @@ export class Reaper extends Ordeal {
   }
   walk(player, dt, much = 1) { this.go(player, GLIDE[this.stage] * this.tempoBase * much, dt, 5.5 * this.size); }
 
+  /** How dark it is, from 0 to 1. Every computer works this out for itself. */
+  get gloom() {
+    if (!this.alive) return Math.max(0, 0.5 - this.clock * 0.1);
+    if (this.state === 'dark') return this.clock < DARK.out ? mix(DIM[this.stage], 1, ease(clamp(this.clock / 0.45, 0, 1))) : mix(1, DIM[this.stage], clamp((this.clock - DARK.out) / DARK.back, 0, 1));
+    return DIM[this.stage];
+  }
+
   // ---------- Coming and going ----------
-  /** He is reading a gravestone, with his back to you. He heard you. He checks his list first. */
+  /** He stands at a grave with his back to you. He heard you. */
   intro(dt) {
     const c = this.clock;
-    this.yaw = this.home + Math.PI * (1 - ease(clamp((c - 2.3) / 1.1, 0, 1)));
-    if (this.at(0, 2.3)) this.api.sound('glint', this);
-    if (this.at(1, 3.7)) { this.api.sound('charge', this); this.face = 1; }
-    if (this.at(2, 5.6)) { this.api.sound('gong'); this.face = 2; }
+    // His head comes all the way round, crack by crack. Only then the rest of him.
+    const body = ease(clamp((c - 4) / 0.5, 0, 1)), cracks = [2.1, 2.4, 2.7].filter((t) => c > t).length;
+    this.yaw = this.home + Math.PI * (1 - body); this.neck = Math.PI * (cracks / 3) * (1 - body);
+    if (this.at(0, 0.5)) this.api.sound('whispers');
+    for (const [n, t] of [[1, 2.1], [2, 2.4], [3, 2.7]]) if (this.at(n, t)) this.api.sound('bonecrack', this);
+    if (this.at(4, 3.1)) { this.api.sound('heartbeat'); this.face = 1; }
+    if (this.at(5, 5.6)) { this.api.sound('wail'); this.face = 2; }
     this.lean = 0.35 * ease(clamp((c - 4.4) / 0.9, 0, 1)) * (1 - ease(clamp((c - 6.4) / 0.5, 0, 1)));
     if (c > 5.6) this.api.shake(0.4);
     if (c > 7) { this.lean = 0; this.enter('glide'); }
@@ -79,7 +91,7 @@ export class Reaper extends Ordeal {
     if (this.turns(this.stage ? 'serious' : 'overtime')) return;
     const d = flat(this, player);
     if (d > 26 && this.lastMove !== 'drop') { this.lastMove = 'drop'; this.enter('drop'); return; } // nobody outruns him
-    this.choose([...(d < 15 ? ['reap', 'reap'] : ['point', 'toss']), 'reap', 'drop', 'toss', 'point', 'souls', 'rites', ...(this.lines.length ? [] : ['deadline', 'deadline']), ...(this.rest <= 0 && this.api.minionsLeft() < 2 ? ['raise', 'raise', 'raise'] : [])]);
+    this.choose([...(d < 15 ? ['reap', 'reap'] : ['point', 'toss']), 'reap', 'drop', 'toss', 'point', 'souls', 'rites', ...(this.lines.length || this.bolts.length || this.raised ? [] : ['dark', 'dark']), ...(this.lines.length ? [] : ['deadline', 'deadline']), ...(this.rest <= 0 && this.api.minionsLeft() < 2 ? ['raise', 'raise', 'raise'] : [])]);
   }
   grow(k) { this.size = mix(SIZES[this.stage - 1], SIZES[this.stage], ease(clamp(k, 0, 1))); }
   /** He was supposed to be home an hour ago. */
@@ -90,7 +102,7 @@ export class Reaper extends Ordeal {
   }
   /** The hood comes off. */
   serious(dt, player) {
-    if (this.at(0, 0)) { this.wipe(); this.api.sound('shriek'); this.api.announce('DEAD SERIOUS'); this.face = 2; }
+    if (this.at(0, 0)) { this.wipe(); this.api.announce('DEAD SERIOUS'); this.api.sound('wail'); this.face = 2; }
     this.turn(player, dt, 4); this.api.shake(0.6); this.grow((this.clock - 0.4) / 1.1);
     if (this.at(1, 1.5)) { this.api.sound('slam'); for (const v of [20, 12]) this.ripple(this, v, 14, 50, 4); }
     if (this.clock > 2) { this.size = SIZES[2]; this.quick = 1.2; this.lastMove = 'deadline'; this.enter('deadline'); }
@@ -147,6 +159,20 @@ export class Reaper extends Ordeal {
     if (t < whole) return;
     this.jump = null;
     if (++this.sent > this.stage) this.enter('glide');
+  }
+  /** Every light goes out and so does he. You hear your own heart. Then he is right behind you. */
+  dark(dt, player) {
+    if (this.at(0, 0)) { this.api.sound('whispers'); this.api.announce('LIGHTS OUT'); this.behind = null; }
+    if (this.at(1, 0.4)) this.hidden = true;
+    for (const [n, t] of [[2, 0.55], [3, 0.95], [4, 1.25], [5, 1.48]]) if (this.at(n, t)) this.api.sound('heartbeat');
+    if (this.clock < DARK.out) { if (!this.hidden) this.turn(player, dt, 5); return; }
+    if (!this.behind) { // on the other side of you from where he was
+      const dx = player.x - this.x, dz = player.z - this.z, l = Math.hypot(dx, dz) || 1, spots = [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, Math.PI].map((a) => { const s = Math.sin(a), c = Math.cos(a), far = DARK.near * this.size; return { x: player.x + ((dx * c + dz * s) / l) * far, z: player.z + ((dz * c - dx * s) / l) * far }; });
+      this.behind = spots.find((p) => Math.abs(p.x) < EDGE && Math.abs(p.z) < EDGE) ?? spots.at(-1);
+      Object.assign(this, { x: clamp(this.behind.x, -EDGE, EDGE), z: clamp(this.behind.z, -EDGE, EDGE), hidden: false, face: 2 }); this.yaw = Math.atan2(player.x - this.x, player.z - this.z);
+      this.api.sound('breathing', this); this.api.sound('bonecrack', this);
+    }
+    if (this.clock > DARK.out + DARK.back) { this.lastMove = 'reap'; this.enter('reap'); }
   }
   /** He throws it, and it comes back. Two of them once he is working late, three when he is serious. */
   toss(dt, player) {
@@ -273,7 +299,7 @@ export class Reaper extends Ordeal {
     return body;
   }
   dies() {
-    super.dies(); this.api.dismiss();
+    this.hidden = false; super.dies(); this.api.dismiss();
     if (this.raised) { this.api.pop(this.raised.body.centre(), 6); this.raised = null; }
   }
   dying(dt) {
@@ -287,7 +313,12 @@ export class Reaper extends Ordeal {
   // ---------- What hits this player ----------
   /** How far each finger points. */
   measure() { for (const b of this.beams) b.length = b.on ? raycast(this.map.solids, b, { x: b.dx, y: b.dy, z: b.dz }, FINGER.reach)?.t ?? FINGER.reach : 0; }
-  carry(dt, player) { super.carry(dt, player); this.measure(); this.raised?.body.carry(dt, player); }
+  carry(dt, player) {
+    // The closer he is, the faster your heart goes. Only you hear yours.
+    this.beatWait -= dt;
+    const d = flat(this, player);
+    if (this.alive && !this.hidden && this.state !== 'intro' && d < 20 && this.beatWait <= 0) { this.beatWait = mix(0.5, 1.15, d / 20); this.api.sound('heartbeat', { x: player.x + d * 0.8, y: player.y, z: player.z }); }
+    super.carry(dt, player); this.measure(); this.raised?.body.carry(dt, player); }
   harm(dt, player, footing) {
     super.harm(dt, player, footing); this.raised?.body.harm(dt, player, footing);
     this.touchWait -= dt; this.lashWait = (this.lashWait ?? 0) - dt; this.gunWait = (this.gunWait ?? 0) - dt; this.bladeWait = (this.bladeWait ?? 0) - dt; this.lineWait = (this.lineWait ?? 0) - dt;
@@ -330,8 +361,8 @@ export class Reaper extends Ordeal {
   }
   // ---------- For players on other computers ----------
   pack() {
-    const { state, clock, stage, sent = 0, x, y, z, yaw, hidden = false, size, face, lean, lash, high, enraged, health, maxHealth } = this;
-    return { raised: this.raised && { kind: this.raised.kind, now: this.raised.body.pack() }, state, clock, stage, sent, x, y, z, yaw, hidden: !!hidden, size, face, lean, lash, high, enraged, health, maxHealth, hot: this.flash > 0, beams: this.beams.map((b) => ({ on: b.on, x: b.x, y: b.y, z: b.z, dx: b.dx, dy: b.dy, dz: b.dz })), lines: this.lines.map((l) => ({ ...l })), blades: this.blades.map((b) => ({ x: b.x, y: b.y, z: b.z, out: b.out })) };
+    const { state, clock, stage, sent = 0, x, y, z, yaw, hidden = false, size, face, lean, neck, lash, high, enraged, health, maxHealth } = this;
+    return { raised: this.raised && { kind: this.raised.kind, now: this.raised.body.pack() }, state, clock, stage, sent, x, y, z, yaw, hidden: !!hidden, size, face, lean, neck, lash, high, enraged, health, maxHealth, hot: this.flash > 0, beams: this.beams.map((b) => ({ on: b.on, x: b.x, y: b.y, z: b.z, dx: b.dx, dy: b.dy, dz: b.dz })), lines: this.lines.map((l) => ({ ...l })), blades: this.blades.map((b) => ({ x: b.x, y: b.y, z: b.z, out: b.out })) };
   }
   unpack({ hot, beams, stage, sent, face, raised, ...rest }) {
     if (!raised) this.raised = null;

@@ -7,8 +7,8 @@ import { Ordeal } from './ordeal.js';
 import { FLOOR } from './stomach.js';
 import { markFor } from './entrances.js';
 
-const HEALTH = 4200;
-const MIGHT = 0.85;            // you have already been through a whole fight
+const HEALTH = 5000;
+const MIGHT = 0.95;            // you have already been through a whole fight
 export const LONG = 11;        // from heel to toe
 export const EYES = { y: 7, z: 1.4, r: 2.1 };
 const BODY = [1.4, 3.6, 5.8, 8, 10];   // along the foot, from the heel up
@@ -21,7 +21,7 @@ export class Sole extends Ordeal {
   constructor(level, map, nav, api, player) {
     super(level, map, nav, api, HEALTH);
     this.power *= MIGHT;
-    this.parts = [0.5];
+    this.parts = [0.5]; this.quick = 1.08; this.tread = 0; // tread: when the other foot comes down again
     this.x = 0; this.y = -14; this.z = 0; const from = map?.spawns?.length ? markFor(map, this) : player; this.yaw = Math.atan2(from.x, from.z);
     this.tilt = 0;              // 0: standing on its heel, looking at you. 1: flat on the ground
     this.squash = 0; this.lids = 0; this.toes = 0; this.fade = 0;
@@ -43,6 +43,7 @@ export class Sole extends Ordeal {
     if (this.stage && this.state !== 'drops' && !(this.state === 'stomp' && this.lead === o)) { // it hops along on the other side of you
       const l = flat(this, player) || 1, x = player.x + ((player.x - this.x) / l) * 12, z = player.z + ((player.z - this.z) / l) * 12, k = Math.min(1, FLOOR / (Math.hypot(x, z) || 1));
       o.x = this.near(o.x, x * k, 1.2, dt); o.z = this.near(o.z, z * k, 1.2, dt); o.y = this.near(o.y, Math.abs(Math.sin(this.time * 5)) * 1.2, 9, dt); o.tilt = this.near(o.tilt, 0.12, 6, dt);
+      if ((this.tread -= dt * this.tempo) <= 0) { this.tread = 2.6; if (this.state !== 'stomp') { this.api.sound('landHard', o); this.ripple({ x: o.x, y: 0, z: o.z }, 13, 9, 16, 3, 1); } } // and it won't let you stand still
       o.yaw += clamp(gap(o.yaw, Math.atan2(player.x - o.x, player.z - o.z)), -4 * dt, 4 * dt);
     }
   }
@@ -83,7 +84,7 @@ export class Sole extends Ordeal {
     if (this.at(0, 0)) { this.wipe(); this.api.sound('gong'); this.api.announce('THE OTHER SHOE DROPS'); const l = Math.hypot(player.x, player.z) || 1; Object.assign(o, { on: 1, tilt: 1, y: 46, x: (-player.x / l) * 8, z: (-player.z / l) * 8, yaw: this.yaw }); this.api.warn({ x: o.x, y: 0, z: o.z }, 9, 1.5 / this.tempo); }
     o.y = 46 * (1 - clamp(this.clock / 1.5, 0, 1) ** 2);
     if (this.at(1, 1.5)) { this.api.sound('slam', o); this.api.shake(1.3); this.api.explosion({ x: o.x, y: 0, z: o.z }, 9, null, { damage: 30 * this.power, quiet: true }); for (const v of [20, 13]) this.ripple({ x: o.x, y: 0, z: o.z }, v, 13, 50, 5); }
-    if (this.clock > 2.1) { this.quick = 1.15; this.lastMove = 'stomp'; this.enter('stomp'); }
+    if (this.clock > 2.1) { this.quick = 1.22; this.lastMove = 'stomp'; this.enter('stomp'); }
   }
   /** Every foot has a weak spot. */
   dazed(dt) {
@@ -118,7 +119,7 @@ export class Sole extends Ordeal {
   start() { const { x, y, z, tilt } = this.lead; this.from = { x, y, z, tilt }; }
   /** Straight through you, toes first. Punch it. */
   kick(dt, player) {
-    const { wind, go, rest, parry, far } = KICK, every = wind + go + rest, most = 2 + this.stage + (this.level > 2 ? 1 : 0), t = this.clock - this.sent * every;
+    const { wind, go, rest, parry, far } = KICK, every = wind + go + rest, most = 3 + this.stage + (this.level > 2 ? 1 : 0), t = this.clock - this.sent * every;
     if (this.at(0, 0)) this.sent = 0;
     if (t < wind) { // leans back, and slides
       this.turn(player, dt, 9); this.tilt = this.near(this.tilt, -0.32, 10, dt); this.y = this.near(this.y, clamp(player.y, 0, 7), 7, dt); this.toes = 1;

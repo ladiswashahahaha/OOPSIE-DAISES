@@ -1332,6 +1332,7 @@ function watchFall(dt) {
   backdrop.sky.position.copy(camera.position);
 }
 
+let dusk = 0; // how dark it is right now
 let tune = {}; // what the band is playing
 const dials = new Dials($), gunPanel = new GunPanel(art.guns, $), sway = new Sway(...document.querySelectorAll('.bottom-left, .bottom-right'));
 const shown = {};
@@ -1564,6 +1565,8 @@ function advance(dt) {
   }
   if (live || mode === 'practice') { effects.update(dt); nukeView.update(dt); } // a paused run stands still
   if (arena.update(time)) backdrop.sun.shadow.needsUpdate = true;
+  const gloom = mode === 'waves' && battle.map === map ? battle.boss?.gloom ?? (map.boss === 'reaper' ? 0.25 : 0) : 0;
+  dusk += (gloom - dusk) * (1 - Math.exp(-dt * 9)); backdrop.setGloom(Math.abs(gloom - dusk) < 0.002 ? (dusk = gloom) : dusk);
   backdrop.update(time, camera.position);
 }
 /** Draws a little scene onto a canvas in the menu, with the same pixels as the game. data-w and data-h: its size. */

@@ -161,7 +161,7 @@ export const ENTRIES = [
     kind: 'reaper', boss: true, eye: [4.6, 5.6, 17], look: [0, 4.2, 0],
     tease: 'You are on the list. Everybody is. He is just very far behind.',
     about: 'Takes his job dead seriously and has not had a day off since the plague. You are the last one before the weekend.',
-    does: 'Follows you everywhere, cuts low and high, throws the scythe, points at you, and sends deadlines across the graveyard. He raises skeletons to help, and once in a while he digs up somebody much bigger.',
+    does: 'Follows you everywhere, puts the lights out and turns up behind you, cuts low and high, throws the scythe, points at you, and sends deadlines across the graveyard. He raises skeletons to help, and once in a while he digs up somebody much bigger.',
     beat: 'Jump the low cuts and slide under the high ones. Punch the scythe as it lands and he drops his guard. A deadline always has one way through.',
   },
   {
