@@ -18,7 +18,7 @@ const number = (n) => (Number.isFinite(n) ? n : 0);
 /** A friend, as seen from here. */
 export class Member {
   constructor(id, name) {
-    Object.assign(this, { id, way: id, name: cleanName(name), body: createPlayer({ x: 0, y: -900, z: 0 }), state: 'late', now: null, since: 0, yaw: 0, pitch: 0, gun: 0, health: 100, maxHealth: 100, revive: 0, bleed: 0, ready: false, side: 0, hook: null, levels: {}, loadout: null, style: cleanStyle(), footing: { x: 0, y: 0, z: 0 } });
+    Object.assign(this, { id, way: id, name: cleanName(name), body: createPlayer({ x: 0, y: -900, z: 0 }), state: 'late', now: null, since: 0, yaw: 0, pitch: 0, gun: 0, health: 100, maxHealth: 100, revive: 0, bleed: 0, ready: false, side: 0, hook: null, ride: null, levels: {}, loadout: null, style: cleanStyle(), footing: { x: 0, y: 0, z: 0 } });
   }
   get up() { return this.state === 'up' && !!this.now; }
   get alive() { return this.up; }
@@ -28,6 +28,7 @@ export class Member {
     this.now = Object.fromEntries(['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'pitch', 'f', 'g', 'h', 'm', 'r', 'b', 'o', 'c'].map((k) => [k, number(s[k])]));
     this.now.s = STATES.includes(s.s) ? s.s : 'late';
     this.now.k = Array.isArray(s.k) ? s.k.slice(0, 3).map(number) : null;
+    this.ride = Array.isArray(s.e) ? Array.from({ length: 6 }, (_, i) => number(s.e[i])) : null; // on a scooter: its pose, and how wild
     this.since = 0;
     const n = this.now, b = this.body;
     this.state = n.s; this.gun = Math.max(0, Math.min(2, n.g | 0)); this.health = n.h; this.maxHealth = n.m || 100; this.revive = n.r; this.bleed = n.b; this.ready = !!n.o; this.hook = n.k;

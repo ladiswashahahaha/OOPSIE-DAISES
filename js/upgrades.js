@@ -298,10 +298,14 @@ function some(list, count, random) {
 }
 /** How often one of the three weapons on offer is something for your fist instead. */
 export const FIST_CHANCE = 0.4;
-/** One gun for every slot, that you don't have and didn't just turn down. Now and then a fist takes the place of one of them. */
-export function offerWeapons(build, random = Math.random) {
+/** And how often the gadget is one you had to unlock, once you have. */
+export const UNLOCKED_CHANCE = 0.35;
+/** has(kind): is this in your Index? Some weapons need it. One gun for every slot, that you don't have and didn't just turn down. Now and then a fist takes the place of one of them. */
+export function offerWeapons(build, random = Math.random, has = () => false) {
   const fresh = (list) => some(list.filter((w) => !build.loadout.includes(w.id) && !build.passed.includes(w.id)), 1, random)[0];
-  const list = [0, 1, 2].map((slot) => fresh(WEAPONS.filter((w) => w.slot === slot)));
+  const list = [0, 1, 2].map((slot) => fresh(WEAPONS.filter((w) => w.slot === slot && !w.needs)));
+  const special = fresh(WEAPONS.filter((w) => w.needs && has(w.needs)));
+  if (special && random() < UNLOCKED_CHANCE) list[special.slot] = special;
   if (random() < FIST_CHANCE) list[Math.floor(random() * 3)] = fresh(FISTS);
   build.passed = list.map((w) => w.id);
   return list;

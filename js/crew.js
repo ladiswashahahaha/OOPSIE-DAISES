@@ -7,6 +7,7 @@ import { Build, ALL } from './upgrades.js';
 import { START, weapon } from './guns.js';
 import { raycast } from './world.js';
 import { COLOURS, REVIVE } from './coop.js';
+import { RideView } from './scooterview.js';
 import { traceable } from './retro.js';
 
 const NOTES = { down: 'down', out: 'back next wave', garden: 'in the Garden', late: 'joining' };
@@ -50,7 +51,7 @@ export class Crew {
     label.style.setProperty('--own', own); row.style.setProperty('--own', own); row.hidden = this.game.hostile(m.id);
     this.$('names').append(label); this.$('crew').append(row);
     this.scene.add(figure.root);
-    s = { member: m, figure, outfit: new Outfit(figure), label, row, fallen: 0, build: new Build() };
+    s = { member: m, figure, ride: null, outfit: new Outfit(figure), label, row, fallen: 0, build: new Build() };
     s.guns = s.build.stats.guns;
     this.seen.set(m.id, s);
     this.dress(m);
@@ -82,7 +83,7 @@ export class Crew {
   remove(m) {
     const s = this.seen.get(m.id);
     if (!s) return;
-    this.scene.remove(s.figure.root); s.label.remove(); s.row.remove();
+    this.scene.remove(s.figure.root); s.ride?.remove(); s.label.remove(); s.row.remove();
     this.seen.delete(m.id);
   }
   clear() { for (const id of [...this.seen.keys()]) this.remove({ id }); this.arsenal.reset(); this.friendly.reset(); }
@@ -99,7 +100,7 @@ export class Crew {
     battle.game.play(g.sound, from);
     const muzzle = vec(from).addScaledVector(vec(dir), 0.9); muzzle.y -= 0.25;
     if (g.use === 'blast') effects.airBlast(muzzle, vec(dir), g.air.range);
-    else if (g.use) { if (g.use === 'rewind' || g.use === 'swap') effects.burst(from, ['#ffffff', '#ffd23f', '#ff5fb0'], 20, 7); else if (!['hook', 'dash'].includes(g.use)) kit.use(g, from, dir); }
+    else if (g.use) { if (g.use === 'rewind' || g.use === 'swap') effects.burst(from, ['#ffffff', '#ffd23f', '#ff5fb0'], 20, 7); else if (!['hook', 'dash', 'ride'].includes(g.use)) kit.use(g, from, dir); }
     else if (g.shot) {
       const { member: m } = s, thing = kit.launch({ ...g, ride: 0 }, from, dir, 1), c = () => Math.cos(m.pitch);
       thing.home = () => m.body;
@@ -128,6 +129,8 @@ export class Crew {
       s.figure.root.visible = here;
       s.fallen = m.state === 'down' || this.game.battle.dream.phase === 'mercy' ? Math.min(1, s.fallen + dt * 2.2) : 0;
       if (here) s.figure.update(m.body, { yaw: m.yaw, pitch: s.fallen ? 0 : m.pitch, gun: m.gun, down: s.fallen ** 2, punch: s.hitting = Math.max(0, (s.hitting ?? 0) - dt * 3) }, dt, time);
+      if (here && m.ride && !s.ride) s.ride = new RideView(this.scene, s.figure);
+      s.ride?.update(dt, time, m.body, here && !s.fallen ? m.ride : null, m.ride?.[5], s.hitting > 0);
       if (here && m.hook) { s.vine = (s.vine ?? 0) - dt; if (s.vine <= 0) { s.vine = 0.05; const [x, y, z] = m.hook; this.game.effects.tracer(new THREE.Vector3(m.body.x, m.body.y + 1.2, m.body.z), new THREE.Vector3(x, y, z), '#5fae2e'); } }
       this.name(m, s, here, camera);
       const full = Math.max(0, Math.min(1, m.state === 'down' ? m.bleed / REVIVE.bleed : m.state === 'up' ? m.health / m.maxHealth : 0)), state = `${m.name}|${m.state}|${full.toFixed(2)}`;
