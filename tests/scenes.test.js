@@ -10,6 +10,8 @@ import { Landlord } from '../js/landlord.js';
 import { Overseer } from '../js/overseer.js';
 import { Toelicker } from '../js/toelicker.js';
 import { Sole } from '../js/sole.js';
+import { Hunger } from '../js/hunger.js';
+import { buildLarder } from '../js/larder.js';
 import { Reaper } from '../js/reaper.js';
 import { Grudge } from '../js/grudge.js';
 import { buildAllotment } from '../js/allotment.js';
@@ -39,7 +41,7 @@ test('a scene plays its shots in order, ends by itself, and can be skipped', () 
   assert.ok(scene.skip()); assert.ok(!scene.holds); assert.deepEqual([...log], ['done', 'done', 'skipped']);
 });
 
-for (const [kind, Fight, arena] of [['demolisher', Demolisher, buildLavaPit], ['devourer', Devourer, buildAcidWell], ['landlord', Landlord, buildBackyard], ['overseer', Overseer, buildObservatory], ['toelicker', Toelicker, buildFootbath], ['sole', Sole, buildStomach], ['reaper', Reaper, buildGraveyard], ['gardener', Grudge, buildAllotment]]) {
+for (const [kind, Fight, arena] of [['demolisher', Demolisher, buildLavaPit], ['devourer', Devourer, buildAcidWell], ['landlord', Landlord, buildBackyard], ['overseer', Overseer, buildObservatory], ['toelicker', Toelicker, buildFootbath], ['sole', Sole, buildStomach], ['reaper', Reaper, buildGraveyard], ['hunger', Hunger, buildLarder], ['gardener', Grudge, buildAllotment]]) {
   test(`the ${kind}'s entrance: the camera never ends up in a wall, and you stand somewhere safe`, () => {
     const spawns = arena().spawns;
     for (const spawn of spawns) for (const n of [0, 1, 2, 3]) {

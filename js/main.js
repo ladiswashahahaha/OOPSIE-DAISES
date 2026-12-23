@@ -11,7 +11,7 @@ import { Arsenal } from './arsenal.js';
 import { NukeView } from './nuke.js';
 import { ArsenalView } from './arsenalview.js';
 import { PIXEL } from './gunmodels.js';
-import { BOSS_EVERY, BOSSES_ABOUT, GARDEN_EVERY, waveTrack } from './waves.js';
+import { BOSS_EVERY, BOSSES_ABOUT, GARDEN_EVERY, waveTrack, SUMMONS, summons } from './waves.js';
 import { ViewModel } from './viewmodel.js';
 import { PlayerFigure } from './playermodel.js';
 import { loadArt } from './art.js';
@@ -547,7 +547,7 @@ function enterMap(next) {
   backdrop.sun.shadow.needsUpdate = true;
   getReady();
   drawMinimap($('minimap'), map);
-  $('mapname').textContent = map.seed;
+  $('mapname').textContent = map.seed; $('mapname').classList.toggle('called', summons(map.seed));
   if (map.boss) return; // the boss arena is always the same, so it has no name to share
   $('seed').value = map.seed;
   try { history.replaceState(null, '', `#${encodeURIComponent(map.seed)}`); } catch { /* fine */ }
@@ -555,6 +555,7 @@ function enterMap(next) {
 /** Practice on a named map. Ends a run in waves mode, if there was one. */
 function loadMap(seed) {
   if (coop.running) return; // friends are counting on you
+  const called = summons(seed); if (called) seed = SUMMONS;
   status = 'up'; crew.clear();
   mode = 'practice'; foes = targets; started = false;
   newBuild();
@@ -566,6 +567,7 @@ function loadMap(seed) {
   for (const t of targets.list) targets.grow(t, player);
   applyStyle();
   showMenuButtons();
+  if (called) { play('hush'); toast('Something ', 'heard you', '.'); }
 }
 /** nightmare: go straight to The Oopsie instead. invite: a friend is the host, and this is what they said (see coop.js). */
 function startWaves(wave, nightmare = false, invite = null, boss = null) {
@@ -650,7 +652,7 @@ function rematchEnd(won) { leaveRun(won ? `${coop.role ? 'Together you' : 'You'}
 function leaveRun(title, text) {
   if (gardening) { garden.quit(); gardening = false; }
   $('fade').classList.remove('on');
-  loadMap(map.boss ? randomSeedName() : map.seed);
+  loadMap(!map.boss ? map.seed : battle.called ? SUMMONS : randomSeedName());
   document.exitPointerLock?.();
   setPlaying(false);
   tabs.open('play');
@@ -1697,7 +1699,7 @@ function advance(dt) {
   }
   if (live || mode === 'practice') { effects.update(dt); nukeView.update(dt); } // a paused run stands still
   if (arena.update(time)) backdrop.sun.shadow.needsUpdate = true;
-  const gloom = mode === 'waves' && battle.map === map ? battle.boss?.gloom ?? (map.boss === 'reaper' ? 0.25 : battle.grudge && !map.dream ? 0.34 + 0.16 * battle.wild.grown : 0) : 0; // and it stays rather dark until you have settled it with the gardener
+  const gloom = mode === 'waves' && battle.map === map ? battle.boss?.gloom ?? (map.boss === 'reaper' ? 0.25 : map.boss === 'hunger' ? 0.5 : battle.grudge && !map.dream ? 0.34 + 0.16 * battle.wild.grown : 0) : 0; // and it stays rather dark until you have settled it with the gardener
   dusk += (gloom - dusk) * (1 - Math.exp(-dt * 9)); backdrop.setGloom(Math.abs(gloom - dusk) < 0.002 ? (dusk = gloom) : dusk);
   const { evening = 0, warmth = 0 } = (battle.map === map && battle.boss) || (map.boss === 'gardener' && battle.made ? { evening: 0.35, warmth: 0.8 } : {}); backdrop.setEvening(warmth, evening);
   const { grown, flowers } = mode === 'waves' && battle.map === map ? battle.wild : { grown: 0, flowers: 0 }; overgrowth.update(map, { grown, flowers }); arena.tint(grown * (1 - flowers * 0.45));

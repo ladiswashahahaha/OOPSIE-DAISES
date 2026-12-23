@@ -13,6 +13,7 @@ const MOODS = {
   belly: { haze: '#7a1f33', middle: '#4a0f26', sunTop: '#ff9ab0', sunLow: '#8a1230', glow: '#7a1c34', below: '#8dff4a', sun: '#ffd0c4', ember: '#d8ff7a', lamps: '#ff8a9a' },
   mist: { haze: '#16283a', sea: '#4a5866', middle: '#0f1730', sunTop: '#ffffff', sunLow: '#8fc4e0', glow: '#2f5a78', below: '#3f9ac0', sun: '#c8e4ff', ember: '#9ff0ff', lamps: '#8fe8ff' },
   pond: { haze: '#1c2e30', sea: '#7a9484', middle: '#141c38', sunTop: '#f4f6e8', sunLow: '#a8b8a0', glow: '#33564a', below: '#3f8a5a', sun: '#d4e4dc', ember: '#c8f07a', lamps: '#ffd98a' }, // a warm night, with fireflies
+  larder: { haze: '#120608', sea: '#2a0c0c', middle: '#0c0406', sunTop: '#1a0a08', sunLow: '#0c0404', glow: '#1c0808', below: '#5a1c14', sun: '#d8a888', ember: '#a87860', lamps: '#ffc27a' }, // nobody has ever opened a window in here
   acid: { haze: '#23481a', middle: '#123a2c', sunTop: '#f0ffb0', sunLow: '#6fae2a', glow: '#3f6a22', below: '#8dff4a', sun: '#e6ffc8', ember: '#a8ff59' },
 };
 
@@ -105,7 +106,7 @@ export function createBackdrop(scene, tiles) {
     return m;
   };
   const seas = { lava: flow('lava'), acid: flow('acid'), tar: dyed('#0d090c', '#1c1310', '#3a2413', '#8a5a1e', '#ffc65a'), storm: dyed('#120a2a', '#24124e', '#4a259a', '#8d5cf0', '#f0e2ff'), bath: dyed('#1f6f74', '#2f9c98', '#5cc9ba', '#b4f2e4', '#ffffff'), mist: dyed('#050a14', '#0c1a2c', '#1c3a52', '#4d8aa6', '#d4f6ff'), pond: dyed('#04100c', '#0a2018', '#16402c', '#3f7a4a', '#c8f0a8') }, windows = new THREE.MeshBasicMaterial({ color: '#ffa040' });
-  seas.void = seas.lava; seas.belly = seas.acid;
+  seas.void = seas.larder = seas.lava; seas.belly = seas.acid;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: seas.lava }));
   sea.position.y = LAVA_LEVEL;
   scene.add(sea);

@@ -6,7 +6,7 @@ import { topAt } from './world.js';
 const TILE = 2.5;       // size of a floor or wall tile
 const CELL = 1.25;      // surfaces are cut this small, so light can vary across them
 const AMBER = [1.5, 0.62, 0.16], LAVA = [1.9, 0.5, 0.1], BLUE = [0.15, 0.7, 1.5];
-const HOT = [1.5, 0.34, 0.05], ASH = [0.16, 0.16, 0.2], BELOW = { acid: [0.34, 1.1, 0.1], tar: [0.8, 0.46, 0.12], storm: [0.6, 0.26, 1.25], bath: [0.3, 0.95, 0.85], belly: [0.5, 1, 0.12], mist: [0.14, 0.5, 0.8], pond: [0.12, 0.5, 0.3], void: ASH }; // what the sea below throws up at undersides
+const HOT = [1.5, 0.34, 0.05], ASH = [0.16, 0.16, 0.2], BELOW = { acid: [0.34, 1.1, 0.1], tar: [0.8, 0.46, 0.12], storm: [0.6, 0.26, 1.25], bath: [0.3, 0.95, 0.85], belly: [0.5, 1, 0.12], mist: [0.14, 0.5, 0.8], pond: [0.12, 0.5, 0.3], larder: [0.3, 0.05, 0.04], void: ASH }; // what the sea below throws up at undersides
 const TINT = { // a little colour per kind of thing, so shapes read from far away
   floor: [1, 0.98, 1], wall: [0.98, 0.9, 0.92], slab: [1.05, 1, 1.02], column: [1.22, 1.12, 1.06], spire: [0.8, 0.7, 0.8], turret: [0.8, 0.7, 0.8],
   toe: [1.75, 1.12, 0.92], nail: [1.75, 1.6, 1.2], flesh: [1.7, 0.5, 0.58], bone: [1.7, 1.58, 1.35], // the Toelicker's bath, and its insides

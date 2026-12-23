@@ -2,6 +2,9 @@
 export const BOSS_EVERY = 10;
 export const GARDEN_EVERY = 2; // the Garden opens after every second wave
 export const BOSSES_ABOUT = ['demolisher', 'devourer', 'landlord', 'overseer']; // any of them can turn up on any boss wave
+export const SUMMONS = 'organs-for-feet'; // a map code. A run from the start on that map has the Hunger waiting at the first boss wave
+/** Is this what you type to wake him up? However you space it or shout it. */
+export const summons = (code) => String(code).trim().toLowerCase().replace(/[\s_-]+/g, '-') === SUMMONS;
 export const GRUDGE_WAVE = 30; // where the gardener is waiting, once you have made him angry. Until then no boss turns up at all
 /** Until then the maps get greener every wave: how overgrown this one is, from 0 to 1. */
 export const growth = (wave) => Math.max(0, Math.min(1, (wave - GARDEN_EVERY) / (GRUDGE_WAVE - GARDEN_EVERY)));

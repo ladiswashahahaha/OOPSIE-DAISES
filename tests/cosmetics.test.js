@@ -6,7 +6,7 @@ import { KINDS } from '../js/enemies.js';
 import { Progress } from '../js/progress.js';
 import { Coop } from '../js/coop.js';
 
-const GOALS = { ...Object.fromEntries(Object.keys(KINDS).map((k) => [k, 15])), demolisher: 1, devourer: 1, oopsie: 1, gardener: 1 };
+const GOALS = { ...Object.fromEntries(Object.keys(KINDS).map((k) => [k, 15])), demolisher: 1, devourer: 1, oopsie: 1, gardener: 1, hunger: 1 };
 const shelf = (kept = {}) => ({ getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } });
 const closet = (store = shelf(), best = 0) => new Closet(new Progress(GOALS, store), store, best);
 const item = (c, slot, id) => c.list(slot).find((i) => i.id === id);
@@ -16,7 +16,7 @@ test('everything can be earned, says how, and exists as a drawing or a colour', 
     assert.equal(!i.how, id === FIRST[slot], `${slot} ${id}`);
     assert.ok(howTo(i).length > 5 && i.name && i.line);
     if (i.how) assert.ok(i.how[1] > 0);
-    assert.equal(['oopsie', 'gardener'].includes(i.how?.[0]), !!i.secret, 'The Oopsie and the gardener stay a secret');
+    assert.equal(['oopsie', 'gardener', 'hunger'].includes(i.how?.[0]), !!i.secret, 'the secret bosses stay a secret');
   }
   const drawings = readFileSync(new URL('../js/costumes.js', import.meta.url), 'utf8'); // needs a browser to run
   for (const id of [...Object.keys(ITEMS.hat), ...Object.keys(ITEMS.scarf)]) assert.match(drawings, new RegExp(`^  ${id}: \\{`, 'm'));

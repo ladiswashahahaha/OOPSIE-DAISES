@@ -171,6 +171,12 @@ export const ENTRIES = [
     beat: 'Jump the low swings, step out of the way of the high ones, and punch the scooter as it lands. Punch the ball back until he misses. In the dark, only move once the eyes have made up their mind.',
   },
   {
+    kind: 'hunger', boss: true, secret: true, eye: [2.8, 8.4, 14.5], look: [0, 6.8, 0], seen: 'Wherever you call it', back: 'When you say its name', again: 'It never stopped listening. Nothing is lost if you lose.',
+    about: 'It was never fed, so it tore itself open to have more mouth. There was no room left inside for the rest. It has no eyes. It can hear you reading this. (Inspired by the work of Doctor Nowhere.)',
+    does: 'Reaches further than anything should, crawls faster than you run, sends its insides through the floor and breathes in until you are part of them. Then it goes quiet and listens.',
+    beat: 'When it says do not move, do not move, and do not shoot: if it hears nobody it hangs wide open. Jump the arms, punch the hands, and put a pillar between you and the mouth. An open chest hurts it far more.',
+  },
+  {
     kind: 'oopsie', boss: true, secret: true, seen: 'In a bad dream', back: 'When it feels like it', again: 'Straight back into the dark. Nothing is lost if you lose.', eye: [1.2, 1.7, 4.3], look: [0, 1.3, 0],
     about: 'You, if nobody had come. It grew in the same garden from the same seeds, broke on a bad day and was planted over. It is not angry. It is tired, and very good at this.',
     does: 'Appears beside you with a blade made of its own petal, dives, draws flowers out of bullets and fires your own shotgun at you. It gets faster at half health, and near the end it stops resting.',
