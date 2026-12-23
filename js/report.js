@@ -15,8 +15,8 @@ export class Report {
     $('reportback').addEventListener('click', () => this.close());
     $('reportcopy').addEventListener('click', () => this.copy());
   }
-  /** text: a line under the title. */
-  show(run, text = '') {
+  /** text: a line under the title. doors: more places to go from here, as [name, what it does]. */
+  show(run, text = '', doors = []) {
     const { $ } = this, { killer, daily } = run;
     this.run = run; this.on = true;
     $('reportdaily').hidden = !daily; $('reportdaily').textContent = daily ? `Daily run, ${daily.name}` : '';
@@ -39,7 +39,9 @@ export class Report {
       const li = el('li'); li.append(el('b', 'boss', b.name), el('span', '', `Wave ${b.wave}`), el('span', b.beaten ? 'won' : 'lost', b.beaten ? `Beaten in ${clock(b.seconds)}` : `Stood for ${clock(b.seconds)}`)); return li;
     }), 'You never met one.'));
     $('reporthurt').replaceChildren(...this.orNone(run.taken.slice(0, TOP).map((t) => this.bar(t.name, t.damage / worst, `${t.damage}`, capital(t.ways[0]?.way ?? ''))), 'Nobody touched you.'));
-    $('reportagain').hidden = !this.canAgain(run);
+    $('reportagain').hidden = !this.canAgain(run); $('reportagain').textContent = run.fight ? 'Fight again' : 'Go again';
+    $('reportkeys').querySelectorAll('.door').forEach((b) => b.remove());
+    $('reportback').after(...doors.map(([name, open]) => { const b = el('button', 'door', name); b.addEventListener('click', () => { this.close(); open(); }); return b; }));
     $('reportcopy').textContent = 'Copy the numbers'; $('reportall').hidden = true;
     $('report').hidden = false; $('menu').classList.add('reading');
     this.changed();

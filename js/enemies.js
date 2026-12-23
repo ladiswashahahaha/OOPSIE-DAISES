@@ -8,6 +8,7 @@ import { raycast, raySphere, launchVelocity } from './world.js';
 import { createPlayer, stepPlayer, pushPlayer } from './player.js';
 import { gunners, SHOTS } from './gunners.js';
 import { specials } from './specials.js';
+import { dread } from './dread.js';
 
 // weight: how hard it is to shove. head: a hit here counts 1.5x. half/tall: body size. flies: never touches the ground.
 export const KINDS = {
@@ -49,6 +50,7 @@ export class Horde {
     this.list = []; this.shots = []; this.rings = [];
     this.embers = []; // where a burning one fell, about to burst
     this.aimWait = 0;
+    this.dread = 0; // how scared they are of who is coming: see dread.js
     this.follows = false; // true when another computer does the thinking
   }
   /** scale: { health, damage, speed, haste } from waveSpec. haste: how much shorter it waits between attacks. */
@@ -194,6 +196,7 @@ export class Horde {
       e.act = 'chase';
       if (e.careful) { b.vx *= 0.1; b.vz *= 0.1; } // dig in instead of sliding off the edge
     }
+    if (this.scared(e, dt, player)) return;
     this[e.kind](e, dt, player, dist, rise);
     this.unstick(e, dt, dist);
   }
@@ -330,7 +333,7 @@ export class Horde {
   }
   /** Does Shieldy's shield stop something travelling this way? */
   blocks(e, dir) {
-    if (e.kind !== 'shieldy') return false;
+    if (e.kind !== 'shieldy' || (e.act === 'peek' && e.clock > 0.2)) return false; // looking behind it, the shield goes along
     const len = Math.hypot(dir.x, dir.z);
     if (len < 0.35) return false; // from right above
     return (dir.x * Math.sin(e.facing) + dir.z * Math.cos(e.facing)) / len < -0.25;
@@ -406,5 +409,5 @@ export class Horde {
     return best;
   }
 }
-Object.assign(Horde.prototype, gunners, specials);
+Object.assign(Horde.prototype, gunners, specials, dread);
 export { BLAST, FUSE };

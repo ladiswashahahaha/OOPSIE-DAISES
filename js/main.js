@@ -6,7 +6,9 @@ import { randomSeedName } from './rng.js';
 import { raycast } from './world.js';
 import { createPlayer, stepPlayer, pushPlayer, boostPlayer, eyeHeight } from './player.js';
 import { createBackdrop, buildArena, drawMinimap, LAVA_LEVEL } from './scene.js';
-import { GUNS, WEAPONS, weapon } from './guns.js';
+import { GUNS, START, WEAPONS, weapon } from './guns.js';
+import { Armoury } from './armoury.js';
+import { Picks } from './picks.js';
 import { Arsenal } from './arsenal.js';
 import { NukeView } from './nuke.js';
 import { ArsenalView } from './arsenalview.js';
@@ -153,7 +155,7 @@ const battle = new Battle(scene, art.tiles, effects, {
   forget(id) { if (build.forget(id)) applyBuild(); },
   bitten(amount, at) { hurtPlayer(amount, at, { shove: 16, raw: true }); },
   deal: takeSpecial,
-  rematchOver(won) { if (coop.running) coop.finish(won); else rematchEnd(won); },
+  rematchOver(won) { if (coop.running) coop.finish(won); else fightEnd(won); },
 });
 
 // Your gun is drawn on top in its own little scene, so it never pokes into walls.
@@ -246,6 +248,7 @@ function applyBuild() {
   dressArms(build.level('arms'));
   battle.echoes = build.stats.echoes;
   shapeBody();
+  if (player) picks.meet(build.loadout);
 }
 function shapeBody() { if (player) { const { tuning, airJumps, wallJumps, traits } = build.stats; Object.assign(player, { tuning, airJumps, wallJumps, glides: !!traits.glide, dives: !!traits.dive }); } }
 /** Fresh magazines all round. */
@@ -292,11 +295,12 @@ const coop = new Coop({
   versus: null, // set below
   body: () => player, footing: () => battle.footing, status: () => status, state: report,
   look: () => ({ levels: build.levels, loadout: build.loadout, style: closet.style }),
-  start(m) { if (m.versus) startVersus(m.versus); else startWaves(m.wave, false, m); },
+  start(m) { armoury.close(); if (m.versus) startVersus(m.versus); else startWaves(m.wave, false, m); },
+  arms: () => planned(),
   matchOver,
-  over(wave, kills, won) { if (typeof won === 'boolean') { rematchEnd(won); return; } const run = shutBooks('died', { wave, team: kills }), silent = stared(); leaveRun(`You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed together. ${coop.role === 'host' ? 'Press Start for another go.' : 'The host can start another go.'}`); if (!silent) showReport(run); },
+  over(wave, kills, won) { if (typeof won === 'boolean') { fightEnd(won); return; } const run = shutBooks('died', { wave, team: kills }), silent = stared(); leaveRun(`You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed together. ${coop.role === 'host' ? 'Press Start for another go.' : 'The host can start another go.'}`); if (!silent) showReport(run); },
   left(text, ran) { if (ran) leaveRun(mode === 'versus' ? 'The match is over' : 'The run is over', text); },
-  changed() { lobby?.fill(); versusPlate?.fill(); showMenuButtons(); applyStyle(); },
+  changed() { lobby?.fill(); versusPlate?.fill(); whoIsReady(); showMenuButtons(); applyStyle(); },
   dressed: (m) => crew.dress(m),
   gone(m) { if (!versus.on) crew.remove(m); if (coop.running) toast('', m.name, ' left.'); },
 });
@@ -389,7 +393,8 @@ function lie(dt) {
 const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' })));
 ticker.onmessage = () => { if (document.hidden && coop.running) tick(performance.now()); };
 
-function newBuild() { build = new Build(); gardenWait = 0; gadgets.reset(); arsenal.reset(); gadgetView.clear(); applyBuild(); }
+/** loadout: the weapons you start with, if you got to choose. */
+function newBuild(loadout = START) { build = new Build(); for (const id of loadout) build.swap(id); gardenWait = 0; gadgets.reset(); arsenal.reset(); gadgetView.clear(); applyBuild(); }
 function openGarden(wave) {
   stepOff();
   gardening = true;
@@ -423,11 +428,36 @@ const ledger = new Ledger(storage, (kind) => BOSSES[kind]?.name);
 const bestiary = new Bestiary(art.tiles, progress, drawPicture, (kind) => {
   if (coop.members.size >= TOGETHER) { $('notice').textContent = 'That takes four at most. Versus has room for all of you.'; return; }
   if (coop.role === 'guest') { $('notice').textContent = 'Only the host can start a fight. Ask nicely.'; return; }
-  launch(kind === 'oopsie' ? begin.oopsie : () => begin.boss(kind));
+  prepare(kind);
 }, $);
+// ---------- Choosing your weapons, for Practice and for a boss fight from the Index ----------
+const picks = new Picks(storage, (kind) => progress.unlocked(kind));
+const armoury = new Armoury(picks, { sheet: art.guns, play, $,
+  closed() { if (coop.role === 'host' && coop.plan) coop.plans(null); else if (coop.plan) coop.set(false); } });
+/** kind: the boss you are about to fight, or nothing for Practice. */
+function prepare(kind) {
+  if (!kind) { armoury.show({ title: 'Practice', go: 'Start practice', start: () => launch(begin.practice) }); return; }
+  if (coop.role === 'host') coop.plans(kind);
+  armoury.show({ title: ENTRIES.find((e) => e.kind === kind).name, boss: true, go: 'Fight!', start: () => launch(kind === 'oopsie' ? begin.oopsie : () => begin.boss(kind)) });
+  whoIsReady();
+}
+/** The host is getting a boss fight ready, or changed their mind. */
+function planned() {
+  const entry = ENTRIES.find((e) => e.kind === coop.plan);
+  if (!entry) { armoury.close(); return; }
+  if (playing) { toast('The host picks a boss fight. ', 'Press Esc', ' to choose your weapons.'); return; }
+  let ready = false;
+  armoury.show({ title: entry.name, boss: true, go: "I'm ready", note: 'The host starts the fight.',
+    start() { ready = !ready; coop.set(ready); armoury.note(ready ? 'Ready!' : "I'm ready", ready ? 'Waiting for the host. You can still change your mind.' : 'The host starts the fight.'); } });
+}
+function whoIsReady() {
+  if (coop.role !== 'host' || !coop.plan || !armoury.open) return;
+  const slow = [...coop.members.values()].filter((m) => !m.set).map((m) => m.name);
+  armoury.note('Fight!', !coop.members.size ? '' : slow.length ? `Still choosing: ${slow.join(', ')}` : 'Everyone is ready.');
+}
 /** yours: false when a friend got it. at: where it stood. */
-function defeated(kind, yours = true, at) {
-  if (mode === 'waves' && yours) { gadgets.killed(at); ledger.killed(); if (battle.link?.guest && at && time - nuked < 3) ledger.dealt('nuke', 0, true); } // only the host knows how much was left of them
+function defeated(kind, yours = true, at, id) {
+  if (mode === 'waves' && yours) { gadgets.killed(at); ledger.killed(); if (battle.link?.guest && at) ledger.dealt(time - nuked < 3 ? 'nuke' : aimed.get(id), 0, true); } // the host decides whose it was
   if (BOSSES[kind]) ledger.beaten(battle.map?.boss ?? kind);
   if (progress.add(kind)) {
     toast('New in the Index: ', ENTRIES.find((e) => e.kind === kind).name);
@@ -570,8 +600,8 @@ function loadMap(seed) {
   const called = summons(seed); if (called) seed = SUMMONS;
   status = 'up'; crew.clear();
   mode = 'practice'; foes = targets; started = false;
-  newBuild();
-  GUNS.forEach((g, i) => { ammo[i] = Math.min(ammo[i], g.clip); });
+  newBuild(picks.loadout);
+  guns.forEach((g, i) => { ammo[i] = g.clip; loaded[i] = g.id; }); // in practice even the bomb is ready
   battle.stop(); versus.stop(); daily.stop();
   enterMap(generateMap(seed));
   targets.reset(map);
@@ -595,8 +625,9 @@ function startWaves(wave, nightmare = false, invite = null, boss = null, today =
   targets.reset({ spots: [] });
   mode = 'waves'; foes = battle; started = true;
   oopsies = 0;
-  newBuild();
-  guns.forEach((g, i) => { ammo[i] = g.clip; });
+  const duel = invite ? invite.duel : nightmare || boss; // only a boss fight, from the Index: then you choose what you bring
+  newBuild(duel ? picks.loadout : START);
+  loaded.fill(null); loadGuns();
   battle.wave = wave;
   spawn();
   battle.stop(); versus.stop();
@@ -605,12 +636,13 @@ function startWaves(wave, nightmare = false, invite = null, boss = null, today =
   if (invite) { battle.join(map, wave, invite.start, invite); if (invite.event) battle.events.join(invite.event); if (invite.dream) battle.dream.join(invite.dream); }
   else {
     if (coop.role === 'host') coop.begin();
-    if (nightmare) battle.startNightmare(map); else battle.start(wave, map, boss);
+    if (nightmare) battle.startNightmare(map); else battle.start(wave, map, boss, !!boss);
     if (coop.running) coop.announce();
   }
   if (coop.running) { coop.dress(); lobby.fill(); showMenuButtons(); }
   if (status === 'late') { tabs.open('play'); $('result').hidden = true; play('wave'); }
-  ledger.open({ wave: invite?.start ?? wave, seed: map.seed, fight: nightmare ? 'oopsie' : boss, players: coop.running ? coop.everyone.length : 1, version: coop.game.version });
+  aimed.clear();
+  ledger.open({ wave: invite?.start ?? wave, seed: map.seed, fight: battle.duel, players: coop.running ? coop.everyone.length : 1, version: coop.game.version });
   if (wave === 1 && !nightmare && (invite ? invite.fresh && !invite.dream : true)) { // everybody grows out of a pot first
     battle.scene.play(opening.script(coop.running ? coop.everyone.map((m) => m.id) : [0], coop.running ? coop.you.id : 0, () => { if (status === 'late') setPlaying(false); }, (id) => (coop.running && id !== coop.you.id ? coop.members.get(id)?.style : closet.style)));
     if (status === 'late') setPlaying(false);
@@ -663,6 +695,7 @@ const begin = {
 function stared() { if (map.boss !== 'gardener') return false; snap.lose(); return true; }
 /** The run is over: hand the mouse back and show how it went. */
 function endRun() {
+  if (battle.duel) { fightEnd(battle.won); return; }
   const { wave, kills, startWave } = battle;
   const full = startWave === 1, old = best;
   if (full && wave > best) { best = wave; showBest(); try { localStorage.setItem('oopsie-best-wave', best); } catch { /* fine */ } }
@@ -671,12 +704,21 @@ function endRun() {
   leaveRun(today ? `Daily run: wave ${wave}` : `You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed. ${!full ? 'Boss fights don\'t count for your best.' : wave > old ? 'New best!' : `Your best is wave ${old}.`}`);
   if (!silent) showReport(run);
 }
-function rematchEnd(won) { const run = shutBooks(won ? 'won' : 'died'); leaveRun(won ? `${coop.role ? 'Together you' : 'You'} beat The Oopsie` : 'The Oopsie won', won ? 'It gets to rest now. Until you wake it up again.' : 'It says you can try again whenever you like.'); showReport(run); }
 /** Closes the books on this run. Returns its numbers, or null if there was no run. See ledger.js. */
 function shutBooks(end, more = {}) { return ledger.close(end, { wave: battle.wave, team: battle.kills, build, daily: daily.running, ...more }); }
 /** The page with everything that happened. Not after the gardener got you: that ending is his, so then it only waits behind "Last run". */
-function showReport(run) { if (run) recap.show(run, $('result').lastElementChild.textContent); }
-function leaveRun(title, text) {
+function showReport(run, doors) { if (run) recap.show(run, $('result').children[1].textContent, doors); }
+/** A boss fight from the Index is over, one way or the other. */
+function fightEnd(won) {
+  const kind = battle.duel, { name } = ENTRIES.find((e) => e.kind === kind), host = coop.role !== 'guest';
+  const run = shutBooks(won ? 'won' : 'died'), silent = !won && stared(), more = [...(host ? [['Weapons', () => prepare(kind)]] : []), ['The Index', () => tabs.open('index')]];
+  leaveRun(won ? `${coop.role ? 'Together you' : 'You'} beat ${name}` : `${name} won`,
+    kind === 'oopsie' ? (won ? 'It gets to rest now. Until you wake it up again.' : 'It says you can try again whenever you like.') : won ? `Beaten ${progress.counts[kind] === 1 ? 'once' : `${progress.counts[kind]} times`} now. It is already asking for a rematch.` : 'You lose nothing. Except this one.',
+    [...(host ? [['Fight again', () => again()]] : []), ...more]);
+  if (!silent) showReport(run, more);
+}
+/** doors: buttons under the text, as [name, what it does]. */
+function leaveRun(title, text, doors = []) {
   if (gardening) { garden.quit(); gardening = false; }
   $('fade').classList.remove('on');
   loadMap(!map.boss ? map.seed : battle.called ? SUMMONS : randomSeedName());
@@ -685,9 +727,11 @@ function leaveRun(title, text) {
   tabs.open('play');
   $('result').hidden = false;
   $('result').replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: text }));
+  if (!doors.length) return;
+  const row = Object.assign(document.createElement('span'), { className: 'doors' });
+  row.append(...doors.map(([name, open]) => { const b = Object.assign(document.createElement('button'), { textContent: name }); b.addEventListener('click', open); return b; }));
+  $('result').append(row);
 }
-/** Another one like that run: the waves again, or the same boss. */
-function again({ fight } = ledger.last) { launch(fight === 'oopsie' ? begin.oopsie : fight ? () => begin.boss(fight) : begin.waves); }
 const recap = new Report({ $, sheet: art.guns,
   picture(who, canvas, dt, time) {
     const entry = ENTRIES.find((e) => e.kind === who);
@@ -696,7 +740,7 @@ const recap = new Report({ $, sheet: art.guns,
     portrait.fallen.lookAt(0, 1, 0); portrait.scene.background = portrait.dark; drawPicture(portrait.scene, portrait.fallen, canvas); portrait.scene.background = null;
   },
   canAgain: (run) => !run.daily && coop.role !== 'guest',
-  again,
+  again: ({ fight }) => launch(fight === 'oopsie' ? begin.oopsie : fight ? () => begin.boss(fight) : begin.waves), // also a run from yesterday
   changed() { showMenuButtons(); },
 });
 $('lastrun').addEventListener('click', () => { if (ledger.last) recap.show(ledger.last); });
@@ -748,6 +792,7 @@ function placePlayer() {
 /** Writes down what cost you health. Returns who it was. */
 function blame(amount, who, how) { return ledger.hurt(Math.min(amount, health), { who: who ?? undefined, how: how ?? undefined, here: map.boss || undefined }); }
 let litBy = {}, nuked = -Infinity; // who set you alight, and when your nuclear bomb went off
+const aimed = new Map(); // what you last hit each enemy with
 function knockOut(text) {
   if (mode === 'versus') {
     if (status !== 'up') return;
@@ -864,6 +909,7 @@ function setPlaying(on) {
   $('menu').hidden = on || gardening || peeking();
   $('hud').hidden = !on && !peeking();
   showMenuButtons();
+  if (on) armoury.close(); else if (coop.role === 'guest' && coop.plan && !gardening) planned();
   if (!on && tabs.current === 'index') bestiary.fill();
   if (!on && tabs.current === 'wardrobe') wardrobeTab.open();
   if (on && status === 'late') { if (versus.on) status = 'out'; else getUp(1, true); }
@@ -911,10 +957,13 @@ async function lockMouse() {
   }
 }
 /** what: a function that starts a game, or null to carry on with the one that is paused. */
-function launch(what) { if (what && !sure()) return; wanted = what; lockMouse(); }
+function launch(what) { if (what && !sure()) return; wanted = what; if (what) latest = what; lockMouse(); }
+let latest = null;
+/** The same thing once more, with the same weapons. */
+function again() { if (latest) launch(latest); }
 $('resume').addEventListener('click', () => launch(null));
 $('play').addEventListener('click', () => launch(begin.waves));
-$('practice').addEventListener('click', () => launch(begin.practice));
+$('practice').addEventListener('click', () => prepare());
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === document.body;
   if (gardening) { if (locked) closeGarden(); return; }
@@ -925,7 +974,7 @@ document.addEventListener('pointerlockchange', () => {
   }
   setPlaying(locked);
 });
-const tabs = makeTabs((id) => { controls.cancel(); recap.close(); $('menu').dataset.tab = id; if (id === 'index') bestiary.fill(); if (id === 'wardrobe') wardrobeTab.open(); });
+const tabs = makeTabs((id) => { controls.cancel(); recap.close(); if (armoury.open) armoury.back(); $('menu').dataset.tab = id; if (id === 'index') bestiary.fill(); if (id === 'wardrobe') wardrobeTab.open(); });
 $('newmap').addEventListener('click', () => { if (sure()) loadMap(randomSeedName()); });
 $('seedform').addEventListener('submit', (e) => { e.preventDefault(); if (sure()) loadMap($('seed').value.trim() || randomSeedName()); });
 
@@ -1140,7 +1189,7 @@ function hurtTarget(target, damage, crit, at, quiet = false, by = null) {
   gadgets.heard(target, damage);
   const boss = foes === battle && !target.body && !target.look && !target.event ? battle.boss : null, one = boss ?? target, before = one.health;
   const died = foes.damage(target, damage);
-  if (foes === battle && !target.look && !target.event) ledger.dealt(by, boss && battle.link?.guest ? damage : before - Math.max(0, one.health), died, !!boss);
+  if (foes === battle && !target.look && !target.event) ledger.dealt(by, boss && battle.link?.guest ? damage : before - Math.max(0, one.health), died && !battle.link?.guest, !!boss), aimed.set(target.id, by);
   if (died || !quiet) play(died ? 'pop' : crit ? 'crit' : 'hit');
   effects.burst(at, ['#c1121f', '#8a0a14', '#e9e0d2'], 6, 4);
   if (died && foes === targets) { popped++; earned(closet.add('daisies')); effects.burst(centre, GORE, 46, 10, 1.8); }
@@ -1620,9 +1669,9 @@ function showMatch() {
 }
 function showBattle() {
   const { dream } = battle, asleep = dream.inside;
-  show('wave', asleep ? 0 : battle.wave, (v) => {
-    $('wave').textContent = v ? `WAVE ${v}` : 'WAVE ???';
-    $('track').replaceChildren(...waveTrack(v).map((className) => Object.assign(document.createElement('li'), { className })));
+  show('wave', asleep ? 0 : battle.duel ? -1 : battle.wave, (v) => {
+    $('wave').textContent = v < 0 ? battle.heading : v ? `WAVE ${v}` : 'WAVE ???';
+    $('track').replaceChildren(...(v < 0 ? [] : waveTrack(v)).map((className) => Object.assign(document.createElement('li'), { className })));
   });
   show('film', dream.holds, (v) => $('hud').classList.toggle('film', v));
   const { scene: act } = battle;

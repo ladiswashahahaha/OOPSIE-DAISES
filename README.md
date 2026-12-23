@@ -30,6 +30,7 @@ JavaScript modules in files opened that way.
 | `js/reload.js` | How each gun and your hands move while reloading. Follows the reload times in `js/guns.js` |
 | `js/waves.js` | Waves mode: which enemies come when, and how fast it gets harder |
 | `js/enemies.js` | The regular enemies: health, speed and damage, and how the first four think |
+| `js/dread.js` | How scared the enemies are on the gardener's route: when they look behind them, freeze or run, and what keeps a wave a fight |
 | `js/specials.js` | The five special enemies (Stompy, Yoinky, Snipey, Healy, Sneaky) and Bony, the Reaper's skeletons: numbers and how they think. Looks, lasers and shockwaves are in `js/specialmodels.js` |
 | `js/gunners.js` | The four bullet-heavy enemies, and every kind of bullet: speed, size, homing, splitting |
 | `js/demolisher.js` | The Demolisher, one of the four regular bosses (`BOSSES_ABOUT` in `js/waves.js`; each boss wave picks one, and from wave 20 on also from `HARD_BOSSES`): its health, attacks and timing |
@@ -64,6 +65,7 @@ JavaScript modules in files opened that way.
 | `js/coop.js`, `js/crew.js`, `js/lobby.js` | Who is in the room and how they are doing, how friends look in the fight, and the Friends plate in the menu |
 | `js/versus.js`, `js/versuslink.js`, `js/versusplate.js` | Versus: teams, rounds and score, its messages between browsers, and its plate in the menu |
 | `js/bots.js` | The bots in versus: how well they aim, move and choose |
+| `js/picks.js`, `js/armoury.js` | Choosing your weapons before Practice and boss fights from the Index: what you can choose and did choose, and the page in the menu. Such a boss fight is a `battle.duel`: it ends when the boss is beaten |
 | `js/pvp.js` | How hard players hit each other. Waves and bosses don't use it |
 | `js/daily.js` | The daily run: the same maps, enemies, events, bosses and Garden offers for everyone on the same day (which starts at midnight UTC), and one try. Anything new that chance decides about a run should ask `battle.dice('its name')` instead of `Math.random` |
 | `js/lead.js`, `js/follow.js`, `js/wire.js` | The host's computer runs the enemies and tells the others (lead); theirs act it out and report what they hit (follow); the small messages in between (wire) |

@@ -121,7 +121,7 @@ export class Ledger {
 /** What to call it. */
 export function headline(run) {
   if (run.fight && run.end === 'won') return `You beat ${run.fightName}`;
-  if (run.fight && run.end === 'died' && !run.bosses.some((b) => b.beaten)) return `${run.fightName} won`;
+  if (run.fight) return run.end === 'died' ? `${run.fightName} won` : `You left ${run.fightName} waiting`;
   return run.end === 'quit' ? `You left on wave ${run.wave}` : `You reached wave ${run.wave}`;
 }
 /** Everything about a run in words, to paste to a friend, or to whoever balances the game. daily: { name } if it was the daily run. */
@@ -129,7 +129,7 @@ export function shareText(run, daily = run.daily) {
   const list = (items, none = 'none') => items.join(', ') || none, way = (o) => (o.way ? ` (${o.way})` : '');
   const lines = [
     `OOPSIE DAISIES: ${daily ? `Daily run, ${daily.name}` : run.when}`,
-    `${headline(run)}${run.start > 1 ? `, started at wave ${run.start}` : ''}. ${run.kills} kills${run.players > 1 ? ` (${run.team} together, ${run.players} players)` : ''} in ${clock(run.seconds)}.`,
+    `${headline(run)}${run.start > 1 && !run.fight ? `, started at wave ${run.start}` : ''}. ${run.kills} kills${run.players > 1 ? ` (${run.team} together, ${run.players} players)` : ''} in ${clock(run.seconds)}.`,
     ...(run.killer ? [`Killed by: ${run.killer.name}${way(run.killer)}`, `Last hits: ${list(run.killer.hits.map((h) => `${h.name}${way(h)} ${Math.round(h.damage)}, ${h.ago} s before`)).replaceAll(' s before, ', ' s before; ')}`] : []),
     `Bosses: ${list(run.bosses.map((b) => `${b.name} on wave ${b.wave} ${b.beaten ? 'beaten in' : 'not beaten after'} ${clock(b.seconds)} (level ${b.level}, cost you ${b.taken} health${b.downs ? `, down ${b.downs}x` : ''}, you did ${b.dealt})`)).replaceAll('), ', '); ')}`,
     `Damage done: ${list(run.weapons.map((w) => `${w.name} ${w.damage} (${w.kills} kills)`))}`,
