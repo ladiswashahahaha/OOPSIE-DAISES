@@ -5,7 +5,7 @@ import { KINDS } from './enemies.js';
 import { weapon } from './guns.js';
 import { ALL } from './upgrades.js';
 
-export const LINK = 'https://ladiswashahahaha.github.io/oopsie-daises/';
+export const LINK = 'https://ladiswashahahaha.github.io/OOPSIE-DAISES/';
 const SAVE = 'oopsie-last-run';
 const LAST = 5;      // how many of the hits before you fell are kept
 const SHORT = 20;    // seconds: a run you left sooner than this isn't worth remembering
