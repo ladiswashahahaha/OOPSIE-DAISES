@@ -7,6 +7,7 @@ export const STOMP = { wind: 0.55, near: 4, far: 19, lift: 5, speed: 12, reach: 
 export const HOOK = { wind: 0.75, far: 30, damage: 0.35, reel: 1.3 };
 export const SNIPE = { wind: 1.75, lock: 0.4, far: 70 }; // lock: the last moment, when it no longer follows you
 export const MEND = { reach: 15, snap: 19, share: 0.1, near: 4 };
+export const BONES = { down: 2.6, pile: 0.3, back: 0.6 }; // seconds in a pile, and how much health it has in there and after
 export const SNEAK = { wind: 0.5, strike: 5, flee: 2.6 };
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -167,5 +168,24 @@ export const specials = {
       if (!w.hit && Math.abs(flat(w, player) - w.r) < 0.6 && high < STOMP.high && high > -1.2) { w.hit = true; this.api.hurt(w.damage, w, { burn: w.burn, shove: 9 }); }
     }
     if (this.rings.some((w) => w.r > STOMP.reach)) this.rings = this.rings.filter((w) => w.r <= STOMP.reach);
+  },
+
+  /** Runs at you and swipes. The first time you kill it, it only falls apart: hit the pile before it finds all its pieces. */
+  bony(e, dt, player, dist, rise) {
+    if (e.act === 'heap') {
+      if (e.clock < BONES.down) return;
+      e.act = 'chase'; e.wait = 0.4; e.health = Math.max(e.health, e.maxHealth * BONES.back);
+      this.api.sound('snap', e.body);
+      return;
+    }
+    if (e.act === 'crouch') { if (this.spring(e, dt, player, dist, rise, 0.34)) e.wait = 1.1 + Math.random() * 0.6; return; }
+    if (dist < 6 && Math.abs(rise) < 3 && e.wait <= 0 && e.sees) { e.act = 'crouch'; e.clock = 0; return; }
+    this.go(e, this.chase(e, player, dist, rise), dt);
+  },
+  /** Does this hit only knock it to pieces? */
+  collapses(e) {
+    if (e.kind !== 'bony' || e.fell) return false;
+    Object.assign(e, { fell: true, act: 'heap', clock: 0, leap: null, health: e.maxHealth * BONES.pile });
+    return true;
   },
 };

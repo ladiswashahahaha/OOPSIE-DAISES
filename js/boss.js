@@ -89,8 +89,8 @@ export class Boss {
   gone() {}
 
   // ---------- Things in the air ----------
-  /** aim: a unit vector. */
-  shoot(from, aim, speed, damage, life = 6) { this.bolts.push({ x: from.x, y: from.y, z: from.z, vx: aim.x * speed, vy: aim.y * speed, vz: aim.z * speed, damage, life }); }
+  /** aim: a unit vector. hold: seconds it hangs in the air before it sets off. */
+  shoot(from, aim, speed, damage, life = 6, hold = 0) { this.bolts.push({ x: from.x, y: from.y, z: from.z, vx: aim.x * speed, vy: aim.y * speed, vz: aim.z * speed, damage, life, hold }); }
   /** Throws one lump in an arc and marks where it will land. */
   lob(from, x, z, near, time, lift, damage, radius) {
     const y = this.floor(x, z, near.y + 4);
@@ -103,12 +103,14 @@ export class Boss {
     this.strikes.push({ x, y, z, t: 0, time, radius, damage });
     this.api.warn({ x, y, z }, radius, time);
   }
-  /** A shockwave along the ground. Jump it. */
-  ripple(at, speed, damage, most = 40, r = 3) { this.waves.push({ x: at.x, y: at.y, z: at.z, r, speed, damage, most }); }
+  /** A shockwave along the ground. Jump it. every: 1 when it goes through all the ground there is, however high you stand. */
+  ripple(at, speed, damage, most = 40, r = 3, every = 0) { this.waves.push({ x: at.x, y: at.y, z: at.z, r, speed, damage, most, every }); }
   carry(dt) {
+    if (this.borrowed) return; // somebody else's: see raised in reaper.js
     for (const w of this.waves) w.r += w.speed * dt;
     this.waves = this.waves.filter((w) => w.r < w.most);
     for (const b of this.bolts) {
+      if (b.hold > 0) { b.hold -= dt; continue; } // hangs there first
       b.life -= dt;
       const v = Math.hypot(b.vx, b.vy, b.vz);
       if (raycast(this.map.solids, b, { x: b.vx / v, y: b.vy / v, z: b.vz / v }, v * dt)) b.life = 0;
@@ -127,12 +129,14 @@ export class Boss {
     for (const s of this.strikes) s.t += dt;
     this.strikes = this.strikes.filter((s) => s.t < s.time + 0.3);
   }
-  harm(dt, player) {
+  harm(dt, player, footing) {
+    if (this.borrowed) return;
     this.shotWait = (this.shotWait ?? 0) - dt;
     for (const w of this.waves) {
+      if (w.every && footing) w.y += (footing.y - w.y) * Math.min(1, dt * 10); // you see it at your own height
       if (w.hit || Math.abs(flat(w, player) - w.r) > 0.9) continue;
       const ground = this.nav.ground(player.x, player.z, player.y);
-      if (Math.abs(ground - w.y) > 1.6 || player.y - ground > 1.1) continue;
+      if ((w.every ? ground < this.map.lavaLevel : Math.abs(ground - w.y) > 1.6) || player.y - ground > 1.1) continue;
       w.hit = true;
       this.api.hurt(w.damage * this.power, w, { shove: 10 });
     }

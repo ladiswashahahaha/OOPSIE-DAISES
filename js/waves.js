@@ -2,6 +2,8 @@
 export const BOSS_EVERY = 10;
 export const GARDEN_EVERY = 2; // the Garden opens after every second wave
 export const BOSSES_ABOUT = ['demolisher', 'devourer', 'landlord', 'overseer']; // any of them can turn up on any boss wave
+export const HARD_BOSSES = ['toelicker', 'reaper']; // from HARD_FROM on they can too, and twice as often as each of the others
+export const HARD_FROM = 20;
 
 // weight: how common it is. cost: how much of the wave it uses up. from: first wave it appears in.
 const ROSTER = [
@@ -84,9 +86,9 @@ export function waveSpec(n, players = 1) {
   };
 }
 
-/** Which boss turns up next. Never the one you just had. */
-export function pickBoss(last = null, random = Math.random) {
-  const left = BOSSES_ABOUT.filter((kind) => kind !== last);
+/** Which boss turns up on this wave. Never the one you just had. */
+export function pickBoss(last = null, random = Math.random, wave = BOSS_EVERY) {
+  const hard = wave >= HARD_FROM ? HARD_BOSSES : [], left = [...BOSSES_ABOUT, ...hard, ...hard].filter((kind) => kind !== last);
   return left[Math.floor(random() * left.length)];
 }
 

@@ -24,11 +24,12 @@ export const KINDS = {
   snipey: { name: 'Snipey McSnipeface', health: 55, speed: 6.4, weight: 1, damage: 32, half: 0.45, tall: 1.9, head: { y: 2.1, r: 0.4 } },
   healy: { name: 'Healy McHealface', health: 70, speed: 7.8, weight: 0.9, damage: 0, half: 0.5, tall: 1.5, head: { y: 1.7, r: 0.38 } },
   sneaky: { name: 'Sneaky McSneakface', health: 45, speed: 10, weight: 0.8, damage: 22, half: 0.45, tall: 1.4, head: { y: 1.5, r: 0.38 } },
+  bony: { name: 'Bony McBoneface', health: 46, speed: 9.5, weight: 0.7, damage: 14, half: 0.42, tall: 1.5, head: { y: 1.62, r: 0.36 } }, // only the Reaper brings these
 };
 const BIG = { size: 1.45, health: 2.6, damage: 1.25, speed: 0.92, weight: 2 }; // now and then a wave brings a big one
-const NEVER_BIG = new Set(['healy', 'sneaky']);
+const NEVER_BIG = new Set(['healy', 'sneaky', 'bony']);
 const LAVA = { health: 1.5, damage: 1.25, speed: 1.15 }; // the Demolisher's own versions
-const TURN = { zoomy: 14, shooty: 9, shieldy: 1.7, explody: 9, floaty: 6, spinny: 7, splitty: 4, seeky: 8, stompy: 6, yoinky: 6, snipey: 5, healy: 9, sneaky: 12 }; // radians per second
+const TURN = { zoomy: 14, shooty: 9, shieldy: 1.7, explody: 9, floaty: 6, spinny: 7, splitty: 4, seeky: 8, stompy: 6, yoinky: 6, snipey: 5, healy: 9, sneaky: 12, bony: 9 }; // radians per second
 const FUSE = 0.7, BLAST = 5.5;
 
 const RANGED = new Set(['shooty', 'spinny', 'splitty', 'seeky', 'snipey']); // happy to stand still while they can see you
@@ -389,9 +390,9 @@ export class Horde {
     let best = null;
     for (const e of this.list) {
       if (!e.alive) continue;
-      const { head } = KINDS[e.kind], b = e.body, size = e.size ?? 1, half = KINDS[e.kind].half * size, tall = KINDS[e.kind].tall * size;
+      const { head } = KINDS[e.kind], b = e.body, size = e.size ?? 1, half = KINDS[e.kind].half * size, flatOut = e.act === 'heap', tall = KINDS[e.kind].tall * size * (flatOut ? 0.4 : 1);
       const box = raycast([{ x0: b.x - half, x1: b.x + half, y0: b.y, y1: b.y + tall, z0: b.z - half, z1: b.z + half, ramp: null }], o, d, far);
-      const top = head && raySphere(o, d, { x: b.x, y: b.y + head.y * size, z: b.z }, head.r * size);
+      const top = !head || flatOut ? null : raySphere(o, d, { x: b.x, y: b.y + head.y * size, z: b.z }, head.r * size);
       const t = Math.min(box?.t ?? Infinity, top ?? Infinity);
       if (t >= (best?.t ?? far)) continue;
       const blocked = this.blocks(e, d);

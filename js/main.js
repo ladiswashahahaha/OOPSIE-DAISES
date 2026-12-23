@@ -1192,7 +1192,8 @@ function simulate(dt) {
   else if (health > maxHealth) health = Math.max(maxHealth, health - 4 * dt); // a Second Stomach empties again
   else if (sinceHurt > regenWait) health = Math.min(maxHealth, health + regenRate * dt);
   if (player.y < fallLimit && health > 0) {
-    if ((dream.inside && dream.phase !== 'duel') || battle.events.on || (mode === 'versus' && versus.phase !== 'fight')) placePlayer(); // nothing can hurt you there yet
+    if (battle.inside) Object.assign(player, { y: fallLimit, vx: 0, vy: 0, vz: 0 });
+    else if ((dream.inside && dream.phase !== 'duel') || battle.events.on || (mode === 'versus' && versus.phase !== 'fight')) placePlayer(); // nothing can hurt you there yet
     else if (map.boss && map.lavaLevel > -30) { // bounce off the lava, burnt but with a chance to get back
       hurtPlayer(LAVA_DAMAGE, player, { raw: true });
       player.vy = map.bounce ?? LAVA_BOUNCE; player.y = fallLimit; player.grounded = false; player.jumped = true; player.flight = null;

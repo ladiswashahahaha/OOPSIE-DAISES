@@ -9,6 +9,9 @@ const MOODS = {
   void: { haze: '#1b1a22', middle: '#0d0c13', sunTop: '#050408', sunLow: '#020203', glow: '#8d8a9c', below: '#3a3946', sun: '#a9abc0', ember: '#e8e6f0', sea: '#24232d', lamps: '#24232c' }, // the nightmare
   tar: { haze: '#4d3a24', middle: '#33283a', sunTop: '#fff0b8', sunLow: '#d98a2c', glow: '#80592a', below: '#ffb04a', sun: '#ffd9a0', ember: '#ffd27a' },
   storm: { haze: '#2c1c52', middle: '#1b1646', sunTop: '#ffffff', sunLow: '#a274ff', glow: '#5a35a0', below: '#9a5cff', sun: '#dccbff', ember: '#cda8ff', lamps: '#d9b8ff' },
+  bath: { haze: '#6d3346', middle: '#3f2a55', sunTop: '#fff4ea', sunLow: '#ff86a4', glow: '#a04a62', below: '#5fe0c8', sun: '#ffd9cf', ember: '#d8fff4', lamps: '#ffe0b0' }, // somebody's bathroom
+  belly: { haze: '#7a1f33', middle: '#4a0f26', sunTop: '#ff9ab0', sunLow: '#8a1230', glow: '#7a1c34', below: '#8dff4a', sun: '#ffd0c4', ember: '#d8ff7a', lamps: '#ff8a9a' },
+  mist: { haze: '#16283a', middle: '#0f1730', sunTop: '#ffffff', sunLow: '#8fc4e0', glow: '#2f5a78', below: '#3f9ac0', sun: '#c8e4ff', ember: '#9ff0ff', lamps: '#8fe8ff' },
   acid: { haze: '#23481a', middle: '#123a2c', sunTop: '#f0ffb0', sunLow: '#6fae2a', glow: '#3f6a22', below: '#8dff4a', sun: '#e6ffc8', ember: '#a8ff59' },
 };
 
@@ -93,8 +96,8 @@ export function createBackdrop(scene, tiles) {
     m.image = c; m.source = new THREE.Source(c); m.needsUpdate = true;
     return m;
   };
-  const seas = { lava: flow('lava'), acid: flow('acid'), tar: dyed('#0d090c', '#1c1310', '#3a2413', '#8a5a1e', '#ffc65a'), storm: dyed('#120a2a', '#24124e', '#4a259a', '#8d5cf0', '#f0e2ff') }, windows = new THREE.MeshBasicMaterial({ color: '#ffa040' });
-  seas.void = seas.lava;
+  const seas = { lava: flow('lava'), acid: flow('acid'), tar: dyed('#0d090c', '#1c1310', '#3a2413', '#8a5a1e', '#ffc65a'), storm: dyed('#120a2a', '#24124e', '#4a259a', '#8d5cf0', '#f0e2ff'), bath: dyed('#1f6f74', '#2f9c98', '#5cc9ba', '#b4f2e4', '#ffffff'), mist: dyed('#050a14', '#0c1a2c', '#1c3a52', '#4d8aa6', '#d4f6ff') }, windows = new THREE.MeshBasicMaterial({ color: '#ffa040' });
+  seas.void = seas.lava; seas.belly = seas.acid;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: seas.lava }));
   sea.position.y = LAVA_LEVEL;
   scene.add(sea);

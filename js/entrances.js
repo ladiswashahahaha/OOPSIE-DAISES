@@ -1,6 +1,7 @@
 // The bosses' entrances, as scripts for cutscene.js. The boss does what it always does in its 'intro'; this only
 // films it, in time with the boss's own clock, so friends see the same thing at the same moment.
 import { BODY } from './demolisher.js';
+import { GRAB } from './footbath.js';
 
 const ease = (k) => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * k;
 const between = (a, b, k) => ({ x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), z: mix(a.z, b.z, k) });
@@ -58,7 +59,65 @@ const SHOTS = {
       { until: 6.9, fov: 58, view: (t, k) => ({ at: at(mix(18, 15, k), -5, 5), look: boss.centre(), roll: 0.09 }) },
     ];
   },
+  // A bathtub, bubbles, two eyes. It licks one of them. Then it looks at your feet.
+  toelicker(boss, mark) {
+    const l = Math.hypot(mark.x, mark.z), f = { x: mark.x / l, z: mark.z / l }, at = (out, side, y) => ({ x: f.x * out + f.z * side, y, z: f.z * out - f.x * side });
+    return [
+      { until: 3.1, fov: 54, view: (t, k) => ({ at: at(mix(20.5, 16, ease(k)), mix(-6, -3.5, k), mix(-1.5, -3.4, k)), look: at(4, 0, -4.6), roll: 0.04 }) },
+      { until: 4.6, fov: 68, view: (t, k) => ({ at: at(l + mix(3.6, 4.4, k), -1.6, mark.y + mix(0.8, 1.2, k)), look: at(0, 0, mix(-2, 5, ease(k))) }) },
+      { until: 6.1, fov: 50, view: (t, k) => ({ at: at(mix(20, 17, ease(k)), 3.5, 5.5), look: at(3, 0, 3.6), roll: -0.06 }) },
+      { until: 6.9, fov: 26, view: (t, k) => ({ at: at(l - 12, -2.6, mark.y + 1.3), look: { x: mark.x, y: mark.y + mix(1.5, 0.45, ease(k)), z: mark.z }, roll: 0.05 }) }, // your feet
+    ];
+  },
+  // The oldest joke there is, and it is on you.
+  sole(boss, mark) {
+    const l = Math.hypot(mark.x, mark.z), f = { x: mark.x / l, z: mark.z / l }, at = (out, side, y) => ({ x: f.x * out + f.z * side, y, z: f.z * out - f.x * side });
+    return [
+      { until: 2.2, fov: 60, view: (t, k) => ({ at: at(l - mix(4, 3.4, k), 1.6, mark.y + 1), look: { x: mark.x, y: mark.y + 1, z: mark.z }, roll: -0.08 }) },
+      { until: 3.9, fov: 60, view: (t, k) => ({ at: at(mix(17, 14, k), -5, 1), look: at(0, 0, mix(1, 8, ease(k))) }) },
+      { until: 5.5, fov: 48, view: (t, k) => ({ at: at(mix(13, 9.5, ease(k)), 0, 6), look: at(0, 0, 6) }) },
+      { until: 6.9, fov: 62, view: (t, k) => ({ at: at(l + mix(3.4, 4.2, k), 1.3, mark.y + 1.6), look: at(0, 0, 6), roll: 0.05 }) },
+    ];
+  },
+  // He has his back to you. He heard that. He checks his list first.
+  reaper(boss, mark) {
+    const l = Math.hypot(mark.x, mark.z), f = { x: mark.x / l, z: mark.z / l }, at = (out, side, y) => ({ x: f.x * out + f.z * side, y, z: f.z * out - f.x * side });
+    return [
+      { until: 2.2, fov: 58, view: (t, k) => ({ at: at(l - mix(2, 6, ease(k)), 2.4, mark.y + mix(1.2, 1.9, k)), look: at(0, 0, mix(3, 4.4, k)) }) },
+      { until: 4.2, fov: 46, view: (t, k) => ({ at: at(mix(11, 8.5, ease(k)), -1.5, mix(5.4, 6.2, k)), look: at(0, 0, 6.2), roll: 0.04 }) },
+      { until: 5.5, fov: 40, view: (t, k) => ({ at: at(7.5, -3.6, 6), look: at(1.6, -1, 4.9), roll: -0.05 }) },
+      { until: 6.9, fov: 64, view: (t, k) => ({ at: at(mix(12, 9.5, k), 2, 1.5), look: at(0, 0, 6), roll: 0.09 }) },
+    ];
+  },
 };
+
+/**
+ * The Toelicker isn't as dead as it looks: a hand comes out of its mouth for you. at: where you stand; carry(place)
+ * puts you somewhere, dark() turns the lights out.
+ */
+export function taken(battle, boss, at, { carry, dark, skipped }) {
+  const maw = boss.maw(), l = Math.hypot(at.x - maw.x, at.z - maw.z) || 1, f = { x: (at.x - maw.x) / l, z: (at.z - maw.z) / l };
+  const from = (out, side, y) => ({ x: maw.x + f.x * out + f.z * side, y, z: maw.z + f.z * out - f.x * side }), hand = () => boss.handFor(at);
+  return {
+    time: () => (battle.boss === boss && boss.state === 'grab' ? boss.clock : Infinity), skipped,
+    shots: [
+      { until: 2.1, fov: 52, view: (t, k) => ({ at: from(mix(13, 10.5, ease(k)), mix(-5, -3, k), maw.y + mix(3.4, 2.2, k)), look: { ...maw, y: maw.y + 0.6 }, roll: 0.06 }) },
+      { until: GRAB.hold + 0.1, fov: 74, view: (t, k) => ({ at: { ...from(l + 3.4, -1.6, at.y + 1.3) }, look: between({ ...maw }, hand(), 0.65) }) },
+      { until: GRAB.pull, fov: 58, view: (t, k) => ({ at: from(l - mix(4.6, 4, k), -2.4, at.y + 1.9), look: { x: at.x, y: at.y + 1.1, z: at.z }, roll: -0.09 }) },
+      { until: GRAB.end, fov: 80, view: (t, k) => { const h = hand(), b = ease(k); return { at: { x: mix(h.x + f.x * 5, maw.x + f.x * 1.2, b * b), y: mix(h.y + 1.6, maw.y + 0.4, b), z: mix(h.z + f.z * 5, maw.z + f.z * 1.2, b * b) }, look: { x: maw.x - f.x * 3, y: maw.y, z: maw.z - f.z * 3 }, roll: b * 0.7 }; } },
+    ],
+    step: (dt, t) => {
+      const h = hand();
+      carry(t < GRAB.hold ? at : { x: h.x, y: h.y - 0.9, z: h.z });
+      if (t > GRAB.end - 0.25) dark();
+    },
+  };
+}
+/** Where the hand finds you: on the toe in front of its face, next to your friends. n: your number. */
+export function reachable(map, boss, n = 0) {
+  const s = Math.sin(boss.yaw), c = Math.cos(boss.yaw), toe = map.slabs.filter((o) => !o.gone).sort((a, b) => (b.x * s + b.z * c) - (a.x * s + a.z * c))[0], l = Math.hypot(toe.x, toe.z), out = [0, 1, -1, 0][n] * APART, side = n > 2 ? -3.5 : -1.8; // clear of the knuckle
+  return { x: toe.x + (toe.x / l) * out + (toe.z / l) * side, y: toe.y, z: toe.z + (toe.z / l) * out - (toe.x / l) * side, yaw: Math.atan2(toe.x, toe.z) };
+}
 
 /** The script for this boss. */
 export function entrance(kind, boss, mark, { name, line }, skipped) {
@@ -72,6 +131,15 @@ export class Entrances {
   constructor(battle, game, names) { Object.assign(this, { battle, game, names }); }
   meet() {
     const { battle, game } = this, { boss, map, link } = battle;
+    if (boss?.state === 'grab' && this.gone !== boss) {
+      this.gone = boss;
+      boss.prey = (link?.team ?? [battle.solo]).map((m) => ({ from: reachable(map, boss, m.id), now: m.body })); // a hand for everyone
+      if (boss.clock < 1 && game.free()) {
+        const at = reachable(map, boss, link?.me ?? 0);
+        game.stand(at);
+        battle.scene.play(taken(battle, boss, at, { carry: (p) => Object.assign(game.player(), { x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0 }), dark: () => game.fade(true), skipped: () => { if (!link) this.hurry(); } }));
+      }
+    }
     if (boss === this.met) return;
     this.met = boss;
     if (!boss || boss.state !== 'intro' || boss.clock > 1 || !SHOTS[map.boss] || !game.free()) return; // you can also come in too late for it
@@ -80,12 +148,13 @@ export class Entrances {
     // With friends the others may still be watching, so then you just wait in your own body.
     battle.scene.play(entrance(map.boss, boss, mark, this.names[map.boss], () => { if (!link) this.hurry(); }));
   }
-  /** Nobody is watching any more: the boss gets its entrance over with at once. */
+  /** Nobody is watching any more: the boss gets its entrance, or its hand, over with at once. */
   hurry() {
     const { battle, game } = this, { boss } = battle;
+    const { state } = boss;
     this.hurried = true;
-    try { for (let t = 0; t < 12 && boss.state === 'intro'; t += 1 / 60) boss.think(1 / 60, game.player(), battle.footing); } finally { this.hurried = false; }
+    try { for (let t = 0; t < 12 && boss.state === state; t += 1 / 60) boss.think(1 / 60, game.player(), battle.footing); } finally { this.hurried = false; }
   }
   /** Is this something you shouldn't notice while it hurries? */
-  muffles(name, what) { return this.hurried && name !== 'crumble' && !CRIES.has(what); }
+  muffles(name, what) { return this.hurried && !['crumble', 'swallowed', 'fade'].includes(name) && !CRIES.has(what); }
 }
