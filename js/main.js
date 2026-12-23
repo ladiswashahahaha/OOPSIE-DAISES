@@ -34,6 +34,8 @@ import { Bestiary, ENTRIES, GOALS } from './bestiary.js';
 import { Progress } from './progress.js';
 import { Closet } from './cosmetics.js';
 import { Wardrobe } from './wardrobe.js';
+import { Ledger, shareText } from './ledger.js';
+import { Report } from './report.js';
 import { Controls, makeTabs } from './menu.js';
 import { actionFor } from './keybinds.js';
 import { Aim } from './aim.js';
@@ -124,7 +126,8 @@ const battle = new Battle(scene, art.tiles, effects, {
   play: (name, at) => play(name, at && at !== player ? Math.min(1, 14 / (6 + Math.hypot(at.x - player.x, at.z - player.z))) : 1),
   announce: (text) => announce(text),
   title: showTitle,
-  struck: (...a) => hurtTarget(...a),
+  struck: (target, damage, crit, at, quiet = false, by = 'parry') => hurtTarget(target, damage, crit, at, quiet, by),
+  nuked: (left) => ledger.dealt('nuke', left, true),
   fade(on) { $('fade').classList.remove('slow'); $('fade').classList.toggle('on', on); },
   defeated,
   enter(next) { enterMap(next); placePlayer(); burning = 0; battle.arrive(next); },
@@ -172,13 +175,14 @@ hand.add(muzzleFlash);
 const figure = new PlayerFigure(art.guns);
 figure.root.visible = false;
 scene.add(figure.root);
-const portrait = { scene: new THREE.Scene(), figure: new PlayerFigure(art.guns), stand: new THREE.PerspectiveCamera(30, 1, 0.1, 20), body: createPlayer({ x: 0, y: 0, z: 0 }) };
+const portrait = { scene: new THREE.Scene(), figure: new PlayerFigure(art.guns), stand: new THREE.PerspectiveCamera(30, 1, 0.1, 20), fallen: new THREE.PerspectiveCamera(36, 1, 0.1, 20), dark: new THREE.Color('#2a0b12'), body: createPlayer({ x: 0, y: 0, z: 0 }) };
 {
   const light = new THREE.DirectionalLight('#ffe2c4', 3.6);
   light.position.set(-2, 3, 3);
   portrait.scene.add(new THREE.HemisphereLight('#c9bcff', '#ff5a30', 2.4), light, portrait.figure.root);
   portrait.stand.position.set(0, 1.5, 4.1); // in the menu: from the knees up, standing in the arena
   portrait.stand.lookAt(0, 1.32, 0);
+  portrait.fallen.position.set(0.4, 1.6, 3);
 }
 
 // ---------- The Garden: upgrades between waves ----------
@@ -187,7 +191,7 @@ let gardening = false, gardenWait = 0;
 const gadgets = new Gadgets({
   foes: () => foes, solids: () => map.solids, player: () => player, yaw: () => yaw,
   eye() { lookAlong(); return from; }, aim: () => aim,
-  strike(target, damage, at, quiet = false) { if (target.alive !== false) hurtTarget(target, damage, false, { x: at.x, y: at.y, z: at.z }, quiet); },
+  strike(target, damage, at, quiet = false, by) { if (target.alive !== false) hurtTarget(target, damage, false, { x: at.x, y: at.y, z: at.z }, quiet, by); },
   sound: (name, at) => battle.game.play(name, at),
   burst: (at, colours, count, speed) => effects.burst(at, colours, count, speed),
   boom(at, radius, look) { ring(at, radius, look); shake = Math.max(shake, 0.2); },
@@ -206,7 +210,7 @@ function ring(at, radius, look) { gadgetView.boom(at, radius, look); coop.link?.
 // The weapons that do more than fire bullets.
 const arsenal = new Arsenal({
   foes: () => foes, solids: () => map.solids, player: () => player, floor: () => fallLimit - 6, gadgets, guest: () => !!battle.link?.guest,
-  strike(target, damage, at, crit, quiet) { if (target.alive !== false) hurtTarget(target, damage, crit, { x: at.x, y: at.y, z: at.z }, quiet); },
+  strike(target, damage, at, crit, quiet, by) { if (target.alive !== false) hurtTarget(target, damage, crit, { x: at.x, y: at.y, z: at.z }, quiet, by); },
   nudge: (e, x, y, z) => nudge(e, x, y, z),
   shove(e, dir, force) { if (foes.shove) foes.shove(e, dir, force); else boostPlayer(e.body, dir, force); },
   sound: (name, at) => battle.game.play(name, at),
@@ -225,8 +229,8 @@ const arsenal = new Arsenal({
   },
   streak: (a, b, colour) => effects.tracer(new THREE.Vector3(a.x, a.y, a.z), new THREE.Vector3(b.x, b.y, b.z), colour),
   look: () => { const c = Math.cos(pitch); return { from: { x: player.x, y: player.y + eyeHeight(player), z: player.z }, dir: { x: -Math.sin(yaw) * c, y: Math.sin(pitch), z: -Math.cos(yaw) * c } }; },
-  nuke(at, left) { goNuclear(at, left); if (!left) earned(closet.add('nukes')); }, scorch(at) { if (foes !== battle) return false; battle.scorch(at); return true; },
-  landed(g, at, hit) { if (g.pop && ++podCount % g.pop.every === 0) popPod(new THREE.Vector3(at.x, at.y, at.z), g.pop, hit); },
+  nuke(at, left) { goNuclear(at, left); if (!left) { nuked = time; earned(closet.add('nukes')); } }, scorch(at) { if (foes !== battle) return false; battle.scorch(at); return true; },
+  landed(g, at, hit) { if (g.pop && ++podCount % g.pop.every === 0) popPod(new THREE.Vector3(at.x, at.y, at.z), g.pop, hit, g.id); },
 });
 const arsenalView = new ArsenalView(scene), nukeView = new NukeView(scene), loaded = []; // loaded: the weapons that were last filled up
 const wardrobe = [new Outfit(figure), new Outfit(portrait.figure), new Bolts(viewModel.guns)], dressArms = dressHands(viewModel.arms);
@@ -297,7 +301,7 @@ const coop = new Coop({
   start(m) { armoury.close(); if (m.versus) startVersus(m.versus); else startWaves(m.wave, false, m); },
   arms: () => planned(),
   matchOver,
-  over(wave, kills, won) { if (typeof won === 'boolean') fightEnd(won); else stared(), leaveRun(`You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed together. ${coop.role === 'host' ? 'Press Start for another go.' : 'The host can start another go.'}`); },
+  over(wave, kills, won) { if (typeof won === 'boolean') { fightEnd(won); return; } const run = shutBooks('died', { wave, team: kills }), silent = stared(); leaveRun(`You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed together. ${coop.role === 'host' ? 'Press Start for another go.' : 'The host can start another go.'}`); if (!silent) showReport(run); },
   left(text, ran) { if (ran) leaveRun(mode === 'versus' ? 'The match is over' : 'The run is over', text); },
   changed() { lobby?.fill(); versusPlate?.fill(); whoIsReady(); showMenuButtons(); applyStyle(); },
   dressed: (m) => crew.dress(m),
@@ -343,7 +347,7 @@ const lobby = new Lobby(coop, {
   leave() { const ran = coop.running; coop.close(); if (ran) leaveRun('You left the room', 'Your friends will miss you.'); lobby.fill(); },
 });
 const versusPlate = new VersusPlate(coop, lobby, { $, storage: (() => { try { return localStorage; } catch { return null; } })(), start: () => launch(begin.versus) });
-addEventListener('pagehide', () => coop.close());
+addEventListener('pagehide', () => { shutBooks('quit'); coop.close(); });
 // What friends do, on your screen.
 Object.assign(battle.acts, {
   fired: (slot, from, dir, ends) => crew.fired(battle.by, slot, from, dir, ends),
@@ -361,6 +365,7 @@ function report() {
 function shareShot(ends = []) { coop.link?.tell('fired', [gun, from, aim, ends]); }
 function goDown(text) {
   if (status === 'down') return;
+  ledger.down();
   status = 'down'; bleed = REVIVE.bleed; revive = 0; health = 0; burning = 0; oopsies++;
   arsenal.hook = arsenal.dash = null; arsenal.trail = []; reloadTime = 0; scooter.drop();
   if (player.y < fallLimit) backToFooting();
@@ -422,6 +427,7 @@ let storage = null;
 try { storage = localStorage; } catch { /* storage may be blocked */ }
 const daily = new Daily(storage, location.origin + location.pathname);
 const progress = new Progress(GOALS, storage);
+const ledger = new Ledger(storage, (kind) => BOSSES[kind]?.name);
 const bestiary = new Bestiary(art.tiles, progress, drawPicture, (kind) => {
   if (coop.members.size >= TOGETHER) { $('notice').textContent = 'That takes four at most. Versus has room for all of you.'; return; }
   if (coop.role === 'guest') { $('notice').textContent = 'Only the host can start a fight. Ask nicely.'; return; }
@@ -453,8 +459,9 @@ function whoIsReady() {
   armoury.note('Fight!', !coop.members.size ? '' : slow.length ? `Still choosing: ${slow.join(', ')}` : 'Everyone is ready.');
 }
 /** yours: false when a friend got it. at: where it stood. */
-function defeated(kind, yours = true, at) {
-  if (mode === 'waves' && yours) gadgets.killed(at);
+function defeated(kind, yours = true, at, id) {
+  if (mode === 'waves' && yours) { gadgets.killed(at); ledger.killed(); if (battle.link?.guest && at) ledger.dealt(time - nuked < 3 ? 'nuke' : aimed.get(id), 0, true); } // the host decides whose it was
+  if (BOSSES[kind]) ledger.beaten(battle.map?.boss ?? kind);
   if (progress.add(kind)) {
     toast('New in the Index: ', ENTRIES.find((e) => e.kind === kind).name);
     for (const w of WEAPONS) if (w.needs === kind) toast('Unlocked for good: ', w.name, '. Look for it in The Garden.');
@@ -464,7 +471,7 @@ function defeated(kind, yours = true, at) {
 // The gardener's scooter. See scooter.js.
 const scooter = new Scooter({
   player: () => player, foes: () => foes, solids: () => map.solids,
-  strike(target, damage, at) { if (target.alive !== false) hurtTarget(target, damage, false, at); },
+  strike(target, damage, at) { if (target.alive !== false) hurtTarget(target, damage, false, at, false, 'scooter'); },
   shove(e, dir, force) { if (foes.shove) foes.shove(e, dir, force); else boostPlayer(e.body, dir, force); },
   touch: (e) => arsenal.touch(e, guns[2]), grace(seconds) { gadgets.grace = Math.max(gadgets.grace, seconds); },
   sound: (name, loud, pitch) => play(name, loud, pitch), burst: (...a) => effects.burst(...a), shout,
@@ -556,7 +563,7 @@ const fist = new Fist();
 let slapping = false; // the punch key is down for punching, not for pressing something
 const knuckles = new Knuckles({
   foes: () => foes, solids: () => map.solids, player: () => player, stats: () => build.stats, clear: (a, b) => gadgets.clear(a, b),
-  strike: (target, damage, at) => { if (target.alive !== false) hurtTarget(target, damage, false, at); },
+  strike: (target, damage, at) => { if (target.alive !== false) hurtTarget(target, damage, false, at, false, build.stats.fist.id); },
   shove(e, dir, force) { if (foes.shove) foes.shove(e, dir, force); else boostPlayer(e.body, dir, force); },
   sound: (name, at) => battle.game.play(name, at), burst: (...a) => effects.burst(...a), boom: ring,
   spit(g, eye, dir) { play('spit'); arsenal.launch(g, eye, dir, 1); shareFist(['spit']); },
@@ -592,6 +599,7 @@ function enterMap(next) {
 /** Practice on a named map. Ends a run in waves mode, if there was one. */
 function loadMap(seed) {
   if (coop.running) return; // friends are counting on you
+  shutBooks('quit'); recap.close();
   const called = summons(seed); if (called) seed = SUMMONS;
   status = 'up'; crew.clear();
   mode = 'practice'; foes = targets; started = false;
@@ -608,6 +616,7 @@ function loadMap(seed) {
 }
 /** nightmare: go straight to The Oopsie instead. invite: a friend is the host, and this is what they said (see coop.js). */
 function startWaves(wave, nightmare = false, invite = null, boss = null, today = false) {
+  shutBooks('quit'); recap.close(); // before the daily run stops, so its numbers know which day it was
   const first = today && daily.start();
   if (!today) daily.stop();
   if (gardening) { garden.quit(); gardening = false; }
@@ -635,6 +644,8 @@ function startWaves(wave, nightmare = false, invite = null, boss = null, today =
   }
   if (coop.running) { coop.dress(); lobby.fill(); showMenuButtons(); }
   if (status === 'late') { tabs.open('play'); $('result').hidden = true; play('wave'); }
+  aimed.clear();
+  ledger.open({ wave: invite?.start ?? wave, seed: map.seed, fight: battle.duel, players: coop.running ? coop.everyone.length : 1, version: coop.game.version });
   if (wave === 1 && !nightmare && (invite ? invite.fresh && !invite.dream : true)) { // everybody grows out of a pot first
     battle.scene.play(opening.script(coop.running ? coop.everyone.map((m) => m.id) : [0], coop.running ? coop.you.id : 0, () => { if (status === 'late') setPlaying(false); }, (id) => (coop.running && id !== coop.you.id ? coop.members.get(id)?.style : closet.style)));
     if (status === 'late') setPlaying(false);
@@ -642,6 +653,7 @@ function startWaves(wave, nightmare = false, invite = null, boss = null, today =
 }
 /** Team against team. invite: a friend is the host, and this is how far their match is (see versus.js). */
 function startVersus(invite = null) {
+  shutBooks('quit'); recap.close();
   daily.stop();
   if (gardening) { garden.quit(); gardening = false; }
   if (map.boss) enterMap(generateMap(randomSeedName()));
@@ -683,25 +695,30 @@ const begin = {
   practice() { if (coop.running) return; popped = oopsies = 0; loadMap(map.boss ? randomSeedName() : map.seed); started = true; },
 };
 /** The gardener got you: only his eyes, for a long time. The menu is behind them when he lets you go. */
-function stared() { if (map.boss === 'gardener') snap.lose(); }
+function stared() { if (map.boss !== 'gardener') return false; snap.lose(); return true; }
 /** The run is over: hand the mouse back and show how it went. */
 function endRun() {
   if (battle.duel) { fightEnd(battle.won); return; }
   const { wave, kills, startWave } = battle;
   const full = startWave === 1, old = best;
   if (full && wave > best) { best = wave; showBest(); try { localStorage.setItem('oopsie-best-wave', best); } catch { /* fine */ } }
-  const today = daily.running;
-  daily.finish(wave);
-  stared();
-  leaveRun(today ? `Daily run: wave ${wave}` : `You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed. ${!full ? 'Runs that start at the boss don\'t count for your best.' : wave > old ? 'New best!' : `Your best is wave ${old}.`}`);
+  const today = daily.running, run = shutBooks('died'), silent = stared();
+  daily.finish(wave, run && shareText(run));
+  leaveRun(today ? `Daily run: wave ${wave}` : `You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed. ${!full ? 'Boss fights don\'t count for your best.' : wave > old ? 'New best!' : `Your best is wave ${old}.`}`);
+  if (!silent) showReport(run);
 }
+/** Closes the books on this run. Returns its numbers, or null if there was no run. See ledger.js. */
+function shutBooks(end, more = {}) { return ledger.close(end, { wave: battle.wave, team: battle.kills, build, daily: daily.running, ...more }); }
+/** The page with everything that happened. Not after the gardener got you: that ending is his, so then it only waits behind "Last run". */
+function showReport(run, doors) { if (run) recap.show(run, $('result').children[1].textContent, doors); }
 /** A boss fight from the Index is over, one way or the other. */
 function fightEnd(won) {
   const kind = battle.duel, { name } = ENTRIES.find((e) => e.kind === kind), host = coop.role !== 'guest';
-  if (!won) stared();
+  const run = shutBooks(won ? 'won' : 'died'), silent = !won && stared(), more = [...(host ? [['Weapons', () => prepare(kind)]] : []), ['The Index', () => tabs.open('index')]];
   leaveRun(won ? `${coop.role ? 'Together you' : 'You'} beat ${name}` : `${name} won`,
     kind === 'oopsie' ? (won ? 'It gets to rest now. Until you wake it up again.' : 'It says you can try again whenever you like.') : won ? `Beaten ${progress.counts[kind] === 1 ? 'once' : `${progress.counts[kind]} times`} now. It is already asking for a rematch.` : 'You lose nothing. Except this one.',
-    [...(host ? [['Fight again', () => again()], ['Weapons', () => prepare(kind)]] : []), ['The Index', () => tabs.open('index')]]);
+    [...(host ? [['Fight again', () => again()]] : []), ...more]);
+  if (!silent) showReport(run, more);
 }
 /** doors: buttons under the text, as [name, what it does]. */
 function leaveRun(title, text, doors = []) {
@@ -718,6 +735,18 @@ function leaveRun(title, text, doors = []) {
   row.append(...doors.map(([name, open]) => { const b = Object.assign(document.createElement('button'), { textContent: name }); b.addEventListener('click', open); return b; }));
   $('result').append(row);
 }
+const recap = new Report({ $, sheet: art.guns,
+  picture(who, canvas, dt, time) {
+    const entry = ENTRIES.find((e) => e.kind === who);
+    if (entry) { bestiary.picture(entry, canvas, dt, time, Math.sin(time * 0.5) * (entry.boss ? 0.35 : 0.6), true); return; } // you have seen it by now
+    portrait.figure.update(portrait.body, { yaw: 1.9, gun, down: 1 }, dt, time); // nobody to blame but yourself
+    portrait.fallen.lookAt(0, 1, 0); portrait.scene.background = portrait.dark; drawPicture(portrait.scene, portrait.fallen, canvas); portrait.scene.background = null;
+  },
+  canAgain: (run) => !run.daily && coop.role !== 'guest',
+  again: ({ fight }) => launch(fight === 'oopsie' ? begin.oopsie : fight ? () => begin.boss(fight) : begin.waves), // also a run from yesterday
+  changed() { showMenuButtons(); },
+});
+$('lastrun').addEventListener('click', () => { if (ledger.last) recap.show(ledger.last); });
 let best = 0;
 try { best = Number(localStorage.getItem('oopsie-best-wave')) || 0; } catch { /* fine */ }
 function showBest() { $('best').textContent = best ? `Best: wave ${best}` : ''; }
@@ -763,6 +792,10 @@ function placePlayer() {
   outTime = 0; stepSmooth = 0;
 }
 
+/** Writes down what cost you health. Returns who it was. */
+function blame(amount, who, how) { return ledger.hurt(Math.min(amount, health), { who: who ?? undefined, how: how ?? undefined, here: map.boss || undefined }); }
+let litBy = {}, nuked = -Infinity; // who set you alight, and when your nuclear bomb went off
+const aimed = new Map(); // what you last hit each enemy with
 function knockOut(text) {
   if (mode === 'versus') {
     if (status !== 'up') return;
@@ -774,6 +807,7 @@ function knockOut(text) {
   }
   if (coop.running) { if (text === 'OOPSIE!' && status === 'up') earned(closet.add('falls')); goDown(text === 'DEAD!' ? 'DOWN!' : text); return; }
   if (outTime > 0) return;
+  ledger.down();
   scooter.drop();
   if (text === 'OOPSIE!') earned(closet.add('falls'));
   oopsies++;
@@ -794,14 +828,15 @@ function showTitle(big, small) {
 
 /**
  * from: where it came from, for the red marker. burn: sets you alight. shove: throws you away from it.
- * raw: falls and lava, which no upgrade softens.
+ * raw: falls and lava, which no upgrade softens. who, how: for the numbers after the run, see hurt() in ledger.js.
  */
-function hurtPlayer(amount, from, { burn = false, shove = 0, raw = false } = {}) {
+function hurtPlayer(amount, from, { burn = false, shove = 0, raw = false, who, how } = {}) {
   if (helpless() || !(playing || coop.running) || (coop.running && parryFlash > 0) || holding() || battle.spared) return;
   if (!raw && gadgets.guard()) { effects.burst({ x: player.x, y: player.y + 1, z: player.z }, ['#ece6d8', '#f0b020'], 16, 6); return; }
   if (!raw) { amount = Math.min(amount * build.stats.armour, build.stats.traits.most ?? Infinity); if (build.stats.traits.most) shove = 0; }
+  const cause = blame(amount, who, how);
   health -= amount; sinceHurt = 0;
-  if (burn) burning = 2.5;
+  if (burn) { burning = 2.5; litBy = cause; }
   play('hurt');
   $('hurt').animate([{ opacity: 0.9 }, { opacity: 0 }], 380);
   const dx = from.x - player.x, dz = from.z - player.z, len = Math.hypot(dx, dz) || 1;
@@ -886,6 +921,7 @@ function setPlaying(on) {
 function showMenuButtons() {
   $('resume').hidden = !started;
   $('resume').textContent = status === 'late' ? 'Jump in!' : 'Resume';
+  $('lastrun').hidden = !ledger.last;
   $('play').disabled = coop.role === 'guest' || coop.running; $('practice').disabled = coop.running;
   $('hud').dataset.mode = mode;
   showDaily();
@@ -941,7 +977,7 @@ document.addEventListener('pointerlockchange', () => {
   }
   setPlaying(locked);
 });
-const tabs = makeTabs((id) => { controls.cancel(); if (armoury.open) armoury.back(); $('menu').dataset.tab = id; if (id === 'index') bestiary.fill(); if (id === 'wardrobe') wardrobeTab.open(); });
+const tabs = makeTabs((id) => { controls.cancel(); recap.close(); if (armoury.open) armoury.back(); $('menu').dataset.tab = id; if (id === 'index') bestiary.fill(); if (id === 'wardrobe') wardrobeTab.open(); });
 $('newmap').addEventListener('click', () => { if (sure()) loadMap(randomSeedName()); });
 $('seedform').addEventListener('submit', (e) => { e.preventDefault(); if (sure()) loadMap($('seed').value.trim() || randomSeedName()); });
 
@@ -1105,15 +1141,15 @@ function shootBullets(g, power) {
     }
     effects.tracer(muzzlePoint(), end, g.beam); ends.push(end);
     if (!hit && wall) { effects.burst(end, ['#ffffff', '#ffb13d', '#77748a'], 3, 3, 0.6); if (g.bounce) bounceOff(end.clone().addScaledVector(dir, -0.15), g, power); }
-    if (g.pop && ++podCount % g.pop.every === 0) popPod(end.clone().addScaledVector(dir, -0.2), g.pop, hit);
+    if (g.pop && ++podCount % g.pop.every === 0) popPod(end.clone().addScaledVector(dir, -0.2), g.pop, hit, g.id);
   }
   shareShot(ends);
   for (const [target, sum] of hits) {
     const shove = (g.shove * sum.shots) / (target.weight ?? 1);
     if (target.body) nudge(target, aim.x * shove, 0, aim.z * shove);
-    hurtTarget(target, gadgets.shot(g, target, sum.damage, sum.crit, sum.at), sum.crit, sum.at);
+    hurtTarget(target, gadgets.shot(g, target, sum.damage, sum.crit, sum.at), sum.crit, sum.at, false, g.id);
     if (g.drink && !target.look) battle.game.drink(g.drink * sum.shots);
-    if (g.burn && !target.look && target.alive !== false) gadgets.ignite(target, g.burn, sum.at);
+    if (g.burn && !target.look && target.alive !== false) gadgets.ignite(target, g.burn, sum.at, g.id);
   }
 }
 function nudge(target, x, y, z) { if (foes.push) foes.push(target, x, y, z); else pushPlayer(target.body, x, y, z); }
@@ -1138,23 +1174,25 @@ function bounceOff(at, g, power) {
   if (foes === battle && battle.horde.blocks(best.t, d)) return;
   effects.tracer(at, to);
   play('bounce');
-  hurtTarget(best.t, gadgets.shot(g, best.t, g.damage * g.bounce.damage * power, false, to), false, to);
+  hurtTarget(best.t, gadgets.shot(g, best.t, g.damage * g.bounce.damage * power, false, to), false, to, false, g.id);
 }
 /** Popping Pods: this bullet explodes where it ended up. */
-function popPod(at, pod, hit) {
+function popPod(at, pod, hit, by) {
   ring(at, pod.radius, 'pop');
   battle.game.play('podPop', at);
-  gadgets.blast(at, pod.radius, pod.damage, 5);
-  if (hit && !hit.target.body && !hit.target.look) hurtTarget(hit.target, pod.damage, false, at, true); // a boss
+  gadgets.blast(at, pod.radius, pod.damage, 5, undefined, by);
+  if (hit && !hit.target.body && !hit.target.look) hurtTarget(hit.target, pod.damage, false, at, true, by); // a boss
 }
 
 const GORE = ['#c1121f', '#8a0a14', '#e9e0d2', '#e9e0d2', '#e0a020', '#3d7a34'];
-/** quiet: no hit marker or click, for things that hurt on their own. */
-function hurtTarget(target, damage, crit, at, quiet = false) {
+/** quiet: no hit marker or click, for things that hurt on their own. by: the weapon or item that did it, for the numbers after the run. */
+function hurtTarget(target, damage, crit, at, quiet = false, by = null) {
   if (foes !== versus.side) damage *= 1 + (target.marked || 0); // players see to that themselves
   const centre = foes.centre(target);
   gadgets.heard(target, damage);
+  const boss = foes === battle && !target.body && !target.look && !target.event ? battle.boss : null, one = boss ?? target, before = one.health;
   const died = foes.damage(target, damage);
+  if (foes === battle && !target.look && !target.event) ledger.dealt(by, boss && battle.link?.guest ? damage : before - Math.max(0, one.health), died && !battle.link?.guest, !!boss), aimed.set(target.id, by);
   if (died || !quiet) play(died ? 'pop' : crit ? 'crit' : 'hit');
   effects.burst(at, ['#c1121f', '#8a0a14', '#e9e0d2'], 6, 4);
   if (died && foes === targets) { popped++; earned(closet.add('daisies')); effects.burst(centre, GORE, 46, 10, 1.8); }
@@ -1289,12 +1327,18 @@ function readInput() {
 }
 
 let jumpWas = false, slideWas = false;
+/** For the numbers after the run: how long everything takes. Scenes and the Garden don't count. */
+function keepTime(dt) {
+  if (!ledger.on || holding() || status === 'late') return;
+  const { boss, phase, wave } = battle, up = boss && boss.alive && !boss.resting && boss.state !== 'intro';
+  ledger.step(dt, { wave: phase === 'calm' || phase === 'event' ? Math.max(ledger.start, wave - 1) : wave, busy: phase === 'fight' || phase === 'boss' || phase === 'dream', boss: up ? { kind: map.boss, level: boss.level } : null, players: coop.running ? coop.everyone.length : 1 });
+}
 function simulate(dt) {
   const { dream } = battle;
   const team = coop.running || versus.on; // others whose shots fly about here
   if (!helpless() && !holding() && !versus.frozen) stepFist(dt); // before the shots move, so a parry in time always counts
   arsenal.before(); if (team) for (const kit of crew.kits) kit.before();
-  if (mode === 'waves') battle.step(dt, fallLimit); else if (mode === 'versus') versus.step(dt); else targets.step(dt, map, fallLimit, lostTarget);
+  if (mode === 'waves') { battle.step(dt, fallLimit); keepTime(dt); } else if (mode === 'versus') versus.step(dt); else targets.step(dt, map, fallLimit, lostTarget);
   if (mode !== 'versus') arsenal.after();
   if (team) for (const kit of crew.kits) { if (mode !== 'versus') kit.after(); kit.step(dt, false); }
   if (!playing && !coop.running) return; // that was the end of a rematch, or a match
@@ -1331,7 +1375,7 @@ function simulate(dt) {
   sinceHurt += dt;
   burnTick -= dt;
   if (player.grounded && player.support?.hazard && burnTick <= 0) {
-    burnTick = 0.4; sinceHurt = 0; health -= 15;
+    burnTick = 0.4; sinceHurt = 0; blame(15, 'lava'); health -= 15;
     play('burn');
     effects.burst(player, ['#ff5a1f', '#ffd23f'], 12, 5);
     $('hurt').animate([{ opacity: 0.9 }, { opacity: 0 }], 380);
@@ -1339,7 +1383,7 @@ function simulate(dt) {
   if (battle.spared) burning = 0;
   if (burning > 0) {
     burning -= dt; burnWait -= dt;
-    if (burnWait <= 0) { burnWait = 0.5; health -= 4; sinceHurt = 0; play('burn'); effects.burst(player, ['#ff5a1f', '#ffd23f'], 8, 4); }
+    if (burnWait <= 0) { burnWait = 0.5; blame(4, litBy.who, 'burn'); health -= 4; sinceHurt = 0; play('burn'); effects.burst(player, ['#ff5a1f', '#ffd23f'], 8, 4); }
   }
   const { regenWait, regenRate, maxHealth } = build.stats;
   if (versus.wilting) health -= versus.wiltOf(maxHealth) * dt;
@@ -1349,20 +1393,20 @@ function simulate(dt) {
     if (battle.inside) Object.assign(player, { y: fallLimit, vx: 0, vy: 0, vz: 0 });
     else if ((dream.inside && dream.phase !== 'duel') || battle.events.on || (mode === 'versus' && versus.phase !== 'fight')) placePlayer(); // nothing can hurt you there yet
     else if (map.boss && map.lavaLevel > -30) { // bounce off the lava, burnt but with a chance to get back
-      hurtPlayer(LAVA_DAMAGE, player, { raw: true });
+      hurtPlayer(LAVA_DAMAGE, player, { raw: true, who: 'lava' });
       player.vy = map.bounce ?? LAVA_BOUNCE; player.y = fallLimit; player.grounded = false; player.jumped = true; player.flight = null;
       play('burn');
       effects.burst(player, (SPLASH[map.sea] ?? SPLASH.lava).slice(0, 2), 24, 9, 1.4);
     } else if (mode !== 'practice' && health > fallCost()) {
-      hurtPlayer(fallCost(), player, { raw: true });
+      hurtPlayer(fallCost(), player, { raw: true, who: 'fall' });
       announce('OOPSIE!'); play('oopsie');
       oopsies++; earned(closet.add('falls'));
       placePlayer();
     } else if (dream.inside && !coop.running) health = 0; // sorted out below
-    else if (!springBack(true)) { health = 0; knockOut('OOPSIE!'); }
+    else if (blame(health, 'fall'), !springBack(true)) { health = 0; knockOut('OOPSIE!'); }
   }
   if (health <= 0 && battle.events.on) health = 1; // nobody dies in the break
-  if (health <= 0 && dream.fall()) { health = 1; burning = 0; return; } // The Oopsie has other plans
+  if (health <= 0 && dream.fall()) { health = 1; burning = 0; if (dream.phase === 'mercy') ledger.down(); return; } // The Oopsie has other plans
   if (health <= 0 && !springBack()) { health = 0; knockOut(mode === 'practice' ? 'MELTED!' : 'DEAD!'); }
 }
 /** Versus: the round hasn't started, so all you can do is look around. */
@@ -1386,7 +1430,7 @@ function springBack(fell = false) {
   play('springBack');
   announce('REGROWN!');
   effects.burst({ x: player.x, y: player.y + 1, z: player.z }, ['#ff5fa8', '#5fae2e', '#ffffff'], 60, 12, 1.4);
-  gadgets.blast({ x: player.x, y: player.y + 1, z: player.z }, 9, 30, 18);
+  gadgets.blast({ x: player.x, y: player.y + 1, z: player.z }, 9, 30, 18, undefined, 'spring');
   return true;
 }
 
@@ -1781,7 +1825,8 @@ function advance(dt) {
     if (mode === 'practice') targets.update(dt, time, camera.position);
   }
   if (!playing && !gardening) { // the pictures in the menu
-    if (tabs.current === 'play') { portrait.figure.update(portrait.body, { yaw: Math.PI + 0.25 + Math.sin(time * 0.5) * 0.5, gun }, dt, time); poster.update(dt, time); }
+    if (recap.on) recap.update(dt, time);
+    else if (tabs.current === 'play') { portrait.figure.update(portrait.body, { yaw: Math.PI + 0.25 + Math.sin(time * 0.5) * 0.5, gun }, dt, time); poster.update(dt, time); }
     if (tabs.current === 'index') bestiary.update(dt, time);
     if (tabs.current === 'wardrobe') wardrobeTab.update(dt, time);
   }
@@ -1817,7 +1862,7 @@ function render() {
   screen.setScope(playing && aiming.scoped ? Math.min(1, (aiming.time - 0.75) * 4) : 0);
   if (garden.inside) { screen.begin(); renderer.render(garden.garage.scene, garden.garage.camera); renderer.clearDepth(); renderer.render(garden.corner.scene, garden.corner.camera); screen.end(); return; }
   if (battle.scene.room && film && (playing || coop.running)) { screen.begin(); renderer.render(battle.scene.room, camera); screen.end(); return; } // a scene with a room of its own
-  const inMenu = !playing && !gardening && tabs.current === 'play';
+  const inMenu = !playing && !gardening && tabs.current === 'play' && !recap.on;
   if (inMenu && ++posterFrame % 3 === 0) drawPicture(poster.scene, poster.camera, $('poster'));
   screen.setMood({ sad: battle.dream.sad, glitch: battle.dream.glitch, buzz: calmly ? 0 : scooter.wild, faint: film?.faint, clock: time });
   screen.begin();
@@ -1865,7 +1910,7 @@ window.oopsie = {
   hold(...codes) { keys.clear(); codes.forEach((c) => keys.add(c)); },
   trigger(on) { firing = firePressed = on; },
   swapGun, reload, aiming, settings, press, release, defeated, progress, tabs,
-  get build() { return build; }, gadgets, arsenal, garden, snap, opening, gadgetView, openGarden, closeGarden, applyBuild, coop, crew, lobby, closet, wardrobeTab, versus, versusPlate, get status() { return status; },
+  get build() { return build; }, gadgets, arsenal, garden, snap, opening, gadgetView, openGarden, closeGarden, applyBuild, coop, crew, lobby, closet, wardrobeTab, ledger, recap, versus, versusPlate, get status() { return status; },
   knuckles, scooter, get tune() { return tune; }, get dream() { return battle.dream; }, daily,
   setAmmo(v) { ammo[gun] = v; },
   event(kind) { battle.startEvent(kind); }, // starts one from events.js right away

@@ -135,7 +135,7 @@ export class Horde {
         e.got = true;
         const dx = player.x - e.body.x, dz = player.z - e.body.z, dist = Math.hypot(dx, dz);
         const ahead = (dx * Math.sin(e.facing) + dz * Math.cos(e.facing)) / (dist || 1);
-        if (dist < 3.6 * (e.size ?? 1) && Math.abs(player.y - e.body.y) < 2.2 && ahead > 0.5) this.api.hurt(e.damage, e.body, { burn: e.lava, shove: 15 });
+        if (dist < 3.6 * (e.size ?? 1) && Math.abs(player.y - e.body.y) < 2.2 && ahead > 0.5) this.api.hurt(e.damage, e.body, { burn: e.lava, shove: 15, who: e.kind, how: 'bash' });
       }
     }
   }
@@ -259,7 +259,7 @@ export class Horde {
   bite(e, player) {
     if (e.got || !this.touching(e.body, player, 1.15 * (e.size ?? 1))) return;
     e.got = true;
-    this.api.hurt(e.damage, e.body, { burn: e.lava });
+    this.api.hurt(e.damage, e.body, { burn: e.lava, who: e.kind, how: e.act === 'stomp' ? 'landing' : 'bite' });
     this.api.sound('bite', e.body);
     e.body.vx *= -0.5; e.body.vz *= -0.5;
   }
@@ -383,7 +383,7 @@ export class Horde {
       const r = s.r ?? SHOTS.dart.r;
       if (flat(s, player) < 0.4 + r && s.y > player.y - r && s.y < player.y + player.height + r) {
         s.life = 0; this.api.spent?.(s);
-        this.api.hurt(s.damage, { x: s.x - s.vx, z: s.z - s.vz }, { burn: s.burn, shove: s.shove }); // a hook shoves the wrong way: towards whoever threw it
+        this.api.hurt(s.damage, { x: s.x - s.vx, z: s.z - s.vz }, { burn: s.burn, shove: s.shove, how: s.look }); // a hook shoves the wrong way: towards whoever threw it
       }
     }
     if (this.shots.some((s) => s.life <= 0)) this.shots = this.shots.filter((s) => s.life > 0);

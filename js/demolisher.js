@@ -158,7 +158,7 @@ export class Demolisher {
     if (this.at(1, 1.25)) {
       Object.assign(f, this.aim, { y: this.aim.y + 2.6 });
       this.api.sound('slam'); this.api.shake(1);
-      this.api.explosion(this.aim, 6, null, { damage: 32 * this.power, quiet: true });
+      this.api.explosion(this.aim, 6, null, { damage: 32 * this.power, quiet: true, how: 'slam' });
       this.ripples = (this.enraged ? 3 : 1) + (this.level > 2 ? 1 : 0);
       this.rippleWait = 0;
     }
@@ -203,7 +203,7 @@ export class Demolisher {
     if (!this.armHit && off < 1.6 && d > 10 && d < a.length + 2 && player.y < a.y + SWEEP_HEIGHT && player.y + player.height > a.y - 1) {
       this.armHit = true;
       const push = -a.fist.side; // the way the arm is travelling
-      this.api.hurt(28 * this.power, { x: player.x - Math.cos(a.angle) * push, z: player.z + Math.sin(a.angle) * push }, { shove: 17 });
+      this.api.hurt(28 * this.power, { x: player.x - Math.cos(a.angle) * push, z: player.z + Math.sin(a.angle) * push }, { shove: 17, how: 'sweep' });
     }
   }
   barrage(dt, player, footing) {
@@ -284,7 +284,7 @@ export class Demolisher {
     const { from } = b, dx = player.x - from.x, dy = player.y + player.height / 2 - from.y, dz = player.z - from.z;
     const along = clamp(dx * b.dir.x + dy * b.dir.y + dz * b.dir.z, 0, b.length);
     const off = Math.hypot(dx - b.dir.x * along, dy - b.dir.y * along, dz - b.dir.z * along);
-    if (this.beamWait <= 0 && off < BEAM.width + 0.7) { this.beamWait = 0.25; this.api.hurt(11 * this.power, from, { burn: true }); }
+    if (this.beamWait <= 0 && off < BEAM.width + 0.7) { this.beamWait = 0.25; this.api.hurt(11 * this.power, from, { burn: true, how: 'beam' }); }
   }
   /** Swings the beam towards the player, but never so low that it would cut through its own shoulders. */
   aimBeam(b, player, most) {
@@ -330,7 +330,7 @@ export class Demolisher {
       const ground = this.nav.ground(player.x, player.z, player.y);
       if (Math.abs(ground - w.y) > 1.6 || player.y - ground > WAVE_HEIGHT) continue;
       w.hit = true;
-      this.api.hurt(18 * this.power, w, { shove: 11 });
+      this.api.hurt(18 * this.power, w, { shove: 11, how: 'wave' });
     }
   }
   stepBlobs(dt) {
@@ -340,7 +340,7 @@ export class Demolisher {
       b.x = mix(b.from.x, b.to.x, k); b.z = mix(b.from.z, b.to.z, k);
       b.y = mix(b.from.y, b.to.y, k) + b.lift * 4 * k * (1 - k);
       if (k < 1) continue;
-      if (b.to.y > this.lava) this.api.explosion(b.to, 3.8, null, { damage: b.damage * this.power, burn: true }); else this.api.splash(b.to);
+      if (b.to.y > this.lava) this.api.explosion(b.to, 3.8, null, { damage: b.damage * this.power, burn: true, how: 'blob' }); else this.api.splash(b.to);
     }
     this.blobs = this.blobs.filter((b) => b.t < 1);
   }
@@ -404,7 +404,7 @@ export class Demolisher {
     Object.assign(player, { vx: (dx / len) * TOUCH.out, vy: TOUCH.up, vz: (dz / len) * TOUCH.out, grounded: false, sliding: false, support: null, jumped: true });
     if (this.touchWait > 0) return;
     this.touchWait = 0.7;
-    this.api.hurt(TOUCH.damage * this.power, this, {});
+    this.api.hurt(TOUCH.damage * this.power, this, { how: 'touch' });
     this.api.sound('bash');
     this.api.shake(0.6);
   }

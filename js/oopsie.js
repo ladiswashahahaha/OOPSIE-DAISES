@@ -235,7 +235,7 @@ export class Oopsie {
     this.linger -= dt; this.spared -= dt; this.rhythm = Math.max(0, this.rhythm - RALLY.calms * dt);
     if (!(this.slashing || this.linger > 0) || this.spared > 0 || this.felt === this.swing || far(this.centre(), chest(player)) >= CUT.reach) return;
     this.felt = this.swing;
-    this.api.hurt(DAMAGE.cut * this.power, this, { shove: 9 });
+    this.api.hurt(DAMAGE.cut * this.power, this, { shove: 9, how: 'blade' });
     this.api.sound('sliced');
   }
   /** Goes straight up, marks the ground you stand on and comes down on it. */
@@ -256,7 +256,7 @@ export class Oopsie {
     }
     if (this.at(2, DIVE.wind + DIVE.fall)) {
       this.api.sound('slam', this); this.api.shake(1);
-      this.api.explosion(this.goal, DIVE.radius, null, { damage: DAMAGE.dive * this.power, quiet: true });
+      this.api.explosion(this.goal, DIVE.radius, null, { damage: DAMAGE.dive * this.power, quiet: true, how: 'dive' });
       const n = this.enraged ? 24 : 18, rings = this.enraged ? 2 : 1;
       for (let r = 0; r < rings; r++) for (let i = 0; i < n; i++) { // low along the floor: jump
         const a = ((i + r / 2) / n) * TAU;

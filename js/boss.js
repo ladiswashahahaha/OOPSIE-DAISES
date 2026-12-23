@@ -125,7 +125,7 @@ export class Boss {
       b.x = mix(b.from.x, b.to.x, k); b.z = mix(b.from.z, b.to.z, k);
       b.y = mix(b.from.y, b.to.y, k) + b.lift * 4 * k * (1 - k);
       if (k < 1) continue;
-      if (b.to.y > this.map.lavaLevel) this.api.explosion(b.to, b.radius, null, { damage: b.damage * this.power }); else this.api.splash(b.to);
+      if (b.to.y > this.map.lavaLevel) this.api.explosion(b.to, b.radius, null, { damage: b.damage * this.power, how: 'blob' }); else this.api.splash(b.to);
     }
     this.blobs = this.blobs.filter((b) => b.t < 1);
     for (const s of this.strikes) s.t += dt;
@@ -140,7 +140,7 @@ export class Boss {
       const ground = this.nav.ground(player.x, player.z, player.y);
       if ((w.every ? ground < this.map.lavaLevel : Math.abs(ground - w.y) > 1.6) || player.y - ground > 1.1) continue;
       w.hit = true;
-      this.api.hurt(w.damage * this.power, w, { shove: 10 });
+      this.api.hurt(w.damage * this.power, w, { shove: 10, how: 'wave' });
     }
     for (const b of this.bolts) {
       if (apart(player, b) > 0.95) continue;
@@ -148,24 +148,24 @@ export class Boss {
       this.api.spent(b);
       if (this.shotWait > 0) continue; // a whole burst at once counts as one, so point-blank doesn't kill on the spot
       this.shotWait = 0.1;
-      this.api.hurt(b.damage * this.power, { x: b.x - b.vx, z: b.z - b.vz }, {});
+      this.api.hurt(b.damage * this.power, { x: b.x - b.vx, z: b.z - b.vz }, { how: 'bolt' });
     }
     for (const s of this.strikes) {
       if (s.hit || s.t < s.time) continue;
       s.hit = true;
       this.api.sound(this.landing, s); this.api.shake(this.landing === 'lightning' ? 0.2 : 0.06);
-      if (flat(player, s) < s.radius && player.y > s.y - 2) this.api.hurt(s.damage * this.power, s, {});
+      if (flat(player, s) < s.radius && player.y > s.y - 2) this.api.hurt(s.damage * this.power, s, { how: 'strike' });
     }
   }
   /** Touching a boss costs a lot of health and throws you well clear, so ramming it is never worth it. */
-  thrown(player, from, damage, out, up) {
+  thrown(player, from, damage, out, up, how = 'touch') {
     let dx = player.x - from.x, dz = player.z - from.z, len = Math.hypot(dx, dz);
     if (len < 0.5) { dx = -player.x || 1; dz = -player.z; len = Math.hypot(dx, dz); }
     // Replaces the player's speed, so arriving fast doesn't carry you through.
     Object.assign(player, { vx: (dx / len) * out, vy: up, vz: (dz / len) * out, grounded: false, sliding: false, support: null, jumped: true, flight: null });
     if (this.touchWait > 0) return;
     this.touchWait = 0.7;
-    if (damage) this.api.hurt(damage * this.power, from, {});
+    if (damage) this.api.hurt(damage * this.power, from, { how });
     this.api.sound('bash'); this.api.shake(0.6);
   }
   /** One value that eases towards another. */

@@ -165,7 +165,7 @@ export const specials = {
     for (const w of this.rings) {
       w.r += STOMP.speed * dt;
       const high = player.y - w.y;
-      if (!w.hit && Math.abs(flat(w, player) - w.r) < 0.6 && high < STOMP.high && high > -1.2) { w.hit = true; this.api.hurt(w.damage, w, { burn: w.burn, shove: 9 }); }
+      if (!w.hit && Math.abs(flat(w, player) - w.r) < 0.6 && high < STOMP.high && high > -1.2) { w.hit = true; this.api.hurt(w.damage, w, { burn: w.burn, shove: 9, who: 'stompy', how: 'wave' }); }
     }
     if (this.rings.some((w) => w.r > STOMP.reach)) this.rings = this.rings.filter((w) => w.r <= STOMP.reach);
   },

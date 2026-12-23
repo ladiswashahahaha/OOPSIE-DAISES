@@ -30,7 +30,7 @@ const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 
 export class Arsenal {
   /**
-   * game: { foes(), solids(), player(), floor(), strike(target, damage, at, crit, quiet), shove(e, dir, force), nudge(e, x, y, z), sound(name, at), burst,
+   * game: { foes(), solids(), player(), floor(), strike(target, damage, at, crit, quiet, by), shove(e, dir, force), nudge(e, x, y, z), sound(name, at), burst,
    *   boom(at, radius, look), beam(from, to, colour), landed(g, at, hit), gadgets, guest()?: true if a friend's computer moves the enemies,
    *   warp(e, at): puts an enemy somewhere else, place(at, health): puts you somewhere else, health(): yours,
    *   caught(g): a banana is back in your hand, streak(from, to, colour): a line of light,
@@ -72,8 +72,8 @@ export class Arsenal {
   }
   hurt(target, g, damage, at, crit = false, quiet = false) {
     damage = this.game.gadgets.shot?.(g, target, damage, crit, at) ?? damage;
-    this.game.strike(target, damage, at, crit, quiet);
-    if (g.burn && !target.look && target.alive !== false) this.game.gadgets.ignite(target, g.burn, at);
+    this.game.strike(target, damage, at, crit, quiet, g.id);
+    if (g.burn && !target.look && target.alive !== false) this.game.gadgets.ignite(target, g.burn, at, g.id);
   }
   /** Lightning Rod: hits what you aim at, or the enemy closest to it, and jumps on from there. Returns where it went. */
   bolt(g, from, dir, power) {
@@ -442,7 +442,7 @@ export class Arsenal {
     this.game.boom(s, g.blast, 'pumpkin'); this.game.sound('squash', s);
     this.game.burst(s, ['#ff4a5a', '#ff7a7a', '#2f7a34', '#17131d'], 34, 11, 1.5);
     if (target) this.hurt(target, g, hurt, { x: s.x, y: s.y, z: s.z });
-    this.game.gadgets.blast(s, g.blast, hurt * 0.35, g.shove * 0.6);
+    this.game.gadgets.blast(s, g.blast, hurt * 0.35, g.shove * 0.6, undefined, g.id);
     return false;
   }
   gnome(s, dt) {
@@ -496,11 +496,11 @@ export class Arsenal {
     this.game.boom(at, g.blast, look);
     this.game.burst(at, colours, 34, 12, 1.6);
     this.game.sound(sound, at);
-    this.game.gadgets.blast(at, g.blast, g.damage * s.power, g.shove);
+    this.game.gadgets.blast(at, g.blast, g.damage * s.power, g.shove, undefined, g.id);
     const foes = this.game.foes();
-    if (met.hit && !foes.list.includes(met.hit.target)) this.game.strike(met.hit.target, g.damage * s.power, at);
-    if (g.burn) for (const e of foes.list) if (e.alive && size(minus(foes.centre(e), at)) < g.blast) this.game.gadgets.ignite(e, g.burn);
-    if (g.burn && met.hit && !met.hit.target.body && !met.hit.target.look) this.game.gadgets.ignite(met.hit.target, g.burn, at);
+    if (met.hit && !foes.list.includes(met.hit.target)) this.game.strike(met.hit.target, g.damage * s.power, at, false, false, g.id);
+    if (g.burn) for (const e of foes.list) if (e.alive && size(minus(foes.centre(e), at)) < g.blast) this.game.gadgets.ignite(e, g.burn, undefined, g.id);
+    if (g.burn && met.hit && !met.hit.target.body && !met.hit.target.look) this.game.gadgets.ignite(met.hit.target, g.burn, at, g.id);
     const to = minus({ x: p.x, y: p.y + 1, z: p.z }, at), d = size(to);
     if (g.ride && d < g.blast) boostPlayer(p, unit({ x: to.x, y: Math.max(to.y, 0.3), z: to.z }), g.ride * (1 - 0.35 * (d / g.blast)));
     return false;
@@ -605,7 +605,7 @@ export class Arsenal {
       if (d > far || d < far - NUKE.speed * dt - 6) continue; // whoever turns up behind the wave is safe
       f.met.set(e, 0);
       if (e.body) { this.game.shove(e, unit({ x: to.x, y: Math.abs(to.y) + d * 0.4, z: to.z }), air.force); }
-      this.game.strike(e, nuke.damage, c, false, f.met.size > 1);
+      this.game.strike(e, nuke.damage, c, false, f.met.size > 1, f.g.id);
     }
   }
   bounce(f, p) {
