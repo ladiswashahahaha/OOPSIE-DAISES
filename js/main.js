@@ -1441,12 +1441,19 @@ function updateHud(dt) {
 }
 
 /** The score plate, while you ride. */
+/** The newest tricks, as many as fit on two lines. */
+function trickList(names) {
+  const all = names.map((n) => (n.times > 1 ? `${n.name} x${n.times}` : n.name));
+  let from = all.length - 1;
+  while (from > 0 && all.slice(from - 1).join(' + ').length <= 58) from--;
+  return (from ? '… + ' : '') + all.slice(from).join(' + ');
+}
 function showRide() {
   const { on } = scooter;
   show('ride', on, (v) => { $('ride').hidden = $('wild').hidden = !v; });
   if (!on) return;
   const { steps, names, wild } = scooter;
-  show('ridename', steps ? names.map((n) => (n.times > 1 ? `${n.name} x${n.times}` : n.name)).join(' + ') : hinted ? 'Do something stupid' : `${controls.keyFor('slide')} in the air: tricks. ${controls.keyFor('gun3')}: get off`, (v) => { $('ridename').textContent = v; });
+  show('ridename', steps ? trickList(names) : hinted ? 'Do something stupid' : `${controls.keyFor('slide')} in the air: tricks. ${controls.keyFor('gun3')}: get off`, (v) => { $('ridename').textContent = v; });
   show('ridepoints', Math.round(scooter.points), (v) => { $('ridepoints').textContent = v; });
   show('ridetimes', steps, (v) => { $('ridetimes').textContent = `x${v}`; if (v) $('ridetimes').animate([{ transform: 'scale(1.7) rotate(-8deg)' }, { transform: 'none' }], 180); });
   show('ridescore', scooter.score, (v) => { $('ridescore').textContent = `Score ${v}`; }); show('ridebest', scooter.best, (v) => { $('ridebest').textContent = `Best combo ${v}`; });
@@ -1559,7 +1566,7 @@ function showEvent(near) {
   show('event', board ? `${board.name}|${board.text}|${board.seconds ?? ''}` : '', (v) => { $('event').hidden = !v; if (v) [$('eventname').textContent, $('eventtext').textContent, $('eventtime').textContent] = v.split('|'); });
   if (board) {
     show('eventleft', Math.round(board.left * 200) / 200, (v) => { $('eventleft').style.transform = `scaleX(${v})`; });
-    show('eventdone', board.full === null ? -1 : Math.round(board.full * 100) / 100, (v) => { $('eventdone').parentElement.hidden = v < 0; $('eventdone').style.transform = `scaleX(${Math.max(0, v)})`; });
+    show('eventdone', board.full === null || board.seconds === null ? -1 : Math.round(board.full * 100) / 100, (v) => { $('eventdone').parentElement.hidden = v < 0; $('eventdone').style.transform = `scaleX(${Math.max(0, v)})`; });
   }
   const w = near?.id ? weapon[near.id] : null, price = near?.what === 'gun' ? w.price : 0;
   show('offer', w ? `${w.id}|${b.paid}|${b.loadout}` : '', (v) => {
@@ -1570,22 +1577,24 @@ function showEvent(near) {
     const asleep = b.asleep(w.id);
     $('offer').replaceChildren(el('h3', w.name), el('p', w.text), facts, el('p', `Replaces your ${weapon[b.loadout[w.slot]].name}.${asleep.length ? ` No use here: ${asleep.join(', ')}.` : ''}`, 'asleep'));
   });
-  priceTags(events);
+  priceTags(events, !!w);
 }
 const tags = [0, 1, 2].map(() => { const t = Object.assign(document.createElement('span'), { className: 'pricetag' }); $('tags').append(t); return t; });
 /** Prices, floating over what Morel sells. */
-function priceTags(events) {
+/** reading: the paper about a gun is up, so the prices that would hang in front of it are put away. */
+function priceTags(events, reading) {
+  const edge = innerWidth - (reading ? 470 * document.documentElement.style.getPropertyValue('--ui') : 0), x = () => ((spot.x + 1) / 2) * innerWidth;
   const shop = events.live && events.kind === 'shop';
   tags.forEach((t, n) => {
     const id = shop && n !== events.sold && !events.done ? events.data.stock[n] : null;
     if (id) { const at = onStall(events.data.at, STALL.guns[n]); spot.set(at.x, at.y + 2.05, at.z); }
     const far = id ? spot.distanceTo(camera.position) : 0;
     if (id) spot.project(camera);
-    t.hidden = !id || spot.z > 1 || far > 24;
+    t.hidden = !id || spot.z > 1 || far > 24 || x() > edge;
     if (t.hidden) return;
     const text = `${weapon[id].name}: ${weapon[id].price}`;
     if (t.textContent !== text) t.textContent = text;
-    t.style.transform = `translate(${((spot.x + 1) / 2) * innerWidth}px,${((1 - spot.y) / 2) * innerHeight}px) translate(-50%,-100%)`;
+    t.style.transform = `translate(${x()}px,${((1 - spot.y) / 2) * innerHeight}px) translate(-50%,-100%)`;
   });
 }
 /** What the arrows point at during an event. */

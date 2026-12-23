@@ -83,7 +83,7 @@ export class Wardrobe {
     this.items = this.closet.list(slot).slice(page * PAGE, (page + 1) * PAGE);
     this.cards = this.items.map((item) => {
       const b = el('button'), canvas = el('canvas');
-      canvas.dataset.w = 100; canvas.dataset.h = 46;
+      canvas.dataset.w = 100; canvas.dataset.h = 41;
       b.append(canvas, el('b'), el('small'));
       b.addEventListener('click', () => this.pick(item));
       return b;

@@ -48,7 +48,7 @@
     <ul id="gear"></ul>
     <div id="health"><canvas id="daisy" width="64" height="64"></canvas><div><b id="healthnow">100</b><small id="healthmax"></small><span id="healthnote"></span></div></div>
   </div>
-  <div id="ride" hidden><p id="ridename"></p><div><b id="ridepoints">0</b><b id="ridetimes">x0</b></div><span><i id="ridetime"></i></span><small><i id="ridescore"></i><i id="ridebest"></i></small><span class="battery"><i id="ridefuel"></i></span></div>
+  <div id="ride" hidden><p id="ridename"></p><div class="score"><b id="ridepoints">0</b><b id="ridetimes">x0</b></div><span><i id="ridetime"></i></span><small><i id="ridescore"></i><i id="ridebest"></i></small><span class="battery"><i id="ridefuel"></i></span></div>
   <div id="speedwarning"></div>
   <div id="speedo"><canvas id="dial" width="80" height="72"></canvas><div><b id="speed">0</b><span>km/h</span></div></div>
   <div class="corner bottom-right">
@@ -94,10 +94,10 @@
       <div id="modes">
         <p id="result" role="status" hidden></p>
         <button id="resume" hidden>Resume</button>
-        <button id="play" disabled><b>Loading…</b><span>How long can you last? Every 10th wave is a boss.</span><em id="best"></em><canvas id="poster" data-w="172" data-h="78"></canvas></button>
+        <button id="play" disabled><b>Loading…</b><span>How long can you last? Every 10th wave is a boss.</span><em id="best"></em><canvas id="poster" data-w="172" data-h="45"></canvas></button>
         <button id="versus" aria-expanded="false" aria-controls="versusplate"><b>Versus</b><span>Two teams, last one standing, up to 4v4.</span></button>
-        <button id="practice" disabled><b>Practice</b><span>Angry daisies that don't shoot back. Learn to fly here.</span><canvas id="postcard" data-w="86" data-h="40"></canvas></button>
-        <button id="friends" aria-expanded="false" aria-controls="friendsplate"><b>With friends</b><span>Make a room for waves or versus.</span><canvas id="groupphoto" data-w="86" data-h="40"></canvas></button>
+        <button id="practice" disabled><b>Practice</b><span>Angry daisies that don't shoot back. Learn to fly here.</span><canvas id="postcard" data-w="86" data-h="34"></canvas></button>
+        <button id="friends" aria-expanded="false" aria-controls="friendsplate"><b>With friends</b><span>Make a room for waves or versus.</span><canvas id="groupphoto" data-w="86" data-h="34"></canvas></button>
         <p class="tape">Beaten a boss? Fight it again from the Index.</p>
       </div>
       <section id="friendsplate" class="plate" hidden>
@@ -116,8 +116,7 @@
           <p id="codehelp">Your friends type this in, or open the link.</p>
           <button id="copylink">Copy invite link</button>
           <ul id="people"></ul>
-          <button id="startroom" class="go">Survive the waves</button>
-          <button id="versusroom" class="go">Versus</button>
+          <div class="pair"><button id="startroom" class="go">Waves</button><button id="versusroom" class="go">Versus</button></div>
           <button id="sideroom"></button>
           <button id="leaveroom">Leave the room</button>
         </div>
@@ -148,13 +147,12 @@
     <div id="tab-index" class="tab" role="tabpanel" aria-labelledby="t-index" hidden>
       <div class="split">
         <div class="plate">
-          <h2>Enemies</h2>
+          <div id="indexracks" class="racks"></div>
           <div id="enemycards" class="cards"></div>
-          <h2>Bosses</h2>
           <div id="bosscards" class="cards"></div>
         </div>
         <section id="entry" class="plate">
-          <canvas id="entrypicture" data-w="190" data-h="106"></canvas>
+          <canvas id="entrypicture" data-w="190" data-h="84"></canvas>
           <h3 id="entryname"></h3>
           <p id="entryline"></p>
           <dl id="entryfacts"></dl>
@@ -166,12 +164,12 @@
     <div id="tab-wardrobe" class="tab" role="tabpanel" aria-labelledby="t-wardrobe" hidden>
       <div class="split">
         <div class="plate">
-          <div id="racks"></div>
+          <div id="racks" class="racks"></div>
           <div id="outfits" class="cards"></div>
           <div id="outfitpages"></div>
         </div>
         <section id="outfit" class="plate">
-          <canvas id="outfitpicture" data-w="190" data-h="142"></canvas>
+          <canvas id="outfitpicture" data-w="190" data-h="136"></canvas>
           <h3 id="outfitname"></h3>
           <p id="outfitline"></p>
           <p><b id="outfitstate"></b> <span id="outfithow"></span></p>
