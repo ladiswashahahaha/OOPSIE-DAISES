@@ -45,7 +45,7 @@ JavaScript modules in files opened that way.
 | `js/sole.js`, `js/stomach.js` | Its soul, which is a foot, and the stomach you fight it in once the Toelicker looks beaten |
 | `js/reaper.js`, `js/graveyard.js` | The Reaper, who raises skeletons and now and then a dead boss, and his graveyard |
 | `js/hunger.js`, `js/hungerbody.js`, `js/hungermodel.js`, `js/larder.js` | The Hunger, the secret boss behind the map code in `js/waves.js`: the fight, its body, how it moves, and its arena |
-| `js/grudge.js`, `js/grudgemodel.js`, `js/wrongface.js`, `js/allotment.js` | The gardener as a secret boss on wave 30: both parts of the fight, the sunset in between, what he looks like when he is angry, and his garden |
+| `js/grudge.js`, `js/grudgemodel.js`, `js/fury.js`, `js/wrongface.js`, `js/allotment.js` | The gardener as a secret boss on wave 30: both parts of the fight, the sunset in between, what he looks like when he is angry, and his garden |
 | `js/snap.js` | The black screen with the eyes and the static |
 | `js/overgrowth.js` | The plants that take over the maps, a bit more every wave |
 | `js/upgrades.js` | The Garden: every upgrade, what each level does, and what is on offer after a wave |
@@ -76,6 +76,7 @@ JavaScript modules in files opened that way.
 | `js/build.js` | Turns a map into walls, steps, trims, rock and light |
 | `js/scene.js`, `js/art.js`, `js/gunmodels.js`, `js/viewmodel.js`, `js/retro.js` | How the arena, guns, hands and pixel look are drawn |
 | `js/sculpt.js` | The kit all characters are made with: angular parts on joints, and their pixel paint |
+| `js/flesh.js` | The same for things that are soft: skin, hair that sways, tongues and roots that bend. The Toelicker, the Sole and the angry gardener are made with it |
 | `js/enemymodels.js`, `js/playermodel.js`, `js/arms.js` | How the enemies, your character and your own hands look and move |
 | `js/effects.js`, `js/audio.js` | Debris, blasts and sounds |
 | `js/songs.js` | All the music, written out note by note: which instrument plays what, and when |
