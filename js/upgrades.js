@@ -18,7 +18,7 @@ export const BODY = [
   {
     id: 'head', part: 'Head', name: 'Second Bloom', max: 3, text: 'A fresh ring of petals. Your health comes back sooner and faster.',
     change(s, l) { s.regenWait -= 0.5 * l; s.regenRate += 6 * l; },
-    facts: (s) => [['Healing starts after', seconds(s.regenWait)], ['Healing', `${s.regenRate} per second`]],
+    facts: (s) => [['Heals after', seconds(s.regenWait)], ['Heals', `${s.regenRate}/s`]],
   },
   {
     id: 'shoulders', part: 'Shoulders', name: 'Bark Plating', max: 4, text: 'Thick layered bark. Every hit hurts less.',
@@ -158,7 +158,7 @@ export const EQUIPMENT = [
     (n) => [['Damage per zap', n.damage]]),
   gadget('skates', 'Comet Skates', 3, 'Sliding leaves a trail of fire behind you. You can stand in it, they can\'t.',
     { dps: [18, 26, 34], time: [2.5, 3, 3.5] },
-    (n) => [['Fire damage', n.dps && `${n.dps} per second`], ['The trail burns', `${n.time} s`]]),
+    (n) => [['Fire damage', n.dps && `${n.dps}/s`], ['The trail burns', `${n.time} s`]]),
   gadget('pinwheel', 'Pinwheel', 3, 'Every kill charges your gadget and gives you back your jumps in the air.',
     { charge: [0.35, 0.65, 1] },
     (n) => [['Gadget charge per kill', n.charge && percent(n.charge).slice(1)]]),
