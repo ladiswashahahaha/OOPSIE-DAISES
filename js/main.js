@@ -120,7 +120,7 @@ const battle = new Battle(scene, art.tiles, effects, {
   blackout(on) { $('fade').classList.add('slow'); $('fade').classList.toggle('blackout', on); },
   white(on) { $('white').classList.toggle('on', on); },
   eyes: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: camera.rotation.y, pitch: camera.rotation.x }),
-  rise() { if (status !== 'down' && status !== 'out') return; status = 'up'; health = Math.max(1, build.stats.maxHealth * REVIVE.wakeWith); revive = 0; },
+  rise() { if (status !== 'down' && status !== 'out') return; if (player.y < fallLimit) backToFooting(); status = 'up'; health = Math.max(1, build.stats.maxHealth * REVIVE.wakeWith); revive = 0; },
   // And this is for scenes (see cutscene.js).
   free: () => !helpless() && !gardening,
   stand({ x, y, z, yaw: turn, pitch: tilt = 0 }) {
@@ -690,7 +690,7 @@ function showTitle(big, small) {
  * raw: falls and lava, which no upgrade softens.
  */
 function hurtPlayer(amount, from, { burn = false, shove = 0, raw = false } = {}) {
-  if (helpless() || !(playing || coop.running) || (coop.running && parryFlash > 0) || holding()) return;
+  if (helpless() || !(playing || coop.running) || (coop.running && parryFlash > 0) || holding() || battle.spared) return;
   if (!raw && gadgets.guard()) { effects.burst({ x: player.x, y: player.y + 1, z: player.z }, ['#ece6d8', '#f0b020'], 16, 6); return; }
   if (!raw) { amount = Math.min(amount * build.stats.armour, build.stats.traits.most ?? Infinity); if (build.stats.traits.most) shove = 0; }
   health -= amount; sinceHurt = 0;
@@ -1183,6 +1183,7 @@ function simulate(dt) {
     effects.burst(player, ['#ff5a1f', '#ffd23f'], 12, 5);
     $('hurt').animate([{ opacity: 0.9 }, { opacity: 0 }], 380);
   }
+  if (battle.spared) burning = 0;
   if (burning > 0) {
     burning -= dt; burnWait -= dt;
     if (burnWait <= 0) { burnWait = 0.5; health -= 4; sinceHurt = 0; play('burn'); effects.burst(player, ['#ff5a1f', '#ffd23f'], 8, 4); }
@@ -1304,7 +1305,7 @@ function vineStart() {
   return camera.localToWorld(spot.set(side * 0.9, -down * 0.94, -0.75));
 }
 const back = new THREE.Vector3(), sighted = new THREE.Vector3();
-let fallen = null; // where the body lies, once you're knocked out
+let fallen = null; // where the body lies, once you're knocked out: on the ground, or afloat on whatever is below
 /** Knocked out: step back out of your own eyes and watch yourself drop. */
 function watchFall(dt) {
   if (battle.scene.figure) { figure.root.visible = true; figure.update(player, { yaw, pitch: 0, gun }, dt, time); return; }
@@ -1312,9 +1313,10 @@ function watchFall(dt) {
   const lying = versus.on && (sinceOut < 1.5 || !versus.playing) ? null : watched();
   if (status === 'out' && !(versus.on && !lying)) { const m = lying; if (m) crew.watch(m, yaw, pitch, camera); figure.root.visible = !m; backdrop.sky.position.copy(camera.position); if (m) return; }
   if ((outTime <= 0 && status !== 'down' && status !== 'out') || player.y < fallLimit) { fallen = null; figure.root.visible = false; return; }
+  if (fallen && Math.hypot(player.x - fallen.at.x, player.z - fallen.at.z) > 1.5) fallen = null; // you were put back on dry land
   if (!fallen) {
     const ground = raycast(map.solids, { x: player.x, y: player.y + 0.1, z: player.z }, { x: 0, y: -1, z: 0 }, 60);
-    fallen = { body: { ...player, vx: 0, vy: 0, vz: 0, grounded: true, sliding: false, height: 1.8 }, time: 0, drop: 0, floor: ground ? player.y + 0.1 - ground.t : -Infinity };
+    fallen = { at: { x: player.x, z: player.z }, body: { ...player, vx: 0, vy: 0, vz: 0, grounded: true, sliding: false, height: 1.8 }, time: 0, drop: 0, floor: Math.max(ground ? player.y + 0.1 - ground.t : -Infinity, (map.lavaLevel ?? LAVA_LEVEL) + 0.1) };
   }
   const { body } = fallen;
   fallen.time += dt;

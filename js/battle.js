@@ -116,7 +116,10 @@ export class Battle {
         game.title(BOSSES[kind].beaten, `Wave ${wave} survived`);
       },
       /** It looked beaten. */
-      tricked: (kind) => game.title(BOSSES[kind].beaten, `Wave ${this.wave} survived?`),
+      tricked: (kind) => { // it isn't over, so everyone has to be there for what comes next
+        game.rise(); game.heal();
+        game.title(BOSSES[kind].beaten, `Wave ${this.wave} survived?`);
+      },
       /** Down you all go, and whoever was out of the fight wakes up in there too. */
       swallowed: () => { this.inside = true; game.rise(); game.heal(); }, // on the way down nothing burns you
       dream: (what, ...args) => { if (!TOLD.has(what)) return; this.phase = 'dream'; this.dream[what](...args); },
@@ -205,6 +208,8 @@ export class Battle {
     this.on = true; this.kills = 0; this.wave = wave; this.startWave = startWave; this.cleared = 0; this.phase = 'calm'; this.timer = 0;
     this.arrive(map);
   }
+  /** This boss is beaten, but there is another one inside: nothing hurts you until you get there. */
+  get spared() { return this.inside || (!!BOSSES[this.map?.boss]?.next && !!this.boss && !this.boss.alive); }
   stop() {
     this.inside = false;
     this.on = false; this.phase = null; this.horde = null; this.boss = null; this.queue = []; this.fallout.clear(); this.events.reset(); this.eventView.update(this.events, 0, 0);

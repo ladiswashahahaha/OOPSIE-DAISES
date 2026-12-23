@@ -9,7 +9,7 @@ import { GHOST } from './solemodel.js';
 import { BossView } from './bossview.js';
 import { Sculpt, SECTION, bend, skin } from './sculpt.js';
 
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, mix = (a, b, k) => a + (b - a) * k;
 const FUR = ['#9a9440', '#848a38', '#b0a04c', '#747c36', '#a08a3e'], ROOT = '#5c5a2a', BROW = '#a8551e', TONGUE = '#e0567e', GUM = '#8e1622', NAIL = '#e8dcb4', CAP = '#7fd8e8', DOT = '#ff8fb4', DUCK = '#ffd23f', EYE = '#ffe9a0';
 const pelt = { tint: ROOT, cell: 'sinew', shade: [0.6, 1] }, nail = { tint: NAIL, cell: 'bone', shade: [0.9, 1.1], glow: 0.42 }, gum = { tint: GUM, cell: 'sinew' };
 const ROUND = Array.from({ length: 14 }, (_, i) => [Math.sin((i / 14) * TAU), Math.cos((i / 14) * TAU)]);
@@ -131,6 +131,20 @@ export class ToelickerView extends BossView {
     links.forEach((o, i) => { at((i + 0.5) / LINKS, o.position); o.lookAt(at((i + 0.7) / LINKS, this.c)); const w = 1.15 - (i / LINKS) * 0.35; o.scale.set(w, w, Math.max(0.12, (long + Math.abs(bow)) / LINKS / 1.05)); });
     tip.position.copy(to); tip.lookAt(this.c.copy(to).multiplyScalar(2).sub(at(0.93, this.b)));
   }
+  /** A tongue slung round the bath, in one piece: out of the mouth, up or down to height y, and level from there. */
+  sling({ g, links, tip }, from, angle, far, y, time) {
+    g.visible = true;
+    const x = Math.sin(angle), z = Math.cos(angle), at = (k, v) => {
+      const d = far * k, e = Math.min(1, d / Math.min(13, far * 0.8)), s = e * e * (3 - 2 * e), out = Math.min(1, d / 9), wave = Math.sin(k * 14 - time * 11) * 0.12 * out;
+      return v.set(mix(from.x + x * d, x * d, out), from.y + (y - from.y) * s + wave, mix(from.z + z * d, z * d, out));
+    };
+    links.forEach((o, i) => {
+      at(i / LINKS, this.b); at((i + 1) / LINKS, this.c);
+      const w = 1.15 - (i / LINKS) * 0.35, long = this.b.distanceTo(this.c);
+      o.position.lerpVectors(this.b, this.c, 0.5); o.lookAt(this.c); o.scale.set(w, w, long / 1.05);
+    });
+    at(1, tip.position); tip.lookAt(this.c.copy(tip.position).multiplyScalar(2).sub(at(0.97, this.b)));
+  }
   /** The hands that come for you and your friends. */
   grabs(boss, time) {
     this.hands.forEach((g, i) => {
@@ -156,7 +170,7 @@ export class ToelickerView extends BossView {
     const puff = boss?.state === 'breath' ? (boss.clock - BREATH.warn) / (BREATH.fire + 0.25) : -1;
     this.cloud.visible = puff > 0 && puff < 1;
     if (this.cloud.visible) { const l = boss.lips(); this.cloud.position.set(l.x, l.y, l.z); this.cloud.children.forEach((o, i) => { o.scale.setScalar(3 + puff * (i ? 38 : 48)); o.rotation.y = time * (i ? 3 : -2); }); }
-    for (const t of this.tongues) t.g.visible = false;
+    for (const t of this.tongues) { t.g.visible = false; if (!boss?.sweeps.length) t.swept = null; }
     if (!this.root.visible) return;
     const { joints: j } = this, fat = 1 + Math.sin(time * 2) * 0.015 - boss.squash * 0.5;
     this.heap.position.set(boss.x, boss.y, boss.z); this.heap.scale.set(fat * (boss.full ? 1.1 : 1), 1 + boss.squash, fat * (boss.full ? 1.1 : 1));
@@ -172,11 +186,12 @@ export class ToelickerView extends BossView {
     }
     const lips = boss.maw(), from = this.a.set(lips.x, lips.y, lips.z);
     if (boss.sweeps.length) boss.sweeps.forEach((s, i) => {
-      const y = s.y + (s.high > 0.5 ? SWEEP.high : SWEEP.low), k = s.live > 0.5 ? 1 : 0.35, t = this.tongues[i];
+      const t = this.tongues[i];
       if (!t) return;
-      const x = Math.sin(s.angle), z = Math.cos(s.angle);
-      this.lay(t, this.b.clone().set(x * 5, lips.y, z * 5), new THREE.Vector3(x * SWEEP.reach * k * 0.86, y, z * SWEEP.reach * k * 0.86), 0, time);
-      t.links.forEach((o, n) => { const d = 5 + ((n + 0.5) / LINKS) * (SWEEP.reach * k * 0.86 - 5); if (d > 14) o.position.y = y; }); // level by the time it gets to you
+      const y = s.y + (s.high > 0.5 ? SWEEP.high : SWEEP.low), k = 1 - Math.exp(-9 * dt);
+      if (!t.swept) t.swept = { y, far: 6 };
+      t.swept.y += (y - t.swept.y) * k; t.swept.far += (SWEEP.reach * (s.live > 0.5 ? 0.86 : 0.32) - t.swept.far) * k;
+      this.sling(t, from, s.angle, t.swept.far, t.swept.y, time);
     });
     else if (boss.out > 0.05) { const to = new THREE.Vector3(boss.tip.x, boss.tip.y + 0.4, boss.tip.z).lerp(from, 1 - Math.min(1, boss.out)); this.lay(this.tongues[0], from, to, boss.state === 'lick' ? 4 : 1.2, time); }
     this.metal.userData.flash.value = Math.min(0.4, boss.flash * 4); this.wet.userData.flash.value = Math.min(0.12, boss.flash * 2) + (boss.blow ? 0.012 : 0); // it lights up when you can punch it

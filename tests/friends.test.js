@@ -137,3 +137,9 @@ test('when The Oopsie bats a friend\'s shot back, it goes to that friend', () =>
   lead.receive(2, { k: 'bat' }); lead.receive(7, { k: 'bat' }); // nobody we know
   assert.deepEqual(at, [body]);
 });
+
+test('a boss that starts on its next move does not jump back into the middle of the last one', () => {
+  const last = { state: 'dying', clock: 5.4, x: 0 }, now = { state: 'grab', clock: 0.1, x: 2 };
+  assert.deepEqual(blend(last, now, 0.5), { state: 'dying', clock: 5.4, x: 1 });
+  assert.equal(blend(last, { ...now, state: 'dying', clock: 5.6 }, 0.5).clock, 5.5);
+});

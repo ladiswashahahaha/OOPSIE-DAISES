@@ -166,7 +166,7 @@ test('The Reaper: a dead boss he digs up fights with him, can be beaten on its o
     const { body } = boss.raised;
     assert.ok(body.health < boss.health * 0.2 && Math.hypot(body.x - player.x, body.z - player.z) > 20, 'small, and not on top of you');
     const states = new Set(); let thrown = 0;
-    f.go(25, (t) => ({ ...idle, forward: 1, yaw: t }), () => { states.add(body.state); thrown += body.bolts.length; assert.equal(body.bolts, boss.bolts); });
+    f.go(25, (t) => ({ ...idle, forward: 1, yaw: t }), () => { states.add(body.state); thrown += body.bolts.length + body.waves.length + body.blobs.length + body.strikes.length; assert.equal(body.bolts, boss.bolts); });
     assert.ok(states.size > 3, [...states].join()); assert.ok(thrown);
     friend.unpack(JSON.parse(JSON.stringify(boss.pack())));
     assert.equal(friend.raised.kind, kind); assert.ok(Math.abs(friend.raised.body.x - body.x) < 1e-6);
