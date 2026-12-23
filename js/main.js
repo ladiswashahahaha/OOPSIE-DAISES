@@ -34,6 +34,7 @@ import { Wardrobe } from './wardrobe.js';
 import { Controls, makeTabs } from './menu.js';
 import { actionFor } from './keybinds.js';
 import { Aim } from './aim.js';
+import { Between } from './between.js';
 import { Fist, swingPose, PUNCH, PARRY } from './punch.js';
 import { Knuckles } from './fists.js';
 import { Scooter } from './scooter.js';
@@ -511,7 +512,7 @@ let mode = 'practice', started = false, wanted = null; // wanted: what to start 
 let burning = 0, burnWait = 0, shake = 0;
 let foes = targets; // what the guns can hit: practice daisies, or the battle
 let gun = 0, reloadTime = 0, reloadRounds = 0, swapTime = 0;
-let recoil = 0, stepSmooth = 0, bob = 0, tilt = 0, eye = 1.6;
+let recoil = 0, stepSmooth = 0, bob = 0, pace = 0, leaned = 0, lifted = 0, tilt = 0, eye = 1.6;
 const ammo = GUNS.map((g) => g.clip);
 const fireWait = GUNS.map(() => 0); // each gun waits for its own next shot, so swapping never slows you down
 const fist = new Fist();
@@ -532,6 +533,8 @@ const spark = new THREE.Vector3();
 const keys = new Set();
 let firing = false, firePressed = false;
 
+/** Has the graphics card prepare for everything there is, also what you can't see yet. Otherwise the game hangs for a moment when it first shows up. */
+function getReady() { renderer.setRenderTarget(screen.target); renderer.compile(scene, camera); renderer.setRenderTarget(null); }
 function enterMap(next) {
   arena?.dispose();
   effects.clearWarnings();
@@ -542,6 +545,7 @@ function enterMap(next) {
   arena = buildArena(map, art.tiles);
   scene.add(arena.group);
   backdrop.sun.shadow.needsUpdate = true;
+  getReady();
   drawMinimap($('minimap'), map);
   $('mapname').textContent = map.seed;
   if (map.boss) return; // the boss arena is always the same, so it has no name to share
@@ -1304,12 +1308,13 @@ function reachOut(t) {
   return t < lands + 0.3 ? Math.max(0, knuckles.stretch - 0.9) * Math.max(0, 1 - Math.max(0, t - lands - 0.05) / 0.25) : 0;
 }
 function placeCamera(dt) {
-  const k = leftover / STEP;
+  const k = partly();
   const speed = Math.hypot(player.vx, player.vz);
   const ease = (rate) => 1 - Math.exp(-rate * dt);
   eye += (eyeHeight(player) - eye) * ease(16);
   stepSmooth -= stepSmooth * ease(14);
-  const running = player.grounded && !player.sliding ? Math.min(1, speed / 9) : 0;
+  const running = pace += ((player.grounded && !player.sliding ? Math.min(1, speed / 9) : 0) - pace) * ease(16); // eased, or your eyes would jump whenever you leave the ground
+  leaned += ((player.sliding ? 0.35 : 0) - leaned) * ease(18); lifted += (Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)) - lifted) * ease(24);
   bob += dt * speed * 1.15 * running;
   const input = readInput();
   tilt += ((player.sliding ? 0.05 : 0) - input.right * 0.014 - tilt) * ease(10);
@@ -1325,7 +1330,7 @@ function placeCamera(dt) {
   const jolt = () => (Math.random() - 0.5) * shake * 0.06;
   const punch = swingPose(fist.time + leftover, build.stats.fist), lean = punch?.lean ?? 0;
   camera.rotation.set(pitch + jolt(), yaw + jolt(), tilt + jolt() - lean * 0.022 + pulled * scooter.lean * 0.13);
-  film = battle.dream.film({ x: player.x, y: player.y, z: player.z, yaw }) ?? battle.scene.film();
+  film = smoothly(() => battle.dream.film({ x: player.x, y: player.y, z: player.z, yaw }) ?? battle.scene.film());
   if (film) { camera.position.set(film.x, film.y, film.z); camera.rotation.set(film.pitch + jolt(), film.yaw + jolt(), film.roll + jolt()); }
   backdrop.sky.position.copy(camera.position);
 
@@ -1341,9 +1346,9 @@ function placeCamera(dt) {
   recoil -= recoil * ease(13);
   const g = guns[gun];
   const pump = g.load === 'shells' && fireWait[gun] > 0.3 && fireWait[gun] < 0.7 ? Math.sin((Math.PI * (fireWait[gun] - 0.3)) / 0.4) : 0;
-  hand.position.set(0.15 + Math.cos(bob) * 0.008 * running, -0.13 + Math.abs(Math.sin(bob)) * 0.01 * running - swapTime * 1.4 + Math.max(-0.03, Math.min(0.03, -player.vy * 0.0025)), -0.62 + recoil * 0.08 + pump * 0.07);
+  hand.position.set(0.15 + Math.cos(bob) * 0.008 * running, -0.13 + Math.abs(Math.sin(bob)) * 0.01 * running - swapTime * 1.4 + lifted, -0.62 + recoil * 0.08 + pump * 0.07);
   hand.position.x += lean * 0.055; hand.position.y -= lean * 0.045; hand.position.z += lean * 0.05; // the gun swings back as the fist goes forward
-  hand.rotation.set(recoil * 0.13 - pump * 0.12 + lean * 0.05, 0.04 - lean * 0.1, (player.sliding ? 0.35 : 0) - lean * 0.12);
+  hand.rotation.set(recoil * 0.13 - pump * 0.12 + lean * 0.05, 0.04 - lean * 0.1, leaned - lean * 0.12);
   if (aiming.up > 0) { // up to your eye and dead straight, with only a little of all that movement left
     viewModel.sight(gun, sighted);
     sighted.z += recoil * 0.05 + pump * 0.04; sighted.y -= pump * 0.02 + swapTime * 1.4;
@@ -1381,9 +1386,9 @@ function watchFall(dt) {
   if (battle.scene.figure) { const sit = +!!battle.scene.script.sit; figure.root.visible = true; figure.update(player, { yaw, pitch: 0, gun, sit, armed: 1 - sit }, dt, time); return; }
   if (scooter.on && !film) {
     const punch = Math.max(0, 1 - fist.time * 3);
-    const k = leftover / STEP, seen = { ...player, x: previous.x + (player.x - previous.x) * k, y: previous.y + (player.y - previous.y) * k + stepSmooth, z: previous.z + (player.z - previous.z) * k };
+    const k = partly(), seen = { ...player, x: previous.x + (player.x - previous.x) * k, y: previous.y + (player.y - previous.y) * k + stepSmooth, z: previous.z + (player.z - previous.z) * k };
     fallen = null; figure.root.visible = !aiming.scoped;
-    figure.update(seen, { yaw, pitch, gun, punch }, dt, time);
+    figure.update(seen, { yaw, pitch, gun, punch, riding: true }, dt, time);
     rideView.update(dt, time, seen, scooter.pose, scooter.wild, punch > 0);
     return;
   }
@@ -1628,6 +1633,20 @@ function conduct() {
      out: mode !== 'practice' && helpless() && status !== 'garden' }, tune);
   setMusic(tune);
 }
+const between = new Between();
+/** How far the picture is from the last step to the next one, 0 to 1. */
+const partly = () => Math.min(1, leftover / STEP);
+/** Draws things a little way between their last two steps, so they move as evenly as you do. */
+const smoothly = (draw) => between.show(partly(), draw);
+/** Everything that moves in steps, besides you. */
+function moving() {
+  const list = [arsenal, scooter, gadgets, gadgets.tricks];
+  if (battle.scene.room) list.push([opening, ['now']]);
+  if (mode === 'practice') return [...list, ...targets.list.map((t) => t.body)];
+  if (coop.running || versus.on) list.push(...crew.kits);
+  if (mode === 'waves') list.push(...battle.moving); else for (const b of versus.bots) list.push(b.body, [b, ['yaw', 'pitch']]);
+  return list;
+}
 function advance(dt) {
   coop.frame(dt);
   conduct();
@@ -1643,21 +1662,27 @@ function advance(dt) {
   if (gardening) { garden.update(dt); if (!running) return; } // the fight stands still
   if (live) {
     leftover += dt;
-    while (leftover >= STEP && (playing || coop.running) && freeze <= 0) { simulate(STEP); leftover -= STEP; }
+    while (leftover >= STEP && (playing || coop.running) && freeze <= 0) {
+      if (leftover < STEP * 2) between.keep(moving());
+      simulate(STEP); leftover -= STEP;
+    }
+    if (leftover >= STEP) between.clear(); // everything froze halfway
     if (!playing && !coop.running) { leftover = 0; return; } // the run just ended
     placeCamera(dt);
-    if (battle.scene.room) opening.update(dt);
-    watchFall(dt);
+    if (battle.scene.room) smoothly(() => opening.update(dt));
+    smoothly(() => watchFall(dt));
     if (!helpless() && !holding() && !versus.frozen) updateGun(dt);
-    if (mode !== 'practice') {
-      if (mode === 'waves') battle.update(dt, time);
-      if (running || versus.on) crew.update(dt, time, versus.on ? versus.others : coop.members, camera);
-      if (!helpless() && !film) gadgetView.update(dt, gadgets, { x: camera.position.x, y: camera.position.y - eye - stepSmooth, z: camera.position.z }, yaw, 1, pitch); else gadgetView.clear();
-      gadgetView.group.visible = !aiming.scoped; // or a floating bottle fills the scope
-    } else targets.update(dt, time, player);
-    lookAlong();
-    arsenalView.update(dt, running || versus.on ? { shots: [arsenal, ...crew.kits].flatMap((k) => k.shots), fields: [arsenal, ...crew.kits].flatMap((k) => k.fields), hook: arsenal.hook } : arsenal, vineStart());
-    updateHud(dt);
+    smoothly(() => {
+      if (mode !== 'practice') {
+        if (mode === 'waves') battle.update(dt, time);
+        if (running || versus.on) crew.update(dt, time, versus.on ? versus.others : coop.members, camera);
+        if (!helpless() && !film) gadgetView.update(dt, gadgets, { x: camera.position.x, y: camera.position.y - eye - stepSmooth, z: camera.position.z }, yaw, 1, pitch); else gadgetView.clear();
+        gadgetView.group.visible = !aiming.scoped; // or a floating bottle fills the scope
+      } else targets.update(dt, time, player);
+      lookAlong();
+      arsenalView.update(dt, running || versus.on ? { shots: [arsenal, ...crew.kits].flatMap((k) => k.shots), fields: [arsenal, ...crew.kits].flatMap((k) => k.fields), hook: arsenal.hook } : arsenal, vineStart());
+      updateHud(dt);
+    });
   } else { // slow fly-around behind the menu
     camera.position.set(Math.sin(time * 0.08) * 78, 34, Math.cos(time * 0.08) * 78);
     camera.lookAt(0, 0, 0);
@@ -1729,6 +1754,7 @@ renderer.setAnimationLoop((now) => { tick(now); render(); });
 let seed = '';
 try { seed = decodeURIComponent(location.hash.slice(1)).slice(0, 40); } catch { /* bad link, use a random map */ }
 loadMap(seed || randomSeedName());
+battle.view.prepare(getReady);
 addEventListener('hashchange', () => { let s = ''; try { s = decodeURIComponent(location.hash.slice(1)).slice(0, 40); } catch { /* ignore */ } if (s && s !== map.seed) loadMap(s); });
 $('version').textContent = `Version ${document.querySelector('meta[name="version"]').content}`;
 for (const b of document.querySelectorAll('#modes button')) b.disabled = false;

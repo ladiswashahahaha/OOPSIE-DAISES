@@ -2,6 +2,7 @@
 // between the ribs, and a horned skull whose jaws open like a flower. Built with sculpt.js.
 // Looks only: what can be shot and what hurts is in devourer.js, and the big shapes here fill it.
 import * as THREE from 'three';
+import { Glide } from './glide.js';
 import { HEAD, GIRTH, SPACING } from './devourer.js';
 import { Sculpt, SECTION, skin, bend } from './sculpt.js';
 import { curve } from './bossmodel.js';
@@ -270,7 +271,10 @@ export class DevourerView {
     this.bolts.instanceMatrix.needsUpdate = true;
     this.warnOfCharges(worms, time);
     this.blow(boss, dt);
-    if (!this.root.visible) return;
+    // Straight up there is no telling which side is its back, so there it rolls over instead of flipping.
+    this.rolls ??= [...this.heads, ...this.segments].map((o) => new Glide([o.g], { time: 0.5, move: false }));
+    if (!this.root.visible) { for (const g of this.rolls) g.reset(); return; }
+    for (const g of this.rolls) g.restore();
 
     this.heads.forEach((h, n) => {
       const w = worms[n];
@@ -308,6 +312,7 @@ export class DevourerView {
       }
       this.light(s, p.flash > boss.time);
     });
+    this.rolls.forEach((g) => { if (g.parts[0].o.visible) g.update(dt); else g.reset(); });
     const rage = boss.enraged ? 0.5 + 0.5 * Math.sin(time * 11) : 0;
     this.sets[0].gut.map.offset.y = -Math.floor(time * 12) / 32;
     this.sets[0].gut.color.setRGB(0.55 + rage * 0.9, 0.85, 0.45);

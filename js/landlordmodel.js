@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { BALL, EYE, HIP, VENT } from './landlord.js';
 import { curve } from './bossmodel.js';
+import { Glide } from './glide.js';
 import { BossView } from './bossview.js';
 import { Sculpt, SECTION, skin } from './sculpt.js';
 
@@ -153,7 +154,8 @@ export class LandlordView extends BossView {
       this.fire.position.set(v.x, v.y, v.z);
       this.fire.children.forEach((o, i) => { const w = VENT.radius * (i ? 0.95 : 0.62) * (1 + Math.sin(time * 37 + i * 2) * 0.06); o.scale.set(w, tall, w); o.rotation.y = time * (i ? 5 : -8); });
     }
-    if (!this.root.visible) return;
+    this.steps ??= this.legs.map(() => { const at = [new THREE.Object3D(), new THREE.Object3D()]; return { at, glide: new Glide(at, { time: 0.25, far: 30 }) }; }); // where each knee and foot is drawn
+    if (!this.root.visible) { for (const s of this.steps) s.glide.reset(); for (const l of this.legs) l.rolls?.reset(); return; }
     const { joints: j } = this, sway = ['intro', 'gone'].includes(boss.state) && boss.clock < 2.4 ? 0 : 1;
     this.house.position.set(boss.x, boss.h + Math.sin(time * 1.6) * 0.2 * sway, boss.z);
     this.house.rotation.set(boss.lean, boss.yaw, Math.sin(time * 1.1) * 0.025 * sway, 'YXZ');
@@ -164,17 +166,21 @@ export class LandlordView extends BossView {
     const pulse = 1 + Math.sin(time * 2.4) * 0.12 + (boss.enraged ? 0.5 + 0.5 * Math.sin(time * 12) : 0);
     this.metal.userData.pulse.value = boss.lit * pulse;
     boss.feet.forEach((f, i) => {
-      const leg = this.legs[i], k = boss.knee(f), hip = this.a.set(k.hip.x, k.hip.y - 1, k.hip.z), knee = this.b.set(k.x, k.y, k.z), foot = this.v.set(f.x, f.y + 2.2, f.z);
-      this.stretch(leg.upper, hip, knee); this.stretch(leg.lower, knee, foot);
+      const leg = this.legs[i], k = boss.knee(f), { at, glide } = this.steps[i], hip = this.a.set(k.hip.x, k.hip.y - 1, k.hip.z);
+      glide.restore(); at[0].position.set(k.x, k.y, k.z); at[1].position.set(f.x, f.y, f.z); glide.update(dt);
+      const knee = this.b.copy(at[0].position), foot = this.v.copy(at[1].position); foot.y += 2.2;
+      leg.rolls ??= new Glide([leg.upper, leg.lower], { time: 0.4, move: false }); leg.rolls.restore();
+      this.stretch(leg.upper, hip, knee); this.stretch(leg.lower, knee, foot); leg.rolls.update(dt); // an upright leg turns over instead of flipping
       leg.knee.position.copy(knee); leg.knee.quaternion.copy(leg.lower.quaternion);
       leg.core.position.copy(knee); leg.core.quaternion.copy(leg.lower.quaternion); leg.core.visible = f.health > 0 && !boss.braced; leg.core.scale.setScalar(1 + Math.sin(time * 5 + i) * 0.05);
-      leg.foot.position.set(f.x, f.y, f.z); leg.foot.rotation.y = Math.atan2(f.x - boss.x, f.z - boss.z);
+      leg.foot.position.copy(at[1].position); leg.foot.rotation.y = Math.atan2(foot.x - boss.x, foot.z - boss.z);
       leg.own.userData.flash.value = Math.max(Math.min(0.3, boss.flash * 3), f.flash * 5); leg.own.userData.pulse.value = boss.lit * pulse;
     });
     const b = boss.ball;
     this.ball.visible = !!b;
     if (b) { this.ball.position.set(b.x, b.y, b.z); this.ball.rotation.set(0, b.angle, time * 2); }
-    const from = this.a.set(boss.x, boss.h - 2, boss.z), long = b ? from.distanceTo(this.b.set(b.x, b.y, b.z)) : 0, links = Math.min(this.chain.length, Math.ceil(long / 1.1));
-    this.chain.forEach((o, i) => { o.visible = i < links; if (!o.visible) return; const k = (i + 0.5) / links; o.position.lerpVectors(from, this.b, k); o.position.y -= Math.sin(k * Math.PI) * long * 0.06; o.lookAt(this.b); o.rotateY(Math.PI / 2); o.rotateX((i % 2) * Math.PI / 2); o.scale.setScalar(Math.max(1, long / links / 0.95)); });
+    const from = this.a.set(boss.x, boss.h - 2, boss.z), long = b ? from.distanceTo(this.b.set(b.x, b.y, b.z)) : 0, apart = Math.max(1.1, long / this.chain.length);
+    // Counted from the ball, so links come out of the house one by one and never shuffle along.
+    this.chain.forEach((o, i) => { const k = 1 - ((i + 0.5) * apart) / long; o.visible = !!b && k > 0; if (!o.visible) return; o.position.lerpVectors(from, this.b, k); o.position.y -= Math.sin(k * Math.PI) * long * 0.06; o.lookAt(this.b); o.rotateY(Math.PI / 2); o.rotateX((i % 2) * Math.PI / 2); o.scale.setScalar(Math.max(1, apart / 0.95)); });
   }
 }

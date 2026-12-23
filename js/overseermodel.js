@@ -1,6 +1,7 @@
 // What the Overseer looks like: an eye the size of a house in an iron socket, with armoured lids, a broken halo and
 // a tail of nerves. Built with sculpt.js, in the units of overseer.js. Looks only: what can be shot and what hurts is there.
 import * as THREE from 'three';
+import { Glide } from './glide.js';
 import { GAZE, R } from './overseer.js';
 import { curve } from './bossmodel.js';
 import { BossView } from './bossview.js';
@@ -98,7 +99,7 @@ export class OverseerView extends BossView {
     const eye = sculptEye()(this.metal);
     this.eye = eye.root; this.joints = eye.joints; this.halo = sculptHalo()(this.dim).root; this.root.add(this.eye, this.halo);
     const lens = sculptLens();
-    this.lenses = Array.from({ length: 6 }, () => { const own = skin({ rim: '#a06aff' }), { root } = lens(own); this.root.add(root); return { own, root }; });
+    this.lenses = Array.from({ length: 6 }, () => { const own = skin({ rim: '#a06aff' }), { root } = lens(own); this.root.add(root); return { own, root, closing: new Glide([root], { time: 0.4, far: 30 }) }; }); // closing: the others close up when one breaks
     this.root.traverse((o) => { o.frustumCulled = false; });
     this.beams = this.pool(6, () => this.beam());
     this.to = new THREE.Vector3();
@@ -106,6 +107,7 @@ export class OverseerView extends BossView {
   update(boss, dt, time) {
     this.air(boss, time);
     this.root.visible = !!boss && !boss.hidden && boss.state !== 'gone';
+    this.wheel = (this.wheel ?? 0) + dt * (boss?.enraged ? 1.3 : 0.45); this.glide ??= new Glide([this.joints.upper, this.joints.lower]);
     const spokes = boss?.spokes ?? [];
     this.beams.forEach((b, i) => {
       const s = spokes[i];
@@ -113,23 +115,24 @@ export class OverseerView extends BossView {
       else if (i === 5 && boss?.gaze) { const l = boss.facing; this.aim(b, { x: boss.x + l.x * R, y: boss.y + l.y * R, z: boss.z + l.z * R }, l, Math.max(0.1, (boss.gaze.length ?? 0) - R), GAZE.width, boss.gaze.live, time); }
       else b.visible = false;
     });
-    if (!this.root.visible) return;
+    if (!this.root.visible) { this.glide.reset(); return; }
+    this.glide.restore();
     const { joints: j } = this, l = boss.facing, wild = boss.state === 'blind' || boss.state === 'dying';
     this.eye.position.set(boss.x, boss.y, boss.z);
     this.eye.lookAt(boss.x + l.x, boss.y + l.y, boss.z + l.z);
     const blink = boss.lid * (Math.sin(time * 0.9) > 0.985 && !boss.gaze ? 0.3 : 1), wide = blink * (boss.gaze ? 1.15 : 1);
-    bend(j.upper, -wide * 0.92 - 0.02, 0, 0); bend(j.lower, wide * 0.78 + 0.02, 0, 0);
+    bend(j.upper, -wide * 0.92 - 0.02, 0, 0); bend(j.lower, wide * 0.78 + 0.02, 0, 0); this.glide.update(dt);
     j.pupil.scale.set(wild ? 2.4 : boss.gaze ? 0.45 : boss.enraged ? 0.6 : 1, wild ? 1.05 : 1, 1);
     j.iris.rotation.z = Math.sin(time * 0.7) * 0.15;
     for (let n = 0; n < 3; n++) bend(j['tail' + n], 0.22 + Math.sin(time * 1.7 - n) * 0.2, Math.sin(time * 1.2 - n * 0.9) * 0.28, 0);
-    this.halo.position.copy(this.eye.position).addScaledVector(this.to.set(l.x, l.y, l.z), -2.6); this.halo.quaternion.copy(this.eye.quaternion); this.halo.rotateZ(time * (boss.enraged ? 1.3 : 0.45)); this.halo.scale.setScalar(0.35 + 0.65 * Math.min(1.4, boss.spread));
+    this.halo.position.copy(this.eye.position).addScaledVector(this.to.set(l.x, l.y, l.z), -2.6); this.halo.quaternion.copy(this.eye.quaternion); this.halo.rotateZ(this.wheel); this.halo.scale.setScalar(0.35 + 0.65 * Math.min(1.4, boss.spread));
     this.metal.userData.flash.value = Math.min(0.4, boss.flash * 4);
     this.metal.userData.pulse.value = 1 + Math.sin(time * 3) * 0.12 + (boss.gaze ? 0.8 : 0) + (boss.enraged ? 0.4 + 0.4 * Math.sin(time * 13) : 0);
     boss.lenses.forEach((n, i) => {
-      const { own, root } = this.lenses[i];
+      const { own, root, closing } = this.lenses[i];
       root.visible = n.health > 0 && boss.spread > 0.05;
-      if (!root.visible) return;
-      root.position.set(n.x, n.y, n.z); root.lookAt(n.x * 2 - boss.x + l.x * 9, n.y * 2 - boss.y + l.y * 9, n.z * 2 - boss.z + l.z * 9); root.rotateZ(time + i);
+      if (!root.visible) { closing.reset(); return; }
+      closing.restore(); root.position.set(n.x, n.y, n.z); root.lookAt(n.x * 2 - boss.x + l.x * 9, n.y * 2 - boss.y + l.y * 9, n.z * 2 - boss.z + l.z * 9); root.rotateZ(time + i); closing.update(dt);
       own.userData.flash.value = n.flash * 6;
     });
   }

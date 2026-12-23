@@ -530,6 +530,11 @@ export class Battle {
     return true;
   }
 
+  /** What moves in steps, for between.js. On a friend's screen the enemies and the boss don't: the host's word is already spread out over every picture. */
+  get moving() {
+    const { horde, boss } = this, guest = !!this.link?.guest;
+    return [...(guest ? [] : horde?.list ?? []), ...(horde?.shots ?? []), ...(horde?.rings ?? []), ...this.returned.list, ...(guest ? ['waves', 'bolts', 'blobs', 'strikes'].flatMap((k) => boss?.[k] ?? []) : [boss]), this.scene, this.dream, this.events];
+  }
   update(dt, time) {
     if (!this.map) return;
     this.effects.showReturned(this.returned.list, dt);

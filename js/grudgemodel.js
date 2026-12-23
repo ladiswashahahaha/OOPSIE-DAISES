@@ -1,6 +1,7 @@
 // What the gardener looks like when he has had enough: himself, as big as a house, with eyes that don't blink and more
 // thorns every time he counts. Looks only: what can be shot and what hurts is in grudge.js.
 import * as THREE from 'three';
+import { Glide } from './glide.js';
 import { BALL, HOSE, RIDE, SEAT, SWING, TALL } from './grudge.js';
 import { BossView } from './bossview.js';
 import { GardenerFigure, SPOUT, THORNY, buildHat, buildScooter } from './gardenermodel.js';
@@ -103,7 +104,11 @@ export class GrudgeView extends BossView {
     if (this.lane.visible) { this.lane.material = this.laneMats[l.on - 1]; this.lane.position.set(l.x, 0.12, l.z); this.lane.rotation.y = Math.atan2(l.dx, l.dz); this.lane.scale.set(RIDE.r * 1.7, 1, Math.max(0.1, l.far)); }
     this.eyes.forEach((o, i) => { const e = shown && boss.looks[i], on = !!e && e.on >= 0.9 && e.on < 2.9; o.visible = on; if (on) { o.position.set(e.x, e.y, e.z); o.rotation.y = Math.atan2(e.dx, e.dz); o.scale.setScalar(e.on > 1.2 ? 1.75 : 1.35); } });
     this.water.visible = false;
-    if (!this.root.visible) return;
+    this.glide ??= new Glide(Object.values(this.him.joints), { far: 1.5 });
+    this.ridden ??= new Glide([this.scooter.root], { time: 0.2, grow: true, far: 30 }); // from his back into his hands
+    this.steps ??= new Glide([this.him.root, this.club], { time: 0.2, far: 5 }); // onto the scooter and off it
+    if (!this.root.visible) { this.glide.reset(); this.ridden.reset(); this.steps.reset(); return; }
+    this.glide.restore(); this.ridden.restore(); this.steps.restore();
     const { him } = this, j = him.joints, { state, clock, size } = boss, mad = boss.eyes > 0.5, scale = TALL * size, riding = state === 'ride' && l.on > 0, t = clock - boss.sent * SWING.every, swinging = state === 'swing', walking = ['stalk', 'hose', 'hat', 'bloom', 'weeds', 'figs', 'paddle'].includes(state) || (swinging && t < SWING.back);
     him.root.position.set(boss.x, boss.y + (riding ? 0.13 * 0.9 * scale : 0), boss.z); him.root.rotation.set(boss.lean ?? 0, boss.yaw, 0, 'YXZ'); him.root.scale.setScalar(scale);
     const watering = state === 'hose' ? 1 : state === 'intro' && clock < 1.7 ? 1 : 0, calm = !mad && !boss.sits;
@@ -127,6 +132,7 @@ export class GrudgeView extends BossView {
       const a = club.rotation.y - boss.yaw; bend(j.armR, high ? -1.5 + club.rotation.x : -1.35, 0, 0.2 + a * 0.4); bend(j.armL, high ? -1.5 + club.rotation.x : -1.35, 0, -0.2 + a * 0.4); bend(j.foreR, -0.3); bend(j.foreL, -0.3); j.body.rotation.y = a * 0.35;
     } else { club.rotation.set(0, boss.yaw, 0, 'YXZ'); root.scale.setScalar(scale * 0.95); root.position.set(0.12 * scale, 0.16 * scale, -0.3 * scale); root.rotation.set(-0.1, 0.2, 0.75); }
     if (!swinging) j.body.rotation.y = 0;
+    this.glide.update(dt); this.ridden.update(dt); this.steps.update(dt);
     if (boss.jet.on > 0.3 && state === 'hose') {
       him.root.updateMatrixWorld(true); const from = j.can.localToWorld(this.v.copy(SPOUT)), to = boss.jet, dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, long = Math.hypot(dx, dy, dz) || 1;
       this.aim(this.water, from, { x: dx / long, y: dy / long, z: dz / long }, long, HOSE.r * 0.62, boss.jet.on > 0.8, time);

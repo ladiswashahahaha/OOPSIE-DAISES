@@ -2,6 +2,7 @@
 // armour, on arms that end in working hands. Built with sculpt.js, in the units of BODY in
 // demolisher.js. Looks only: what can be shot and what hurts is there, and the big shapes here fill it.
 import * as THREE from 'three';
+import { Glide } from './glide.js';
 import { BODY, SCALE, DEPTH, BEAM } from './demolisher.js';
 import { Sculpt, SECTION, skin, bend } from './sculpt.js';
 
@@ -271,7 +272,7 @@ export class DemolisherView {
       this.beamGlow.scale.set(BEAM.width * 1.5 / wobble, BEAM.width * 1.5 / wobble, length);
       this.beamMap.offset.y = -Math.floor(time * 60) / 16;
     }
-    if (!this.root.visible) return;
+    if (!this.root.visible) { for (const arm of this.arms) arm.glide?.reset(); return; }
     const { joints } = this;
     joints.doorL.rotation.z = -boss.hatch * 1.9; joints.doorR.rotation.z = boss.hatch * 1.9;
 
@@ -282,7 +283,7 @@ export class DemolisherView {
     this.jaw.rotation.x = boss.mouth * 0.75;
     // Shoulders heave as he breathes and rise when he roars.
     for (const [n, side] of [['L', 1], ['R', -1]]) bend(joints['shoulder' + n], 0, 0, side * (Math.sin(time * 1.4 - 0.6) * 0.025 + boss.mouth * 0.09));
-    joints.heart.scale.setScalar(1 + Math.max(0, Math.sin(time * (boss.enraged ? 9 : 3.4))) ** 4 * 0.12);
+    joints.heart.scale.setScalar(1 + Math.max(0, Math.sin(this.beat = (this.beat ?? 0) + dt * (boss.enraged ? 9 : 3.4))) ** 4 * 0.12);
     boss.fists.forEach((f, i) => {
       const arm = this.arms[i], s = f.side;
       const shoulder = boss.place({ x: BODY.shoulder.x * s, y: BODY.shoulder.y + breathe, z: BODY.shoulder.z });
@@ -294,6 +295,8 @@ export class DemolisherView {
         elbow.lerpVectors(from, to, 0.5);
         elbow.x += Math.cos(boss.yaw) * s * bend; elbow.z -= Math.sin(boss.yaw) * s * bend; elbow.y += bend * 0.4;
       }
+      arm.at ??= new THREE.Object3D(); arm.glide ??= new Glide([arm.at], { time: 0.25, far: 40 }); // for when it starts or stops leaning on that elbow
+      arm.glide.restore(); arm.at.position.copy(elbow); arm.glide.update(dt); elbow.copy(arm.at.position);
       this.stretch(arm.upper, from, elbow); this.stretch(arm.lower, elbow, to);
       arm.elbow.position.copy(elbow);
       arm.elbow.quaternion.copy(arm.lower.quaternion);
