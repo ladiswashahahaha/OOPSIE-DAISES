@@ -29,6 +29,9 @@ function madness(s) {
   s.joint('grin', 'head', [0, 0.062, 0.152]);
   s.slab([[-0.115, 0.012], [0.115, 0.012], [0.07, -0.05], [0, -0.066], [-0.07, -0.05]], 0.016, { cell: 'plain', tint: '#120608' });
   for (let i = 0; i < 9; i++) { const x = -0.092 + i * 0.023; s.limb([x, 0.012, 0.011], [x, -0.022 - (i % 2) * 0.008, 0.013], [[0, 0.02, 0.012], [1, 0.002, 0.002]], { cell: 'bone', tint: CREAM }); if (i > 1 && i < 7) s.limb([x + 0.01, -0.058 + Math.abs(i - 4) * 0.006, 0.011], [x + 0.01, -0.03, 0.013], [[0, 0.018, 0.012], [1, 0.002, 0.002]], { cell: 'bone', tint: CREAM }); }
+  // And under that there is only the dark, with another face in it: wrongface.js.
+  s.joint('wrong', 'head', [0, 0, 0.05]);
+  s.loft([[-0.4, 0.1, 0.12], [-0.3, 0.24, 0.24], [-0.1, 0.36, 0.3], [0.1, 0.42, 0.36], [0.24, 0.38, 0.33], [0.33, 0.18, 0.16]], { cell: 'plain', tint: '#020203', section: circle(14) });
   s.joint('cracks', 'body', [0, 0, 0]);
   for (const [a, y, t] of [[0.4, 0.2, 0.5], [0.62, 0.12, -0.6], [-0.7, 0.17, -0.4], [2.6, 0.16, 0.5], [-2.2, 0.1, 0.2], [1.6, 0.18, -0.3]]) { const r = 0.128 + y * 0.24; s.box([0.012, 0.1, 0.012], { cell: 'plain', tint: '#1a0d0a', at: [Math.sin(a) * r, y, Math.cos(a) * r * 0.92], turn: [0, a, t] }); }
   // Brambles round the pot, and then a whole bush of them behind his back.

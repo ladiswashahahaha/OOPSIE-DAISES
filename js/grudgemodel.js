@@ -4,12 +4,29 @@ import * as THREE from 'three';
 import { BALL, HOSE, RIDE, SEAT, SWING, TALL } from './grudge.js';
 import { BossView } from './bossview.js';
 import { GardenerFigure, SPOUT, THORNY, buildHat, buildScooter } from './gardenermodel.js';
+import { drawEye } from './snap.js';
+import { FACE, paintEyes, paintFace, skinAt } from './wrongface.js';
 import { Sculpt, SECTION, bend, skin } from './sculpt.js';
 
 const TAU = Math.PI * 2, THORNS = 260, EYES = 9;
 const CLUB = 12;       // how big his scooter is when he swings it
 const HANDLE = [0, 0.73, 0.17];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), mix = (a, b, k) => a + (b - a) * k, ease = (k) => k * k * (3 - 2 * k);
+
+/** Something painted dot by dot, as it is: no light falls on it and no fog hides it. paint(dot) gets a dot(u, v, colour). */
+function picture(wide, high, paint) {
+  const c = document.createElement('canvas'); c.width = wide; c.height = high; const g = c.getContext('2d'); paint((u, v, colour) => { g.fillStyle = colour; g.fillRect(u, v, 1, 1); });
+  const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, fog: false });
+}
+const eyeball = () => picture(48, 40, (dot) => { drawEye(16, 1, (u, v, colour) => dot(24 + u, 20 + v, colour)); for (const [u, v] of [[20, 16], [21, 16], [20, 17], [21, 17]]) dot(u, v, '#e8e6ea'); });
+const GAPE = [0, 0.18, 0.36, 0.55, 0.78, 1], LONG = 0.78; // how far his mouth is open in each picture, and how long his face is
+/** One picture of the face, bent into its shape. */
+function faceMesh(open) {
+  const { wide, high } = FACE, tall = LONG, across = tall * 2 / 2.9, geo = new THREE.PlaneGeometry(across, tall, 24, 36), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, Math.max(0, skinAt(p.getX(i) / across * 2, 1.02 - (0.5 - p.getY(i) / tall) * 2.9, open)) * across * 0.36);
+  return new THREE.Mesh(geo, picture(wide, high, (dot) => paintFace(open, (u, v, grey) => { const g = Math.round(grey); dot(u, v, `rgb(${g},${Math.round(g * 0.97)},${Math.round(g * 0.95)})`); })));
+}
 
 /** What a plant that likes nobody looks like: it comes up out of the ground in one go. */
 function sculptThorn() {
@@ -59,9 +76,14 @@ export class GrudgeView extends BossView {
     this.paddle = new THREE.Group(); { const s = new Sculpt(40); s.joint('paddle', null, [0, 0, 0]); s.limb([0, 0, 0], [0, 0.16, 0], [[0, 0.03, 0.03], [1, 0.035, 0.03]], { cell: 'ribbed', tint: '#17131d' }); s.limb([0, 0.3, -0.012], [0, 0.3, 0.012], [[0, 0.3, 0.3], [1, 0.3, 0.3]], { cell: 'plain', tint: '#d0303a', section: SECTION.round }); this.paddle.add(s.finish()(paint).root); } this.him.joints.foreR.add(this.paddle); this.paddle.position.set(0, -0.16, 0.02);
     const strip = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5); this.laneMats = [this.flat('#ff2a10', 0.3), this.flat('#ffd23f', 0.6)];
     [this.lane] = this.pool(1, () => new THREE.Mesh(strip, this.laneMats[0]));
+    // Under the grin is another face, with those eyes. They are always on you: whoever draws this is who they look at.
+    const { wide, high } = FACE, sight = new THREE.PlaneGeometry(LONG * 2 / 2.9, LONG); this.watcher = new THREE.Vector3(); this.face = new THREE.Group(); this.face.position.set(0, -0.045, 0.155); this.him.joints.wrong.add(this.face);
+    this.masks = GAPE.map(faceMesh); [this.balls, this.irises] = ['ball', 'iris'].map((what) => new THREE.Mesh(sight, picture(wide, high, (dot) => paintEyes(dot, what))));
+    this.balls.position.z = 0.118; this.irises.position.z = 0.121; for (const o of [...this.masks, this.balls, this.irises]) { o.frustumCulled = false; this.face.add(o); }
+    this.balls.onBeforeRender = (r, s, camera) => { this.watcher.setFromMatrixPosition(camera.matrixWorld); };
     // The others in the dark. There is nobody behind those eyes.
-    const white = new THREE.MeshBasicMaterial({ color: '#f4f2f4', fog: false }), black = new THREE.MeshBasicMaterial({ color: '#050407', fog: false }), night = new THREE.MeshBasicMaterial({ color: '#020203', fog: false }), eye = new THREE.SphereGeometry(1, 10, 8).scale(1, 0.95, 0.3), hood = new THREE.IcosahedronGeometry(1, 1).scale(1.5, 1.7, 1);
-    this.eyes = this.pool(EYES, () => { const g = new THREE.Group(), add = (geo, m, x, y, z, k) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.setScalar(k); o.frustumCulled = false; g.add(o); }; add(hood, night, 0, 1.5, -0.7, 1); for (const s of [1, -1]) { add(eye, white, s * 0.55, 1.75, 0.25, 0.42); add(eye, black, s * 0.53, 1.75, 0.38, 0.17); } return g; });
+    const seen = eyeball(), night = new THREE.MeshBasicMaterial({ color: '#020203', fog: false }), eye = new THREE.PlaneGeometry(1.2, 1), hood = new THREE.IcosahedronGeometry(1, 1).scale(1.5, 1.7, 1);
+    this.eyes = this.pool(EYES, () => { const g = new THREE.Group(), add = (geo, m, x, y, z, k) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.setScalar(k); o.frustumCulled = false; g.add(o); }; add(hood, night, 0, 1.5, -0.7, 1); for (const s of [1, -1]) { add(eye, seen, s * 0.58, 1.75, 0.35, 0.95); } return g; });
     this.v = new THREE.Vector3(); this.flowers = null;
   }
   /** His sunflowers. They have always turned towards the light. Now they turn towards him. */
@@ -110,10 +132,19 @@ export class GrudgeView extends BossView {
     this.go = mix(this.go ?? 0, walking ? 1 : 0, 1 - Math.exp(-dt * 10));
     him.pose(calm || boss.sits ? time : time * 0.7, { walk: (boss.stride ?? 0) / (0.42 * scale), go: this.go, pour: watering, ride: riding ? 1 : 0, sit: boss.sits ? 1 : 0, give: !boss.alive && boss.sits ? 1 : 0, talk: boss.saying ? 1 : 0, wave: ['bloom', 'counts'].includes(state) ? 0.8 : 0 });
     // His real face. The glasses come off.
-    j.stare.visible = j.grin.visible = mad; j.eyes.visible = j.mouth.visible = !mad; j.cracks.visible = mad; j.brambles.visible = mad && boss.stage > 0;
-    if (mad) { const twitch = Math.sin(time * 23) * Math.sin(time * 3.1) > 0.55 ? 0.05 : 0; j.head.rotation.set(-0.12 + (state === 'dazed' ? 0.4 : 0), 0, twitch + Math.sin(time * 1.7) * 0.08); j.grin.scale.set(1, 1 + 0.7 * +['counts', 'swing', 'ride', 'bloom'].includes(state) + Math.sin(time * 31) * 0.06, 1); }
+    const wrong = mad && boss.stage > 1; j.wrong.visible = wrong;
+    j.stare.visible = j.grin.visible = mad && !wrong; j.eyes.visible = j.mouth.visible = !mad; j.cracks.visible = mad; j.brambles.visible = mad && boss.stage > 0;
+    if (wrong) { // it keeps still, whatever the rest of him does. Now and then it is suddenly the other way up
+      const n = Math.floor(time / 2.3), tilt = [0, 0.34, 0, -0.5, 0.16, 0, 0.62, -0.2][n % 8], open = ['counts', 'swing', 'ride', 'bloom', 'vanish', 'weeds'].includes(state) ? 1 : state === 'dazed' ? 0.6 : 0.2;
+      j.head.rotation.set(-0.05, 0, tilt); this.gaping = mix(this.gaping ?? 0, open, 1 - Math.exp(-dt * 7));
+      const now = Math.round(this.gaping * (GAPE.length - 1)), lit = 1 + him.material.userData.flash.value * 1.2;
+      this.masks.forEach((o, i) => { o.visible = i === now; o.material.color.setScalar(lit); });
+      him.root.updateMatrixWorld(true); const to = this.face.worldToLocal(this.v.copy(this.watcher)), long = Math.max(0.5, to.length());
+      this.irises.position.x = clamp(to.x / long * 0.03, -0.012, 0.012); this.irises.position.y = clamp((to.y - 0.2) / long * 0.02, -0.006, 0.006);
+    } else if (mad) { const twitch = Math.sin(time * 23) * Math.sin(time * 3.1) > 0.55 ? 0.05 : 0; j.head.rotation.set(-0.12 + (state === 'dazed' ? 0.4 : 0), 0, twitch + Math.sin(time * 1.7) * 0.08); j.grin.scale.set(1, 1 + 0.7 * +['counts', 'swing', 'ride', 'bloom'].includes(state) + Math.sin(time * 31) * 0.06, 1); }
     const grown = mad ? (boss.stage > 1 ? 1 : 0) * (state === 'counts' && boss.stage === 2 ? ease(clamp(clock / 1.2, 0, 1)) : 1) : 0;
     for (let n = 0; n < THORNY; n++) for (let k = 0; k < 4; k++) { const o = j[`bush${n}${k}`]; if (!k) { o.visible = grown > 0.02; o.scale.setScalar(Math.max(0.01, grown) * (boss.stage > 2 ? 1.3 : 1.05)); } bend(o, Math.sin(time * 1.9 + n + k * 0.7) * 0.09, 0, Math.sin(time * 2.3 + n * 1.7 + k) * 0.11); }
+    j.hat.position.set(0, wrong ? 0.3 : 0.215, wrong ? 0.06 : -0.005); // on top of whichever face it is
     j.hat.visible = !(state === 'hat' && boss.hats.length > 0); j.can.visible = !mad || state === 'hose';
     if (this.himLit = Math.max(0, boss.flash) * 3) him.material.userData.flash.value = Math.min(0.5, this.himLit); else him.material.userData.flash.value = 0;
     this.paddle.visible = state === 'paddle'; if (this.paddle.visible) { const hit = b.on && !b.back ? clamp(1 - (clock % 1) * 3, 0, 1) : 0; bend(j.armR, -1.9 - hit * 0.7, 0, 0.4); bend(j.foreR, -0.5, 0, 0); this.paddle.rotation.set(Math.PI, 0, 0); }

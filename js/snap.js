@@ -13,6 +13,16 @@ const GRAIN = 9; // pictures of static a second. Few and never bright, so it isn
 /** What he has said of it after this many seconds. */
 export const spoken = (line, t, plan = SNAP) => (t < plan.words ? '' : line.split(' ').slice(0, Math.max(0, Math.floor((t - plan.words) / plan.each) + 1)).join(' '));
 
+/** One of his eyes, dot by dot. r: how big. open: 0 to 1. dot(u, v, colour): u to the side, v down, from the middle. what: 'all', or only the 'ball' or the 'iris', for eyes that can look around. */
+export function drawEye(r, open, dot, what = 'all') {
+  for (let v = -Math.ceil(r); v <= r; v++) for (let u = -Math.ceil(r * 1.25); u <= r * 1.25; u++) {
+    const lid = r * 0.92 * open * (1 - (u / (r * 1.25)) ** 2) ** 0.6, iris = Math.hypot(u, v), dark = iris < r * 0.58; // round, with a point at either end
+    if (Math.abs(v) > lid || Number.isNaN(lid)) continue;
+    const grey = Math.round(74 + 150 * Math.max(0, 1 - iris / (r * 1.45)) - (v < -lid + 2 ? 60 : 0));
+    if (what === 'ball' || !dark) { if (what !== 'iris') dot(u, v, `rgb(${grey},${grey - 4},${grey - 6})`); } else dot(u, v, iris < r * 0.34 ? '#000' : iris > r * 0.5 ? '#0c0a0d' : '#1d1a20');
+  }
+}
+
 export class Snap {
   /** play: makes a sound by name. done: he is gone. */
   constructor($, { play, done }) { Object.assign(this, { play, done, box: $('snap'), on: false, time: 0 }); this.g = this.box.firstElementChild.getContext('2d'); }
@@ -49,13 +59,7 @@ export class Snap {
     const shiver = t > 1.7 ? Math.round(Math.sin(t * 61)) : 0;
     for (const side of [-1, 1]) {
       const x = Math.round(160 + side * wide) + shiver;
-      for (let v = -Math.ceil(r); v <= r; v++) for (let u = -Math.ceil(r * 1.25); u <= r * 1.25; u++) {
-        const lid = r * 0.92 * open * (1 - (u / (r * 1.25)) ** 2) ** 0.6; // round, with a point at either end
-        if (Math.abs(v) > lid || Number.isNaN(lid)) continue;
-        const iris = Math.hypot(u, v), shade = Math.max(0, 1 - iris / (r * 1.45)), grey = Math.round(74 + 150 * shade - (v < -lid + 2 ? 60 : 0));
-        g.fillStyle = iris < r * 0.34 ? '#000' : iris < r * 0.58 ? (iris > r * 0.5 ? '#0c0a0d' : '#1d1a20') : `rgb(${grey},${grey - 4},${grey - 6})`;
-        g.fillRect(x + u, y + v, 1, 1);
-      }
+      drawEye(r, open, (u, v, colour) => { g.fillStyle = colour; g.fillRect(x + u, y + v, 1, 1); });
       if (open === 1) { g.fillStyle = '#e8e6ea'; g.fillRect(x - Math.round(r * 0.2), y - Math.round(r * 0.22), 2, 2); }
     }
   }
