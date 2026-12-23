@@ -276,7 +276,7 @@ export const SONGS = {
     ],
   },
   overtime: { // the Reaper: a clock, a bell, and somebody who is behind on both
-    bpm: 186, root: 37, form: 'AABBCCAD', parts: [
+    bpm: 174, root: 35, form: 'AABBCCAD', parts: [
       { play: 'guitar', gain: 0.64, levels: [1, 2],
         A: ['0 0 0 0 0 0 3! . 0 0 0 0 2! . 0 0', '0 0 0 0 0 0 7! . 0 0 0 0 8! . 7! .', '0 0 0 0 0 0 3! . 0 0 0 0 2! . 0 0', '8! . . . 7! . . . 3! . . . 2! . . .'],
         B: ['0! . . . . . . . 0 0 0 0 0 0 0 0', '-4! . . . . . . . -4 -4 -4 -4 -4 -4 -4 -4', '-2! . . . . . . . -2 -2 -2 -2 -2 -2 -2 -2', '-5! . . . . . . . -1! . . . . . . .'],

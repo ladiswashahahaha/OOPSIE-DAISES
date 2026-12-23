@@ -499,6 +499,7 @@ export class Battle {
     this.dreamView.update(this.dream, dt, time);
     this.eventView.update(this.events, dt, time);
     for (const [kind, v] of Object.entries(this.bossViews)) v.update(this.map.boss === kind ? this.boss : this.boss?.raised?.kind === kind ? this.boss.raised.body : null, dt, time);
+    for (const v of Object.values(this.bossViews)) v.scenery?.(this.map, this.boss, time);
     if (this.boss && this.map.boss === 'demolisher' && this.boss.up < 1 && this.boss.state !== 'hidden') { // boiling lava while it moves
       for (let i = 0; i < 3; i++) {
         const a = Math.random() * 6.28, r = 6 + Math.random() * 8;

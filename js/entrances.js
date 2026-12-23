@@ -79,13 +79,13 @@ const SHOTS = {
       { until: 6.9, fov: 62, view: (t, k) => ({ at: at(l + mix(3.4, 4.2, k), 1.3, mark.y + 1.6), look: at(0, 0, 6), roll: 0.05 }) },
     ];
   },
-  // He has his back to you. He heard that. He checks his list first.
+  // He has his back to you. He heard that. His head comes round first.
   reaper(boss, mark) {
     const l = Math.hypot(mark.x, mark.z), f = { x: mark.x / l, z: mark.z / l }, at = (out, side, y) => ({ x: f.x * out + f.z * side, y, z: f.z * out - f.x * side });
     return [
       { until: 2.2, fov: 58, view: (t, k) => ({ at: at(l - mix(2, 6, ease(k)), 2.4, mark.y + mix(1.2, 1.9, k)), look: at(0, 0, mix(3, 4.4, k)) }) },
       { until: 4.2, fov: 46, view: (t, k) => ({ at: at(mix(11, 8.5, ease(k)), -1.5, mix(5.4, 6.2, k)), look: at(0, 0, 6.2), roll: 0.04 }) },
-      { until: 5.5, fov: 40, view: (t, k) => ({ at: at(7.5, -3.6, 6), look: at(1.6, -1, 4.9), roll: -0.05 }) },
+      { until: 5.5, fov: 34, view: (t, k) => ({ at: at(mix(9, 8, k), -1.8, 5), look: at(1.2, 0, 6.6), roll: -0.05 }) },
       { until: 6.9, fov: 64, view: (t, k) => ({ at: at(mix(12, 9.5, k), 2, 1.5), look: at(0, 0, 6), roll: 0.09 }) },
     ];
   },
