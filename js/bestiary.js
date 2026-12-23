@@ -151,14 +151,14 @@ export const ENTRIES = [
     beat: 'Break every lens around it and it goes blind and drops. Jump the low beams, slide under the high ones, and put a pillar between you and the stare.',
   },
   {
-    kind: 'toelicker', boss: true, eye: [13, 11, 50], look: [0, 7, 2],
+    kind: 'toelicker', boss: true, eye: [10, 10, 38], look: [0, 7, 2],
     tease: 'Keep your shoes on. Actually, it will not matter.',
     about: 'It lives in a bath, it has never once washed, and it only wants one thing. Two, if you count the other foot.',
     does: 'Smashes its tongue down so hard that shockwaves run through the whole bath. Swallows toes, spits toenails, jumps in until the water rises, and breathes on you.',
     beat: 'Jump the shockwaves. Punch the tongue as it comes down and it bites it. Climb for the flood, hide behind a knuckle for the breath. And when it dies, do not celebrate yet.',
   },
   {
-    kind: 'reaper', boss: true, eye: [6, 6, 22], look: [0, 4.2, 0],
+    kind: 'reaper', boss: true, eye: [4.6, 5.6, 17], look: [0, 4.2, 0],
     tease: 'You are on the list. Everybody is. He is just very far behind.',
     about: 'Takes his job dead seriously and has not had a day off since the plague. You are the last one before the weekend.',
     does: 'Follows you everywhere, cuts low and high, throws the scythe, points at you, and sends deadlines across the graveyard. He raises skeletons to help, and once in a while he digs up somebody much bigger.',

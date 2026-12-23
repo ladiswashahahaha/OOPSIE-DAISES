@@ -64,7 +64,7 @@ const SHOTS = {
     const l = Math.hypot(mark.x, mark.z), f = { x: mark.x / l, z: mark.z / l }, at = (out, side, y) => ({ x: f.x * out + f.z * side, y, z: f.z * out - f.x * side });
     return [
       { until: 3.1, fov: 54, view: (t, k) => ({ at: at(mix(20.5, 16, ease(k)), mix(-6, -3.5, k), mix(-1.5, -3.4, k)), look: at(4, 0, -4.6), roll: 0.04 }) },
-      { until: 4.6, fov: 68, view: (t, k) => ({ at: at(l + mix(3.6, 4.4, k), 1.5, mark.y + mix(0.8, 1.2, k)), look: at(0, 0, mix(-2, 5, ease(k))) }) },
+      { until: 4.6, fov: 68, view: (t, k) => ({ at: at(l + mix(3.6, 4.4, k), -1.6, mark.y + mix(0.8, 1.2, k)), look: at(0, 0, mix(-2, 5, ease(k))) }) },
       { until: 6.1, fov: 50, view: (t, k) => ({ at: at(mix(20, 17, ease(k)), 3.5, 5.5), look: at(3, 0, 3.6), roll: -0.06 }) },
       { until: 6.9, fov: 26, view: (t, k) => ({ at: at(l - 12, -2.6, mark.y + 1.3), look: { x: mark.x, y: mark.y + mix(1.5, 0.45, ease(k)), z: mark.z }, roll: 0.05 }) }, // your feet
     ];
