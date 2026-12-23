@@ -264,7 +264,7 @@ export class Reaper extends Ordeal {
   }
   /** What it throws goes into his own lists, so that friends get to see it too. */
   dig(kind) {
-    const body = new LATE[kind][0](this.level, this.map, this.nav, { ...this.api, bossDone: () => { this.raised = null; } }, { x: 0, y: 0, z: 1 }), of = this;
+    const body = new LATE[kind][0](this.level, this.map, this.nav, Object.create(this.api, { bossDone: { value: () => { this.raised = null; } } }), { x: 0, y: 0, z: 1 }), of = this;
     for (const name of ['waves', 'bolts', 'blobs', 'strikes']) Object.defineProperty(body, name, { get: () => of[name], set: (v) => { of[name] = v; } });
     Object.assign(body, { borrowed: true, wipe() {}, boss: { damage: (n) => body.damage(n) } });
     this.raised = { kind, body };

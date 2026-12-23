@@ -392,7 +392,7 @@ export class Horde {
       if (!e.alive) continue;
       const { head } = KINDS[e.kind], b = e.body, size = e.size ?? 1, half = KINDS[e.kind].half * size, flatOut = e.act === 'heap', tall = KINDS[e.kind].tall * size * (flatOut ? 0.4 : 1);
       const box = raycast([{ x0: b.x - half, x1: b.x + half, y0: b.y, y1: b.y + tall, z0: b.z - half, z1: b.z + half, ramp: null }], o, d, far);
-      const top = head && !flatOut && raySphere(o, d, { x: b.x, y: b.y + head.y * size, z: b.z }, head.r * size);
+      const top = !head || flatOut ? null : raySphere(o, d, { x: b.x, y: b.y + head.y * size, z: b.z }, head.r * size);
       const t = Math.min(box?.t ?? Infinity, top ?? Infinity);
       if (t >= (best?.t ?? far)) continue;
       const blocked = this.blocks(e, d);

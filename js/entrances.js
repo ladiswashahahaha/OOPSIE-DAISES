@@ -63,10 +63,10 @@ const SHOTS = {
   toelicker(boss, mark) {
     const l = Math.hypot(mark.x, mark.z), f = { x: mark.x / l, z: mark.z / l }, at = (out, side, y) => ({ x: f.x * out + f.z * side, y, z: f.z * out - f.x * side });
     return [
-      { until: 3.1, fov: 54, view: (t, k) => ({ at: at(mix(24, 17, ease(k)), mix(-7, -4, k), mix(-1.5, -3.4, k)), look: at(4, 0, -4.6), roll: 0.04 }) },
+      { until: 3.1, fov: 54, view: (t, k) => ({ at: at(mix(20.5, 16, ease(k)), mix(-6, -3.5, k), mix(-1.5, -3.4, k)), look: at(4, 0, -4.6), roll: 0.04 }) },
       { until: 4.6, fov: 68, view: (t, k) => ({ at: at(l + mix(3.6, 4.4, k), 1.5, mark.y + mix(0.8, 1.2, k)), look: at(0, 0, mix(-2, 5, ease(k))) }) },
       { until: 6.1, fov: 50, view: (t, k) => ({ at: at(mix(20, 17, ease(k)), 3.5, 5.5), look: at(3, 0, 3.6), roll: -0.06 }) },
-      { until: 6.9, fov: 46, view: (t, k) => ({ at: at(l - 5, -3, mark.y + 1.1), look: { x: mark.x, y: mark.y + mix(1.4, 0.15, ease(k)), z: mark.z }, roll: 0.05 }) }, // your feet
+      { until: 6.9, fov: 26, view: (t, k) => ({ at: at(l - 12, -2.6, mark.y + 1.3), look: { x: mark.x, y: mark.y + mix(1.5, 0.45, ease(k)), z: mark.z }, roll: 0.05 }) }, // your feet
     ];
   },
   // The oldest joke there is, and it is on you.
@@ -83,7 +83,7 @@ const SHOTS = {
   reaper(boss, mark) {
     const l = Math.hypot(mark.x, mark.z), f = { x: mark.x / l, z: mark.z / l }, at = (out, side, y) => ({ x: f.x * out + f.z * side, y, z: f.z * out - f.x * side });
     return [
-      { until: 2.2, fov: 58, view: (t, k) => ({ at: at(l + mix(3.4, 2.8, k), 1.4, mark.y + 1.7), look: at(0, 0, mix(3, 4.4, k)) }) },
+      { until: 2.2, fov: 58, view: (t, k) => ({ at: at(l - mix(2, 6, ease(k)), 2.4, mark.y + mix(1.2, 1.9, k)), look: at(0, 0, mix(3, 4.4, k)) }) },
       { until: 4.2, fov: 46, view: (t, k) => ({ at: at(mix(11, 8.5, ease(k)), -1.5, mix(5.4, 6.2, k)), look: at(0, 0, 6.2), roll: 0.04 }) },
       { until: 5.5, fov: 40, view: (t, k) => ({ at: at(7.5, -3.6, 6), look: at(1.6, -1, 4.9), roll: -0.05 }) },
       { until: 6.9, fov: 64, view: (t, k) => ({ at: at(mix(12, 9.5, k), 2, 1.5), look: at(0, 0, 6), roll: 0.09 }) },

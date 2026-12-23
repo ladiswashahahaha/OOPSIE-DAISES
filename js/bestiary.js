@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { KINDS } from './enemies.js';
 import { buildEnemy, poseEnemy } from './enemymodels.js';
 import { BOSSES } from './battle.js';
-import { BOSS_EVERY } from './waves.js';
+import { BOSS_EVERY, HARD_BOSSES, HARD_FROM } from './waves.js';
 import { ENEMY_GOAL, BOSS_GOAL } from './progress.js';
 
 // tease: shown while it is locked, so don't give it away. line, about, does and beat: shown once unlocked.
@@ -115,6 +115,14 @@ export const ENTRIES = [
     beat: 'Look for two white eyes and a smile. It shows itself when you hit it and when it hisses, so turn around and punch.',
   },
   {
+    kind: 'bony', name: KINDS.bony.name, seen: 0, eye: [1.1, 1.4, 3.7], look: [0, 0.98, 0],
+    tease: 'You will hear it rattle. It will hear you rattle too.',
+    line: 'Kept the tie. Lost everything else.',
+    about: 'Worked itself to the bone, and then a bit further. The Reaper never signed its leave.',
+    does: 'Climbs out of a grave when the Reaper calls, runs at you and swipes. Kill it and it only falls apart.',
+    beat: 'Hit the pile again before it finds all its pieces, or be somewhere else when it does.',
+  },
+  {
     kind: 'demolisher', boss: true, eye: [10, 24, 62], look: [0, 14, 0],
     tease: 'The lava is bubbling. Lava should not have shoulders.',
     about: 'It was sent to knock down one old fortress. It did, and nobody told it to stop.',
@@ -141,6 +149,20 @@ export const ENTRIES = [
     about: 'It was put up there to keep an eye on things. It kept the eye, and forgot about the things.',
     does: 'Fills the air with patterns of bullets, turns beams through the terraces and stares until things burn. Come too close and it blinks away.',
     beat: 'Break every lens around it and it goes blind and drops. Jump the low beams, slide under the high ones, and put a pillar between you and the stare.',
+  },
+  {
+    kind: 'toelicker', boss: true, eye: [13, 11, 50], look: [0, 7, 2],
+    tease: 'Keep your shoes on. Actually, it will not matter.',
+    about: 'It lives in a bath, it has never once washed, and it only wants one thing. Two, if you count the other foot.',
+    does: 'Smashes its tongue down so hard that shockwaves run through the whole bath. Swallows toes, spits toenails, jumps in until the water rises, and breathes on you.',
+    beat: 'Jump the shockwaves. Punch the tongue as it comes down and it bites it. Climb for the flood, hide behind a knuckle for the breath. And when it dies, do not celebrate yet.',
+  },
+  {
+    kind: 'reaper', boss: true, eye: [6, 6, 22], look: [0, 4.2, 0],
+    tease: 'You are on the list. Everybody is. He is just very far behind.',
+    about: 'Takes his job dead seriously and has not had a day off since the plague. You are the last one before the weekend.',
+    does: 'Follows you everywhere, cuts low and high, throws the scythe, points at you, and sends deadlines across the graveyard. He raises skeletons to help, and once in a while he digs up somebody much bigger.',
+    beat: 'Jump the low cuts and slide under the high ones. Punch the scythe as it lands and he drops his guard. A deadline always has one way through.',
   },
   {
     kind: 'oopsie', boss: true, secret: true, eye: [1.2, 1.7, 4.3], look: [0, 1.3, 0],
@@ -246,14 +268,14 @@ export class Bestiary {
     $('entry').dataset.kind = entry.boss ? 'boss' : 'enemy';
     $('entryname').textContent = this.label(entry);
     $('entryline').textContent = open ? entry.line : entry.tease;
-    const facts = [['First seen', entry.secret ? 'In a bad dream' : entry.boss ? 'Any boss wave' : `Wave ${entry.seen}`]];
+    const facts = [['First seen', entry.secret ? 'In a bad dream' : entry.boss ? (HARD_BOSSES.includes(entry.kind) ? `Boss waves, from wave ${HARD_FROM}` : 'Any boss wave') : entry.seen ? `Wave ${entry.seen}` : 'With the Reaper']];
     if (open) {
       if (entry.boss) facts.push(['Returns', entry.secret ? 'When it feels like it' : 'When its turn is drawn']);
       else facts.push(['Health', KINDS[entry.kind].health], ['Damage', KINDS[entry.kind].damage], ['Speed', `${Math.round(KINDS[entry.kind].speed * 3.6)} km/h`]);
       facts.push(['Defeated', progress.counts[entry.kind]]);
     }
     $('entryfacts').replaceChildren(...facts.flatMap(([k, v]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: v })]));
-    const text = open ? [entry.about, entry.does, entry.beat] : [entry.boss ? `One of the bosses that can turn up every ${BOSS_EVERY}th wave. Beat it once. That unlocks this page, and lets you fight it again whenever you like.` : `Defeat ${left} more to unlock this page.`];
+    const text = open ? [entry.about, entry.does, entry.beat] : [entry.boss ? `One of the bosses that can turn up every ${BOSS_EVERY}th wave${HARD_BOSSES.includes(entry.kind) ? `, from wave ${HARD_FROM} on` : ''}. Beat it once. That unlocks this page, and lets you fight it again whenever you like.` : `Defeat ${left} more to unlock this page.`];
     $('entrytext').replaceChildren(...text.map((t) => Object.assign(document.createElement('p'), { textContent: t })));
   }
   /** Every frame while the Index is open. */

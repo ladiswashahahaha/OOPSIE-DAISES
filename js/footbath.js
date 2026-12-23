@@ -25,7 +25,7 @@ export function buildFootbath() {
       if (next > y) b.pad([x + ((ax - x) / d) * 3.1 + (x / l) * 0.6, y, z + ((az - z) / d) * 3.1 + (z / l) * 0.6], [ax + (ax / l) * 0.9, next, az + (az / l) * 0.9]);
       b.spot(x + (x / l) * 0.7, y, z + (z / l) * 0.7);
     });
-    if (k === 0) { const [sx, sz] = b.point(x + 3, z + 1); map.spawns.push({ x: sx, y, z: sz, yaw: Math.atan2(sx, sz) }); }
+    if (k === 0) { const [sx, sz] = b.point(x - 0.9, z + 1); map.spawns.push({ x: sx, y, z: sz, yaw: Math.atan2(sx, sz) }); }
   }
   const middle = new SectionBuilder(map, 0, 0, 0);
   // The edge of the tub, with somebody's soap and bottles on it.
