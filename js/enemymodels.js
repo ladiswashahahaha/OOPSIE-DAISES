@@ -1,6 +1,7 @@
 // What the regular enemies look like and how their bodies move. Built with sculpt.js.
 // Looks only: sizes for hitting them are in enemies.js (KINDS), and each figure fills its own.
 import * as THREE from 'three';
+import { Glide } from './glide.js';
 import { FUSE } from './enemies.js';
 import { WINDUP } from './gunners.js';
 import { SPECIAL, poseSpecial, HazardView } from './specialmodels.js';
@@ -375,6 +376,7 @@ function mould(kind) {
 export function buildEnemy(kind, lava = false) {
   const look = { ...mould(kind)(skin({ lava, rim: RIM[kind] })), kind, stride: 0, lean: 0, air: 0, turn: 0 };
   look.root.rotation.order = 'YXZ';
+  look.glide = new Glide(Object.values(look.joints), { far: 2 });
   return look;
 }
 
@@ -530,10 +532,18 @@ export class HordeView {
   take(e) {
     const key = e.kind + e.lava;
     const look = (this.spare[key] ??= []).pop() ?? traceable(buildEnemy(e.kind, e.lava));
-    Object.assign(look, { key, stride: e.phase, lean: 0, air: 0, turn: 0, open: 0 });
+    Object.assign(look, { key, stride: e.phase, lean: 0, air: 0, turn: 0, open: 0, climb: 0, climbed: e.body.stepUp });
+    look.glide.reset();
     this.scene.add(look.root);
     this.used.set(e, look);
     return look;
+  }
+  /** Shows one of every kind to `ready`, which gets the graphics card to work on them before the first one turns up. */
+  prepare(ready) {
+    const all = Object.keys(SHAPE).map((kind) => buildEnemy(kind));
+    for (const m of all) this.scene.add(traceable(m).root);
+    ready();
+    for (const m of all) { m.root.removeFromParent(); (this.spare[m.kind + false] ??= []).push(m); }
   }
   clear() { this.update({ list: [], shots: [] }, 0, 0); }
   update(horde, dt, time) {
@@ -546,10 +556,11 @@ export class HordeView {
     for (const e of horde.list) {
       const m = this.used.get(e) ?? this.take(e), b = e.body;
       const grown = Math.min(1, Math.max(0.02, 1 - e.appear * 2)) * (e.size ?? 1), tall = 2 - grown / (e.size ?? 1);
-      m.root.position.set(b.x, b.y, b.z);
+      m.climb = (m.climb + b.stepUp - m.climbed) * Math.exp(-16 * dt); m.climbed = b.stepUp; // up a ledge in a few pictures, not in one
+      m.root.position.set(b.x, b.y - m.climb, b.z);
       m.root.rotation.y = e.facing;
       m.root.scale.set(grown, grown * tall, grown);
-      poseEnemy(m, e, dt, time);
+      m.glide.restore(); poseEnemy(m, e, dt, time); m.glide.update(dt);
     }
     this.bullets.update(horde.shots, time);
     this.hazards.update(horde, time);

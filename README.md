@@ -67,6 +67,8 @@ JavaScript modules in files opened that way.
 | `js/lead.js`, `js/follow.js`, `js/wire.js` | The host's computer runs the enemies and tells the others (lead); theirs act it out and report what they hit (follow); the small messages in between (wire) |
 | `js/nav.js` | How enemies find their way around any map |
 | `js/bossmodel.js`, `js/devourermodel.js`, `js/landlordmodel.js`, `js/overseermodel.js`, `js/toelickermodel.js`, `js/solemodel.js`, `js/reapermodel.js`, `js/bossview.js` | What the bosses look like |
+| `js/between.js` | Draws everything a little way between the last two steps of the game, so it moves evenly at any frame rate. Whatever moves in steps belongs in `moving()` in `js/main.js` |
+| `js/glide.js` | Takes the snap out of poses: a part that would jump travels there in a few pictures |
 | `js/aim.js` | Aiming down sights: how fast the gun comes up, and what the two aiming settings do. Zoom per gun is in `js/guns.js` |
 | `js/targets.js` | The practice daisies |
 | `assets/tiles.png`, `assets/guns.png` | The pixel art. Guns are turned into 3D from their pictures. `tools/draw-weapons.py` drew all but the first three |

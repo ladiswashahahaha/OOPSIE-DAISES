@@ -114,7 +114,7 @@ export class OopsieView {
     const open = boss.state === 'thorns' ? Math.min(1, boss.clock / THORNS.wind) : 0, shield = boss.state === 'guard' ? 1 : 0, wilt = down / 0.55;
     this.open = (this.open ?? 0) + (open - (this.open ?? 0)) * (1 - Math.exp(-12 * dt)); this.shield = (this.shield ?? 0) + (shield - (this.shield ?? 0)) * (1 - Math.exp(-16 * dt));
     this.ring.position.z = -0.27 + this.shield * 0.95;
-    this.ring.rotation.z = boss.state === 'thorns' ? 0 : time * (boss.enraged ? 1.6 : 0.5);
+    this.turning = boss.state === 'thorns' ? 0 : (this.turning ?? 0) + dt * (boss.enraged ? 1.6 : 0.5); this.ring.rotation.z = this.turning;
     this.petals.forEach((p, i) => {
       const a = (i / 8) * Math.PI * 2 + (boss.state === 'thorns' ? 0.2 : 0), r = 0.2 + this.open * 0.95 + this.shield * 0.12;
       p.visible = i >= boss.loose;
