@@ -7,7 +7,7 @@ import { BossView } from './bossview.js';
 import { Sculpt, SECTION, bend, reach, skin } from './sculpt.js';
 
 const TAU = Math.PI * 2;
-const ROBE = '#3b3654', INNER = '#1a1628', BONE = '#d8cbb0', IRON = '#77748f', BRASS = '#d09a34', COLD = '#8fe8ff', PAPER = '#efe6cf', FLESH = '#8e1622';
+const ROBE = '#5c5586', INNER = '#2a2442', BONE = '#d8cbb0', IRON = '#77748f', BRASS = '#d09a34', COLD = '#8fe8ff', PAPER = '#efe6cf', FLESH = '#8e1622';
 const cloth = { tint: ROBE, cell: 'cloth', shade: [0.6, 1.1] }, deep = { tint: INNER, cell: 'cloth' }, bone = { tint: BONE, cell: 'bone', shade: [0.75, 1.1] }, iron = { tint: IRON, cell: 'armour' }, brass = { tint: BRASS, cell: 'armour' }, cold = { tint: COLD, cell: 'plain', glow: 1.3 };
 const RING = Array.from({ length: 10 }, (_, i) => [Math.sin((i / 10) * TAU), Math.cos((i / 10) * TAU)]);
 const ARM = [1.75, 1.9];
@@ -96,9 +96,18 @@ function sculptScythe() {
   return s.finish();
 }
 
+/** Somebody's headstone, thrown. */
+function sculptStone() {
+  const s = new Sculpt(14);
+  s.joint('stone', null, [0, 0, 0]);
+  s.slab([[-0.8, -1], [0.8, -1], [0.8, 0.6], [0.45, 1.05], [-0.45, 1.05], [-0.8, 0.6]], 0.45, iron); s.box([0.8, 0.12, 0.1], { ...cold, at: [0, 0.35, 0.27] }); s.box([0.5, 0.12, 0.1], { ...cold, at: [0, 0, 0.27] });
+  return s.finish();
+}
+
 export class ReaperView extends BossView {
   constructor(scene) {
-    super(scene, { ring: '#5ec8e8', bolt: '#3f8fd0', core: '#eafcff' });
+    const grey = skin({ rim: '#5a9ac8' }), stone = sculptStone();
+    super(scene, { ring: '#5ec8e8', bolt: '#3f8fd0', core: '#eafcff' }, () => stone(grey).root);
     this.metal = skin({ rim: '#5a9ac8' }); this.blade = skin({ rim: '#8fe8ff' });
     const { root, joints } = sculptReaper()(this.metal), scythe = sculptScythe();
     this.body = root; this.joints = joints; this.root.add(root);
@@ -152,7 +161,7 @@ export class ReaperView extends BossView {
       const t = clock - boss.sent * SCYTHE.every, back = Math.min(1, Math.max(0, t / SCYTHE.back)), cut = Math.min(1, Math.max(0, (t - SCYTHE.back) / SCYTHE.lash)), rest = Math.max(0, (t - SCYTHE.back - SCYTHE.lash) / 0.24), side = boss.sent % 2 ? -1 : 1, high = boss.high > 0.5;
       const swing = side * (1.9 * back - 3.8 * cut) * (1 - Math.min(1, rest) * 0.6);
       lx = Math.sin(swing) * 2.4; lz = 1 + Math.cos(swing) * 1.6; ly = (high ? 5.4 : 2.7); tilt = Math.PI / 2 * back; roll = 0; spin = swing - Math.PI / 2; rx = lx - 0.9; ry = ly; rz = lz - 0.2;
-    } else if (state === 'point') { rx = -1.5; ry = 5; rz = 3.4; } else if (state === 'drop') { ly = 6; lz = 2.2; tilt = 1.2; } else if (state === 'dazed') { lx = 2.8; ly = 2.6; lz = 0.2; tilt = 1.4; ry = 6.4; } else if (['rites', 'souls', 'deadline', 'overtime', 'serious'].includes(state)) { ry = 6.6 + Math.sin(time * 6) * 0.2; rx = -2.4; rz = 1.2; } else if (state === 'intro' && clock < 4.4) { rx = -0.6; ry = 4.9; rz = 1.8; }
+    } else if (state === 'point') { rx = -1.5; ry = 5; rz = 3.4; } else if (state === 'drop') { ly = 6; lz = 2.2; tilt = 1.2; } else if (state === 'dazed') { lx = 2.8; ly = 2.6; lz = 0.2; tilt = 1.4; ry = 6.4; } else if (['rites', 'souls', 'deadline', 'overtime', 'serious', 'raise'].includes(state)) { ry = 6.6 + Math.sin(time * 6) * 0.2; rx = -2.4; rz = 1.2; } else if (state === 'intro' && clock < 4.4) { rx = -0.6; ry = 4.9; rz = 1.8; }
     this.arm('L', lx, ly, lz, 1); this.arm('R', rx, ry, rz, -1);
     j.list.visible = state !== 'reap' && state !== 'point';
     j.handR.getWorldQuaternion(this.q2).invert(); j.list.quaternion.copy(this.q2).multiply(this.body.quaternion); // the list hangs straight, whatever the hand does

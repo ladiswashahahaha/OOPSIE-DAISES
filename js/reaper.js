@@ -4,6 +4,8 @@ import { raySphere, raycast } from './world.js';
 import { TAU, apart, clamp, ease, flat, gap, mix, unit } from './boss.js';
 import { Ordeal } from './ordeal.js';
 import { HALF } from './graveyard.js';
+import { Landlord } from './landlord.js';
+import { Overseer } from './overseer.js';
 
 const HEALTH = 9000;
 const EDGE = HALF - 3;
@@ -13,6 +15,8 @@ export const SCYTHE = { back: 0.42, lash: 0.16, every: 0.82, reach: 11, wide: 1.
 export const FINGER = { aim: 0.6, lock: 0.24, live: 0.14, width: 0.75, reach: 90 };
 export const LINE = { speed: 15, gap: 7, thick: 0.8, tall: 26, from: 40 }; // a deadline: a wall of light with one way through
 const THROW = { wind: 0.7, speed: 27, past: 11, r: 2, every: 0.55 };
+const DEAD = { crowd: 3, chance: 0.08, health: 0.1, power: 0.65, wait: 9 }; // who he raises. chance: that it is a whole boss, at most once a fight
+const LATE = { landlord: [Landlord, 'THE LATE LANDLORD'], overseer: [Overseer, 'THE LATE OVERSEER'] };
 export const BODY = [{ y: 1.7, r: 1.2 }, { y: 3.3, r: 1.4 }, { y: 4.9, r: 1.5 }];
 export const HEAD = { y: 6.7, r: 1.25 };
 
@@ -22,6 +26,7 @@ export class Reaper extends Ordeal {
     this.x = 0; this.y = 0; this.z = 0; this.size = 1; this.face = 0; this.lean = 0; 
     this.home = Math.atan2(player.x, player.z); this.yaw = this.home + Math.PI; // he has his back to you
     this.beams = [0, 1].map(() => ({ on: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, length: 0, t: 0 }));
+    this.raised = null; this.woke = false; this.rest = 0; // a boss he dug up: { kind, body }
     this.lines = []; this.lash = 0; this.high = 0; this.blades = []; // his scythe, while it is in the air
     this.enter('intro');
   }
@@ -33,6 +38,8 @@ export class Reaper extends Ordeal {
   think(dt, player, footing) {
     super.think(dt, player, footing);
     if (!this.alive) return;
+    this.rest -= dt;
+    if (this.raised) { this.raised.body.crowd = this.crowd; this.raised.body.think(dt, player, footing); }
     this.sweep(dt);
     this.fly(dt);
     if (!['drop', 'intro'].includes(this.state)) this.y = this.near(this.y, clamp(footing.y, -1, 9), 6, dt); // he floats up and down to wherever you stand
@@ -69,7 +76,7 @@ export class Reaper extends Ordeal {
     if (this.turns(this.stage ? 'serious' : 'overtime')) return;
     const d = flat(this, player);
     if (d > 26 && this.lastMove !== 'drop') { this.lastMove = 'drop'; this.enter('drop'); return; } // nobody outruns him
-    this.choose([...(d < 15 ? ['reap', 'reap'] : ['point', 'toss']), 'reap', 'drop', 'toss', 'point', 'souls', 'rites', ...(this.lines.length ? [] : ['deadline', 'deadline'])]);
+    this.choose([...(d < 15 ? ['reap', 'reap'] : ['point', 'toss']), 'reap', 'drop', 'toss', 'point', 'souls', 'rites', ...(this.lines.length ? [] : ['deadline', 'deadline']), ...(this.rest <= 0 && this.api.minionsLeft() < 2 ? ['raise', 'raise', 'raise'] : [])]);
   }
   grow(k) { this.size = mix(SIZES[this.stage - 1], SIZES[this.stage], ease(clamp(k, 0, 1))); }
   /** He was supposed to be home an hour ago. */
@@ -230,6 +237,42 @@ export class Reaper extends Ordeal {
     for (const l of this.lines) l.at += l.dir * LINE.speed * Math.min(1.35, this.tempoBase) * dt;
     this.lines = this.lines.filter((l) => l.at * l.dir < LINE.from);
   }
+  /** Everybody up. Now and then somebody much bigger was lying there. */
+  raise(dt, player) {
+    this.turn(player, dt, 4);
+    const most = DEAD.crowd + this.stage + (this.level > 3 ? 1 : 0);
+    if (this.at(0, 0)) {
+      this.sent = 0; this.api.sound('gong');
+      this.big = !this.woke && !this.lines.length && Math.random() < DEAD.chance;
+      this.api.announce(this.big ? 'OH, NOT YOU AGAIN' : ['GET UP, YOU LOT', 'NOBODY RESTS IN PEACE', 'ALL HANDS ON DECK'][this.stage]);
+    }
+    this.api.shake(this.big ? 0.4 : 0.15);
+    if (this.big) { if (this.at(1, 1)) { const names = Object.keys(LATE); this.wake(names[Math.floor(Math.random() * names.length)], player); } }
+    else if (this.sent < most && this.clock > 0.5 + this.sent * 0.22) { this.sent++; this.api.raise('bony'); }
+    if (this.clock > (this.big ? 1.8 : 0.5 + most * 0.22 + 0.3)) { this.rest = DEAD.wait; this.enter('glide'); }
+  }
+  /** Digs up a boss. It fights as it always did, only with much less left of it. */
+  wake(kind, player) {
+    const body = this.dig(kind), l = Math.hypot(player.x, player.z) || 1, share = (this.maxHealth * DEAD.health) / body.maxHealth;
+    this.woke = true;
+    Object.assign(body, { x: (-player.x / l) * 15, z: (-player.z / l) * 15, power: body.power * DEAD.power });
+    body.maxHealth = body.health *= share;
+    for (const p of body.feet ?? body.lenses) { p.health *= share; p.most *= share; }
+    if (body.feet) { for (const f of body.feet) Object.assign(f, body.folded(f.side, f.front)); body.lit = 1; body.enter('stalk'); } else { body.y = -3; body.lid = 1; body.enter('regrow'); }
+    this.api.announce(LATE[kind][1]); this.api.sound('breach', body); this.api.shake(1.2); this.api.burst({ x: body.x, y: 1, z: body.z }, 40, 14, 3);
+  }
+  /** What it throws goes into his own lists, so that friends get to see it too. */
+  dig(kind) {
+    const body = new LATE[kind][0](this.level, this.map, this.nav, { ...this.api, bossDone: () => { this.raised = null; } }, { x: 0, y: 0, z: 1 }), of = this;
+    for (const name of ['waves', 'bolts', 'blobs', 'strikes']) Object.defineProperty(body, name, { get: () => of[name], set: (v) => { of[name] = v; } });
+    Object.assign(body, { borrowed: true, wipe() {}, boss: { damage: (n) => body.damage(n) } });
+    this.raised = { kind, body };
+    return body;
+  }
+  dies() {
+    super.dies(); this.api.dismiss();
+    if (this.raised) { this.api.pop(this.raised.body.centre(), 6); this.raised = null; }
+  }
   dying(dt) {
     this.api.shake(0.45); this.face = 3; this.lean = 0.2 * Math.sin(this.clock * 13);
     if (Math.floor(this.clock * 7) > this.did) { this.did++; const p = this.place({ x: (Math.random() - 0.5) * 4, y: 2 + Math.random() * 6, z: 0.5 }); this.api.explosion(p, 3, null, { damage: 0 }); this.api.burst(p, 10, 9, 2); }
@@ -241,9 +284,9 @@ export class Reaper extends Ordeal {
   // ---------- What hits this player ----------
   /** How far each finger points. */
   measure() { for (const b of this.beams) b.length = b.on ? raycast(this.map.solids, b, { x: b.dx, y: b.dy, z: b.dz }, FINGER.reach)?.t ?? FINGER.reach : 0; }
-  carry(dt, player) { super.carry(dt, player); this.measure(); }
+  carry(dt, player) { super.carry(dt, player); this.measure(); this.raised?.body.carry(dt, player); }
   harm(dt, player, footing) {
-    super.harm(dt, player, footing);
+    super.harm(dt, player, footing); this.raised?.body.harm(dt, player, footing);
     this.touchWait -= dt; this.lashWait = (this.lashWait ?? 0) - dt; this.gunWait = (this.gunWait ?? 0) - dt; this.bladeWait = (this.bladeWait ?? 0) - dt; this.lineWait = (this.lineWait ?? 0) - dt;
     if (!this.alive) return;
     if (this.lash > 0.5 && this.lashWait <= 0 && !(this.spared > 0)) {
@@ -268,14 +311,15 @@ export class Reaper extends Ordeal {
     }
   }
   bump(dt, player) {
+    this.raised?.body.bump(dt, player);
     if (!this.alive || this.hidden) return;
     if (BODY.some((o) => { const c = this.place({ x: 0, y: o.y, z: 0 }); return Math.hypot(player.x - c.x, player.y + 0.9 - c.y, player.z - c.z) < o.r * this.size + 0.55; })) this.thrown(player, this, this.state === 'intro' || this.state === 'dazed' ? 0 : 24, 17, 8);
   }
 
   // ---------- Being shot ----------
   hit(o, d, far) {
-    if (!this.alive || this.hidden || this.state === 'intro') return null;
-    let best = null;
+    let best = this.raised?.body.hit(o, d, far) ?? null;
+    if (!this.alive || this.hidden || this.state === 'intro') return best;
     const test = (c, r, crit) => { const t = raySphere(o, d, c, r * this.size); if (t !== null && t < (best?.t ?? far)) best = { t, target: this, crit, blocked: false }; };
     test(this.centre(), HEAD.r, true);
     for (const b of BODY) test(this.place({ x: 0, y: b.y, z: 0 }), b.r, false);
@@ -284,16 +328,19 @@ export class Reaper extends Ordeal {
   // ---------- For players on other computers ----------
   pack() {
     const { state, clock, stage, sent = 0, x, y, z, yaw, hidden = false, size, face, lean, lash, high, enraged, health, maxHealth } = this;
-    return { state, clock, stage, sent, x, y, z, yaw, hidden: !!hidden, size, face, lean, lash, high, enraged, health, maxHealth, hot: this.flash > 0, beams: this.beams.map((b) => ({ on: b.on, x: b.x, y: b.y, z: b.z, dx: b.dx, dy: b.dy, dz: b.dz })), lines: this.lines.map((l) => ({ ...l })), blades: this.blades.map((b) => ({ x: b.x, y: b.y, z: b.z, out: b.out })) };
+    return { raised: this.raised && { kind: this.raised.kind, now: this.raised.body.pack() }, state, clock, stage, sent, x, y, z, yaw, hidden: !!hidden, size, face, lean, lash, high, enraged, health, maxHealth, hot: this.flash > 0, beams: this.beams.map((b) => ({ on: b.on, x: b.x, y: b.y, z: b.z, dx: b.dx, dy: b.dy, dz: b.dz })), lines: this.lines.map((l) => ({ ...l })), blades: this.blades.map((b) => ({ x: b.x, y: b.y, z: b.z, out: b.out })) };
   }
-  unpack({ hot, beams, stage, sent, face, ...rest }) {
+  unpack({ hot, beams, stage, sent, face, raised, ...rest }) {
+    if (!raised) this.raised = null;
+    else { if (this.raised?.kind !== raised.kind) this.dig(raised.kind); this.raised.body.unpack(raised.now); }
     if (rest.state === 'dying' && this.alive) { this.alive = false; this.wipe(); }
     Object.assign(this, rest, { stage: Math.floor(stage), sent: Math.floor(sent), face: Math.floor(face), flash: hot ? 0.1 : 0 });
     this.beams.forEach((b, i) => Object.assign(b, beams[i]));
     this.measure();
   }
-  nameOf() { return ''; }
-  part() { return this; }
+  /** Names for its parts, so two computers can mean the same one. The one he dug up starts with an r. */
+  nameOf(part) { const b = this.raised?.body; return b && (part === b || part.boss === b) ? `r${b.nameOf(part)}` : ''; }
+  part(name) { return name[0] === 'r' ? this.raised?.body.part(name.slice(1)) : this; }
   /** For his picture in the Index. */
   pose() { Object.assign(this, { x: 0, y: 0, z: 0, yaw: 0.2, face: 1, state: 'glide', clock: 1, size: 1 }); }
 }

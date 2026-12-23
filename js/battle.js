@@ -48,7 +48,7 @@ const GORE = {
   floaty: ['#3f8cff', '#8e1622', '#f4efe4'], spinny: ['#12d0b0', '#8d8aa0', '#1a1522'],
   splitty: ['#ff5fa8', '#8e1622', '#f4efe4'], seeky: ['#9be021', '#8d8aa0', '#1a1522'],
   stompy: ['#5a50e8', '#8e1622', '#8d8aa0'], yoinky: ['#d08a30', '#8e1622', '#8d8aa0'], snipey: ['#a8ad5c', '#ff2a2a', '#1a1522'],
-  healy: ['#eaf2e6', '#5dffb0', '#8e1622'], sneaky: ['#4a3672', '#e8e0ff', '#1a1522'],
+  healy: ['#eaf2e6', '#5dffb0', '#8e1622'], sneaky: ['#4a3672', '#e8e0ff', '#1a1522'], bony: ['#e0d4b8', '#b8a888', '#8fe8ff'],
 };
 const EMBERS = ['#ff5a1f', '#ffd23f', '#3a1a1c'];
 /** What flies up out of each kind of sea. */
@@ -163,6 +163,10 @@ export class Battle {
         this.horde.fling(e, to, 6 + Math.random() * 4);
         this.share('bits', from, EMBERS, 8, 6, 1.5);
       },
+      /** One gets up out of the ground. */
+      raise: (kind) => { const spot = this.pickSpot(); if (!spot) return; this.horde.add(kind, spot, this.spec); this.arriveAt(spot); },
+      /** Whoever brought them is gone, and so are they. */
+      dismiss: () => { for (const e of [...this.horde.list]) this.kill(e, true); },
       bossDone: () => this.bossBeaten(),
     };
   }
@@ -405,6 +409,7 @@ export class Battle {
     }
     t.health -= amount;
     if (t.health > 0) return false;
+    if (this.horde.collapses(t)) { const at = this.horde.centre(t); this.share('bits', at, GORE.bony, 16, 7, 1.4); this.share('sound', 'clang', at); return false; }
     this.kill(t);
     return true;
   }
@@ -473,7 +478,7 @@ export class Battle {
     this.view.update(this.horde, dt, time);
     this.dreamView.update(this.dream, dt, time);
     this.eventView.update(this.events, dt, time);
-    for (const [kind, v] of Object.entries(this.bossViews)) v.update(this.map.boss === kind ? this.boss : null, dt, time);
+    for (const [kind, v] of Object.entries(this.bossViews)) v.update(this.map.boss === kind ? this.boss : this.boss?.raised?.kind === kind ? this.boss.raised.body : null, dt, time);
     if (this.boss && this.map.boss === 'demolisher' && this.boss.up < 1 && this.boss.state !== 'hidden') { // boiling lava while it moves
       for (let i = 0; i < 3; i++) {
         const a = Math.random() * 6.28, r = 6 + Math.random() * 8;

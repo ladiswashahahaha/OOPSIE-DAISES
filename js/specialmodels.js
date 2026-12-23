@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { houndLegs } from './enemymodels.js';
 import { SECTION, bend } from './sculpt.js';
 import { raycast } from './world.js';
-import { STOMP, HOOK, SNIPE, laser } from './specials.js';
+import { STOMP, HOOK, SNIPE, laser, BONES } from './specials.js';
 
 const IRON = '#8f8ba6', DARK = '#3b3749', FLESH = '#8e1622', BONE = '#d9cfbd';
-const loud = { stompy: '#4a40d8', yoinky: '#c47a24', snipey: '#878c48', healy: '#e6ebdf', sneaky: '#4a3672' };
-const lit = { stompy: '#9a8cff', yoinky: '#ffb43c', snipey: '#ff2a2a', healy: '#4dffa6', sneaky: '#efe6ff' };
+const loud = { stompy: '#4a40d8', yoinky: '#c47a24', snipey: '#878c48', healy: '#e6ebdf', sneaky: '#4a3672', bony: '#d8c8a4' };
+const lit = { stompy: '#9a8cff', yoinky: '#ffb43c', snipey: '#ff2a2a', healy: '#4dffa6', sneaky: '#efe6ff', bony: '#6fe0ff' };
 const plain = { cell: 'plain' }, round = { section: SECTION.round };
 
 const shape = {
@@ -175,14 +175,53 @@ const shape = {
       s.loft([[-0.14, 0.03, 0.08], [-0.22, 0.03, 0.13, 0, 0.01], [-0.42, 0.022, 0.1, 0, 0.0], [-0.66, 0.005, 0.01, 0, 0.07]], { cell: 'bone', tint: '#e8e4ee', section: SECTION.edge });
     });
   },
+  // What is left of somebody who was in a hurry too. Every bone is loose, and it still has its tie on.
+  bony(s) {
+    const c = loud.bony, bone = { cell: 'bone', tint: c, shade: [0.7, 1.1] }, dark = { cell: 'plain', tint: '#120d16' };
+    const joint = (at, w) => s.limb([at[0] - w, at[1], at[2]], [at[0] + w, at[1], at[2]], [[0, w * 1.3, w * 1.3], [0.5, w * 2, w * 2], [1, w * 1.3, w * 1.3]], bone);
+    s.joint('hips', null, [0, 0.76, 0]);
+    s.both(() => { s.limb([0.02, 0.02, -0.02], [0.17, 0.1, 0], [[0, 0.1, 0.12], [0.6, 0.12, 0.16], [1, 0.05, 0.12]], bone); s.limb([0.05, -0.02, 0.02], [0.13, -0.08, 0.02], [[0, 0.08, 0.1], [1, 0.08, 0.08]], bone); });
+    s.both((side, n) => {
+      s.joint('thigh' + n, 'hips', [0.12 * side, -0.05, 0], [-0.25, 0, 0.06 * side]);
+      s.loft([[0.02, 0.09, 0.09], [-0.1, 0.055, 0.055], [-0.28, 0.055, 0.055], [-0.35, 0.1, 0.1]], bone);
+      s.joint('shin' + n, 'thigh' + n, [0, -0.36, 0], [0.45, 0, 0]);
+      joint([0, 0, 0], 0.035);
+      s.limb([0.02, 0, 0], [0.018, -0.32, 0], [[0, 0.06, 0.06], [0.5, 0.045, 0.05], [1, 0.06, 0.06]], bone); s.limb([-0.03, -0.03, -0.01], [-0.02, -0.3, -0.01], [[0, 0.025, 0.025], [1, 0.025, 0.025]], bone);
+      s.joint('foot' + n, 'shin' + n, [0, -0.33, 0], [-0.2, 0, 0]);
+      for (const x of [-1, 0, 1]) s.limb([x * 0.015, 0, -0.03], [x * 0.055, -0.055, 0.2 - Math.abs(x) * 0.03], [[0, 0.045, 0.05], [1, 0.03, 0.025]], bone);
+    });
+    s.joint('body', 'hips', [0, 0.08, 0]);
+    for (let i = 0; i < 6; i++) s.loft([[i * 0.095, 0.1, 0.1, 0, -0.05], [i * 0.095 + 0.07, 0.085, 0.085, 0, -0.05]], bone); // the spine
+    s.loft([[0.2, 0.13, 0.13, 0, 0.02], [0.32, 0.2, 0.17, 0, 0.02], [0.42, 0.1, 0.1, 0, 0.02]], { cell: 'plain', tint: lit.bony, glow: 0.9, section: SECTION.round }); // cold light where the rest used to be
+    s.both(() => {
+      for (let i = 0; i < 4; i++) { const y = 0.5 - i * 0.095, w = [0.17, 0.21, 0.2, 0.15][i]; s.limb([0.02, y, -0.08], [w, y - 0.02, -0.03], [[0, 0.04, 0.04], [1, 0.045, 0.045]], bone); s.limb([w, y - 0.02, -0.04], [w * 0.8, y - 0.05, 0.12], [[0, 0.045, 0.045], [1, 0.04, 0.04]], bone); s.limb([w * 0.8, y - 0.05, 0.11], [0.03, y - 0.05, 0.16], [[0, 0.04, 0.04], [1, 0.03, 0.03]], bone); }
+      s.limb([0.02, 0.56, 0.08], [0.25, 0.58, -0.02], [[0, 0.04, 0.04], [1, 0.05, 0.05]], bone);
+    });
+    s.slab([[-0.035, 0.06], [0.035, 0.06], [0.02, 0], [0.06, -0.3], [0, -0.38], [-0.06, -0.3], [-0.02, 0]], 0.025, { at: [0, 0.5, 0.19], turn: [0.08, 0, 0.06], tint: '#b01c2c', cell: 'cloth', bevel: 0.02 }); // the tie
+    s.joint('head', 'body', [0, 0.64, 0]);
+    s.loft([[-0.08, 0.07, 0.07], [0.04, 0.07, 0.07]], bone);
+    s.loft([[0.03, 0.2, 0.22, 0, 0.02], [0.13, 0.33, 0.35, 0, 0.01], [0.27, 0.38, 0.41, 0, -0.01], [0.38, 0.27, 0.3, 0, -0.02], [0.43, 0.1, 0.12, 0, -0.02]], bone);
+    s.slab([[-0.025, -0.03], [0.025, -0.03], [0, 0.035]], 0.03, { ...dark, at: [0, 0.12, 0.195] });
+    s.both((side) => { s.limb([0.08, 0.2, 0.13], [0.085, 0.2, 0.205], [[0, 0.13, 0.13], [1, 0.12, 0.11]], { ...dark, section: SECTION.round }); s.limb([0.08, 0.2 + side * 0.012, 0.2], [0.08, 0.2 + side * 0.012, 0.215], [[0, 0.055, 0.055], [1, 0.04, 0.04]], { cell: 'plain', tint: lit.bony, glow: 1.6, section: SECTION.round }); });
+    s.joint('jaw', 'head', [0, 0.05, 0]);
+    s.limb([0, -0.02, 0], [0, -0.05, 0.19], [[0, 0.24, 0.05], [1, 0.16, 0.05]], bone);
+    for (let i = 0; i < 5; i++) s.box([0.022, 0.05, 0.02], { ...bone, at: [-0.056 + i * 0.028, -0.005, 0.185 - Math.abs(i - 2) * 0.012] });
+    s.both((side, n) => {
+      s.joint('arm' + n, 'body', [0.25 * side, 0.55, -0.02], [-0.3, 0, 0.15 * side]);
+      joint([0, 0, 0], 0.035); s.loft([[0, 0.05, 0.05], [-0.28, 0.045, 0.045]], bone);
+      s.joint('blade' + n, 'arm' + n, [0, -0.29, 0], [-0.9, 0, 0]);
+      joint([0, 0, 0], 0.03); s.limb([0.018, 0, 0], [0.015, -0.27, 0], [[0, 0.04, 0.04], [1, 0.04, 0.04]], bone); s.limb([-0.018, 0, 0], [-0.015, -0.27, 0], [[0, 0.03, 0.03], [1, 0.03, 0.03]], bone);
+      for (let i = 0; i < 4; i++) s.limb([-0.03 + i * 0.02, -0.27, 0], [-0.06 + i * 0.04, -0.43, 0.03], [[0, 0.022, 0.025], [1, 0.006, 0.006]], bone);
+    });
+  },
 };
 export const SPECIAL = {
   shape, loud, lit,
   gait: {
     stompy: { pace: 8.5, swing: 0.5, bob: 0.07, lean: 0.08 }, yoinky: { pace: 9, swing: 0.45, bob: 0.05, lean: 0.07 }, snipey: { pace: 10, swing: 0.5, bob: 0.03, lean: 0.1 },
-    healy: { pace: 13, swing: 0.6, bob: 0.05, lean: 0.12 }, sneaky: { pace: 19, swing: 0.8, bob: 0.03, lean: 0.2 },
+    healy: { pace: 13, swing: 0.6, bob: 0.05, lean: 0.12 }, sneaky: { pace: 19, swing: 0.8, bob: 0.03, lean: 0.2 }, bony: { pace: 13, swing: 0.75, bob: 0.07, lean: 0.14 },
   },
-  rim: { stompy: '#5048a8', yoinky: '#90602a', snipey: '#707440', healy: '#7aa890', sneaky: '#6a50a0' },
+  rim: { stompy: '#5048a8', yoinky: '#90602a', snipey: '#707440', healy: '#7aa890', sneaky: '#6a50a0', bony: '#4a86a0' },
 };
 
 /** The part of the pose that only these five have. */
@@ -220,6 +259,17 @@ export function poseSpecial(m, e, { ease, breath, step, run, time, low }) {
     bend(j.armR, -step * 0.3 * run - work * (0.5 + Math.sin(time * 5) * 0.2), 0, 0);
     j.head.rotation.z += Math.sin(time * 1.7 + e.phase) * 0.1;
     for (const [n, side] of [['L', 1], ['R', -1]]) bend(j['tail' + n], Math.max(0, m.lean) * 0.6 + Math.sin(time * 6 + side) * 0.06, 0, 0);
+  }
+  if (kind === 'bony') { // everything rattles, and in a pile everything lies about
+    const heap = toward('open', e.act === 'heap' && e.clock < BONES.down - 0.35 ? 1 : 0, ease * 1.4), strike = e.act === 'pounce' ? 1 : 0, shake = e.act === 'heap' && e.clock > BONES.down - 0.9 ? Math.sin(time * 50) * 0.12 : 0;
+    j.hips.position.y += (0.12 - j.hips.position.y) * heap; j.body.rotation.x += heap * 1.35 + shake; j.body.rotation.z += heap * 0.4;
+    j.head.position.set(heap * 0.42, j.head.userData.at[1] - heap * 0.1, heap * 0.12); j.head.rotation.z += heap * 1.9 + Math.sin(time * 15 + e.phase) * 0.06 * run;
+    bend(j.jaw, 0.1 + Math.abs(Math.sin(time * 12 + e.phase)) * 0.35 * Math.max(run, low, strike));
+    for (const [n, side] of [['L', 1], ['R', -1]]) {
+      bend(j['arm' + n], step * side * 0.7 * run - low * 1.1 - strike * 1.7 - heap * 0.6 * side, 0, side * (0.15 * run + low * 0.7 + heap * 1.5)); bend(j['blade' + n], low * -0.6 + strike * 0.6 + heap * 0.7, 0, 0);
+      j['thigh' + n].rotation.x -= heap * 1.2; j['thigh' + n].rotation.z += side * heap * 0.9; j['shin' + n].rotation.x += heap * (side > 0 ? 1.4 : 0.2);
+    }
+    if (low) pulse.value = 1.9;
   }
   if (kind === 'sneaky') {
     const strike = e.act === 'pounce' ? 1 : 0, seen = low > 0 || strike || e.flash > 0 || e.lava || e.act === undefined || e.posing;

@@ -106,6 +106,7 @@ export class Boss {
   /** A shockwave along the ground. Jump it. every: 1 when it goes through all the ground there is, however high you stand. */
   ripple(at, speed, damage, most = 40, r = 3, every = 0) { this.waves.push({ x: at.x, y: at.y, z: at.z, r, speed, damage, most, every }); }
   carry(dt) {
+    if (this.borrowed) return; // somebody else's: see raised in reaper.js
     for (const w of this.waves) w.r += w.speed * dt;
     this.waves = this.waves.filter((w) => w.r < w.most);
     for (const b of this.bolts) {
@@ -129,6 +130,7 @@ export class Boss {
     this.strikes = this.strikes.filter((s) => s.t < s.time + 0.3);
   }
   harm(dt, player, footing) {
+    if (this.borrowed) return;
     this.shotWait = (this.shotWait ?? 0) - dt;
     for (const w of this.waves) {
       if (w.every && footing) w.y += (footing.y - w.y) * Math.min(1, dt * 10); // you see it at your own height

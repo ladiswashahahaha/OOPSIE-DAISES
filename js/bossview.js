@@ -32,7 +32,14 @@ export class BossView {
     const w = live ? width * (1 + Math.sin(time * 45) * 0.1) : 0.05 + 0.03 * Math.sin(time * 30);
     beam.children[0].scale.set(w * 0.7, w * 0.7, length); beam.children[1].scale.set(w * 1.35, w * 1.35, length);
   }
+  /** A boss that was dead already is all bones and cold light. */
+  bleach(on) {
+    this.skins ??= (() => { const all = new Set(); this.root.traverse((o) => { if (o.material?.userData.bleach) all.add(o.material); }); return all; })();
+    for (const m of this.skins) m.userData.bleach.value = on ? 1 : 0;
+  }
   air(boss, time) {
+    if (boss) this.bleach(boss.borrowed);
+    if (boss?.borrowed) boss = null; // whoever raised it has all it throws
     this.rings.forEach((o, i) => { const w = boss?.waves[i]; o.visible = !!w; if (w) { o.position.set(w.x, w.y, w.z); o.scale.set(w.r, 1.1, w.r); } });
     this.blobs.forEach((o, i) => { const b = boss?.blobs[i]; o.visible = !!b; if (b) { o.position.set(b.x, b.y, b.z); o.rotation.set(time * 4 + i, time * 3, i); } });
     this.strikes.forEach((o, i) => {

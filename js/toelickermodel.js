@@ -2,14 +2,14 @@
 // full of toenails and a great deal of tongue.
 // Built with sculpt.js, in the units of toelicker.js. Looks only: what can be shot and what hurts is there.
 import * as THREE from 'three';
-import { BREATH, MOUTH, SWEEP } from './toelicker.js';
+import { BREATH, LIE, SWEEP } from './toelicker.js';
 import { curve } from './bossmodel.js';
 import { BossView } from './bossview.js';
 import { Sculpt, SECTION, bend, skin } from './sculpt.js';
 
 const TAU = Math.PI * 2;
-const FUR = ['#9a9440', '#848a38', '#b0a04c', '#747c36', '#a08a3e'], ROOT = '#5c5a2a', BROW = '#4a2440', TONGUE = '#e0567e', GUM = '#8e1622', NAIL = '#e8dcb4', CAP = '#7fd8e8', DOT = '#ff8fb4', DUCK = '#ffd23f', EYE = '#ffe9a0';
-const pelt = { tint: ROOT, cell: 'sinew', shade: [0.6, 1] }, nail = { tint: NAIL, cell: 'bone', shade: [0.8, 1.1] }, gum = { tint: GUM, cell: 'sinew' };
+const FUR = ['#9a9440', '#848a38', '#b0a04c', '#747c36', '#a08a3e'], ROOT = '#5c5a2a', BROW = '#a8551e', TONGUE = '#e0567e', GUM = '#8e1622', NAIL = '#e8dcb4', CAP = '#7fd8e8', DOT = '#ff8fb4', DUCK = '#ffd23f', EYE = '#ffe9a0';
+const pelt = { tint: ROOT, cell: 'sinew', shade: [0.6, 1] }, nail = { tint: NAIL, cell: 'bone', shade: [0.9, 1.1], glow: 0.42 }, gum = { tint: GUM, cell: 'sinew' };
 const ROUND = Array.from({ length: 14 }, (_, i) => [Math.sin((i / 14) * TAU), Math.cos((i / 14) * TAU)]);
 const LINKS = 22;
 /** A ball of rings, squashed as you like. */
@@ -42,13 +42,13 @@ function sculptHeap() {
   s.joint('head', 'body', [0, 5, -3]);
   const top = dome(6.7, 8.4, 6.2, 0);
   s.loft(Array.from({ length: 7 }, (_, i) => { const v = i / 6.2, r = Math.sqrt(Math.max(0.01, 1 - v * v)); return [v * 8.2, 13 * r, 12 * r, 0, 3]; }), { ...pelt, section: ROUND });
-  shag(s, 230, (a, t) => [...top(a, t), 3], 2.1, (x, y, z) => (z > 2 && Math.abs(x) < 4.6 && y > 3 && y < 7.6) || (front(x, y, z) && y < 1.3));
+  shag(s, 230, (a, t) => [...top(a, t), 3], 2.1, (x, y, z) => (z > 2 && Math.abs(x) < 4.6 && y > 3 && y < 7.6) || (front(x, y, z) && y < 2));
   // The grin: one long row, and every tooth looks a lot like a toenail.
-  for (let i = 0; i < 11; i++) { const a = -1.02 + (2.04 * i) / 10, x = Math.sin(a) * 6.15, z = 3 + Math.cos(a) * 5.75; s.slab([[-0.6, -1.35 - (i % 3) * 0.16], [0.6, -1.35 - ((i + 1) % 3) * 0.16], [0.62, 0.35], [-0.62, 0.35]], 0.5, { ...nail, at: [x, 0.35, z], turn: [0, a, 0], bevel: 0.1 }); }
-  for (let i = 0; i < 12; i++) { const a = -1.1 + (2.2 * i) / 12, b = a + 0.2, on = (t) => [Math.sin(t) * 6.3, 0.75, 3 + Math.cos(t) * 5.85]; s.limb(on(a), on(b), [[-0.05, 0.75, 0.9], [1.05, 0.75, 0.9]], gum); }
+  for (let i = 0; i < 11; i++) { const a = -1.02 + (2.04 * i) / 10, x = Math.sin(a) * 6.7, z = 3 + Math.cos(a) * 6.3; s.slab([[-0.6, -1.55 - (i % 3) * 0.2], [0.6, -1.55 - ((i + 1) % 3) * 0.2], [0.64, 0.75], [-0.64, 0.75]], 0.55, { ...nail, at: [x, 0.35, z], turn: [0, a, 0], bevel: 0.1 }); }
+  for (let i = 0; i < 12; i++) { const a = -1.1 + (2.2 * i) / 12, b = a + 0.2, on = (t) => [Math.sin(t) * 6.4, 1.25, 3 + Math.cos(t) * 6]; s.limb(on(a), on(b), [[-0.05, 0.75, 0.9], [1.05, 0.75, 0.9]], gum); }
   s.limb([0, 1.9, 8.4], [0, 2.3, 9.6], [[0, 1.8, 1.5], [0.6, 1.9, 1.5], [1, 0.9, 0.7]], { tint: ROOT, cell: 'scorched', section: ROUND }); // a nose, for sniffing
-  s.joint('brow', 'head', [0, 7, 8.4]); // one for both eyes
-  for (let i = 0; i < 17; i++) { const x = -4 + i * 0.5, dip = 0.75 * (1 - Math.abs(x) / 4), r = (i * 37) % 5; s.limb([x, 0.5 - dip, -0.1 - Math.abs(x) * 0.28], [x * 1.16 + (i % 2 ? 0.2 : -0.2), -0.35 - dip - r * 0.09, 0.85 - Math.abs(x) * 0.3], [[0, 1, 1.5], [0.6, 0.8, 1.1], [1, 0.12, 0.2]], { tint: i % 3 ? BROW : '#6a3558', cell: 'sinew', section: SECTION.edge }); }
+  s.joint('brow', 'head', [0, 6.9, 9]); // one for both eyes
+  for (let i = 0; i < 19; i++) { const x = -3.6 + i * 0.4, dip = 1.5 * (1 - Math.abs(x) / 3.6), r = (i * 37) % 5; s.limb([x, 0.9 - dip, -0.4 - Math.abs(x) * 0.3], [x * 1.14 + (i % 2 ? 0.25 : -0.25), -0.5 - dip - r * 0.1, 1.5 - Math.abs(x) * 0.34], [[0, 1.1, 2], [0.6, 0.95, 1.5], [1, 0.14, 0.3]], { tint: i % 3 ? BROW : '#c87430', cell: 'sinew', glow: 0.12, section: SECTION.edge }); }
   s.both((side, n) => {
     s.joint('eye' + n, 'head', [side * 2.1, 5.3, 6.9]);
     ball(s, [0, 0, 0], [1.85, 1.95, 1.75], { tint: EYE, cell: 'plain', glow: 0.5 }, -0.98, 0.98, 8);
@@ -62,13 +62,13 @@ function sculptHeap() {
   s.joint('jaw', 'body', [0, 4.6, -2.4]);
   s.loft([[-3, 9, 7.6, 0, 3], [-1.4, 12, 10.6, 0, 3], [-0.2, 12.6, 11.4, 0, 3]], { ...pelt, section: ROUND });
   for (let i = 0; i < 26; i++) { const a = -1.75 + (3.5 * i) / 25, x = Math.sin(a) * 6.3, z = 3 + Math.cos(a) * 5.8; s.limb([x * 0.96, 0.1, z * 0.97], [x * 1.12, -2.6 - (i % 4) * 0.5, z * 1.08], [[0, 1.5, 0.8], [0.45, 1.2, 0.7], [1, 0.1, 0.1]], { tint: FUR[i % FUR.length], cell: 'sinew', shade: [0.62, 1.1], section: SECTION.edge }); }
-  for (let i = 0; i < 9; i++) { const a = -0.85 + (1.7 * i) / 8; s.slab([[-0.5, -0.3], [0.5, -0.3], [0.45, 0.75 + (i % 2) * 0.25], [-0.45, 0.75 + (i % 2) * 0.25]], 0.45, { ...nail, at: [Math.sin(a) * 5.6, 0, 3 + Math.cos(a) * 5.2], turn: [0, a, 0] }); }
+  for (let i = 0; i < 9; i++) { const a = -0.85 + (1.7 * i) / 8; s.slab([[-0.5, -0.3], [0.5, -0.3], [0.45, 0.75 + (i % 2) * 0.25], [-0.45, 0.75 + (i % 2) * 0.25]], 0.45, { ...nail, at: [Math.sin(a) * 6.2, 0.1, 3 + Math.cos(a) * 5.8], turn: [0, a, 0] }); }
   // The shower cap, and a friend.
-  s.joint('cap', 'head', [0, 6.9, 2.2], [-0.12, 0, 0.1]);
-  ball(s, [0, 0, 0], [3.9, 2.4, 3.5], { tint: CAP, cell: 'cloth', shade: [0.8, 1.1] }, 0.05, 1, 5);
-  for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; ball(s, [Math.sin(a) * 3.9, 0.1 + (i % 2) * 0.25, Math.cos(a) * 3.5], [0.9, 0.5, 0.9], { tint: i % 2 ? CAP : '#a8ecf6', cell: 'cloth' }, -1, 1, 3); }
-  for (const [a, h] of [[0.4, 0.45], [1.5, 0.6], [2.6, 0.4], [3.6, 0.65], [4.6, 0.4], [5.6, 0.6]]) { const w = Math.sqrt(1 - h * h), at = (k) => [Math.sin(a) * 3.9 * w * k, h * 2.4 * k, Math.cos(a) * 3.5 * w * k]; s.limb(at(0.95), at(1.05), [[0, 1.2, 1.2], [1, 1, 1]], { tint: DOT, cell: 'plain', section: ROUND }); }
-  s.joint('duck', 'cap', [0, 2.3, 0]);
+  s.joint('cap', 'head', [0, 7.9, 2.2], [-0.12, 0, 0.1]);
+  ball(s, [0, 0, 0], [4.3, 3, 3.9], { tint: CAP, cell: 'cloth', shade: [0.8, 1.1] }, 0.05, 1, 5);
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; ball(s, [Math.sin(a) * 4.4, 0.1 + (i % 2) * 0.25, Math.cos(a) * 4], [1.1, 0.6, 1.1], { tint: i % 2 ? CAP : '#a8ecf6', cell: 'cloth' }, -1, 1, 3); }
+  for (const [a, h] of [[0.4, 0.45], [1.5, 0.6], [2.6, 0.4], [3.6, 0.65], [4.6, 0.4], [5.6, 0.6]]) { const w = Math.sqrt(1 - h * h), at = (k) => [Math.sin(a) * 4.3 * w * k, h * 3 * k, Math.cos(a) * 3.9 * w * k]; s.limb(at(0.95), at(1.05), [[0, 1.2, 1.2], [1, 1, 1]], { tint: DOT, cell: 'plain', section: ROUND }); }
+  s.joint('duck', 'cap', [0, 2.9, 0]);
   ball(s, [0, 0.8, -0.2], [1.1, 0.9, 1.5], { tint: DUCK, cell: 'plain', shade: [0.7, 1.1] }); ball(s, [0, 2.2, 0.7], [0.8, 0.8, 0.8], { tint: DUCK, cell: 'plain' });
   s.limb([0, 2.1, 1.3], [0, 2, 2.1], [[0, 0.8, 0.35], [1, 0.6, 0.15]], { tint: '#ff7a2a', cell: 'plain' }); s.both(() => s.box([0.18, 0.24, 0.18], { tint: '#120408', cell: 'plain', at: [0.42, 2.45, 1.32] }));
   return s.finish();
@@ -123,17 +123,17 @@ export class ToelickerView extends BossView {
     if (!this.root.visible) return;
     const { joints: j } = this, fat = 1 + Math.sin(time * 2) * 0.015 - boss.squash * 0.5;
     this.heap.position.set(boss.x, boss.y, boss.z); this.heap.scale.set(fat * (boss.full ? 1.1 : 1), 1 + boss.squash, fat * (boss.full ? 1.1 : 1));
-    this.heap.rotation.set(boss.fall * 0.5, boss.yaw, 0, 'YXZ');
-    bend(j.head, -boss.mouth * 0.5 + boss.fall * 0.1, 0, Math.sin(time * 0.7) * 0.05 * (1 - boss.dark)); bend(j.jaw, boss.mouth * 0.3);
+    this.heap.position.y += boss.fall * LIE.up; this.heap.rotation.set(0, boss.yaw, boss.fall * LIE.roll, 'YXZ');
+    bend(j.head, -boss.mouth * 0.5 - boss.fall * 0.15, 0, Math.sin(time * 0.7) * 0.05 * (1 - boss.dark)); bend(j.jaw, boss.mouth * 0.3);
     bend(j.duck, 0, Math.sin(time * 0.8) * 0.5, Math.sin(time * 3.1) * 0.12); bend(j.brow, 0, 0, Math.sin(time * 0.9) * 0.05); j.brow.position.y = j.brow.userData.at[1] - (boss.enraged ? 0.45 : 0) + (boss.state === 'gulp' || boss.state === 'intro' ? 0.5 : 0);
     const daze = boss.state === 'dazed' || (boss.state === 'dying' && !boss.dark), blink = Math.sin(time * 0.8) > 0.985 || boss.lids < 0.9;
     for (const [n, side] of [['L', 1], ['R', -1]]) {
       j['dead' + n].visible = boss.dark > 0.5; j['pupil' + n].visible = j['lid' + n].visible = !j['dead' + n].visible;
-      bend(j['lid' + n], blink ? 1.1 : boss.state === 'gulp' ? -0.75 : boss.enraged ? 0.1 : -0.1); // grumpy, unless there is a toe about
+      bend(j['lid' + n], blink ? 1.1 : boss.state === 'gulp' ? -0.75 : boss.enraged ? 0.35 : 0.2); // grumpy, unless there is a toe about
       const a = daze ? time * 9 * side : Math.sin(time * 0.7) * 0.5;
       j['pupil' + n].position.set(daze ? Math.cos(a) * 0.6 : Math.sin(a) * 0.35 - side * 0.15, daze ? Math.sin(a) * 0.6 : -0.45, daze ? 1.55 : 1.62);
     }
-    const lips = boss.place({ x: 0, y: MOUTH.y, z: MOUTH.z - 1.5 + boss.fall * 3 }), from = this.a.set(lips.x, lips.y, lips.z);
+    const lips = boss.maw(), from = this.a.set(lips.x, lips.y, lips.z);
     if (boss.sweeps.length) boss.sweeps.forEach((s, i) => {
       const y = s.y + (s.high > 0.5 ? SWEEP.high : SWEEP.low), k = s.live > 0.5 ? 1 : 0.35, t = this.tongues[i];
       if (!t) return;
@@ -142,7 +142,7 @@ export class ToelickerView extends BossView {
       t.links.forEach((o, n) => { const d = 5 + ((n + 0.5) / LINKS) * (SWEEP.reach * k * 0.86 - 5); if (d > 14) o.position.y = y; }); // level by the time it gets to you
     });
     else if (boss.out > 0.05) { const to = new THREE.Vector3(boss.tip.x, boss.tip.y + 0.4, boss.tip.z).lerp(from, 1 - Math.min(1, boss.out)); this.lay(this.tongues[0], from, to, boss.state === 'lick' ? 4 : 1.2, time); }
-    this.metal.userData.flash.value = Math.min(0.4, boss.flash * 4); this.wet.userData.flash.value = Math.min(0.4, boss.flash * 3) + (boss.blow ? 0.35 : 0); // it lights up when you can punch it
+    this.metal.userData.flash.value = Math.min(0.4, boss.flash * 4); this.wet.userData.flash.value = Math.min(0.12, boss.flash * 2) + (boss.blow ? 0.012 : 0); // it lights up when you can punch it
     this.metal.userData.pulse.value = 1 + (boss.enraged ? 0.5 + 0.5 * Math.sin(time * 12) : 0);
   }
 }

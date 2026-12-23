@@ -16,6 +16,7 @@ export const LICK = { aim: 0.62, lash: 0.17, stuck: 0.26, r: 3.5, parry: 0.12 };
 export const SWEEP = { warn: 1, time: 6.4, speed: 2, reach: 44, low: 0.6, high: 1.6 }; // jump the low one, slide under the high one
 export const BREATH = { warn: 2, fire: 0.45 };
 export const GRAB = { show: 0.7, reach: 2, hold: 2.4, pull: 3, end: 4.1 }; // the seconds of being taken along
+export const LIE = { roll: 1.3, up: 3.4 };  // when it falls over, it falls on its side
 const BATH = { rise: 1.6, stay: 3.6, fall: 1.4 };
 const MOST_GONE = 4;          // toes it can have in its stomach at once
 
@@ -218,7 +219,7 @@ export class Toelicker extends Ordeal {
       if (this.enraged && !this.again) { this.again = true; this.enter('breath'); } else { this.again = false; this.enter('sniff'); }
     }
   }
-  /** It thrashes, its eyes go out, and it falls flat on its face with its mouth open. That was easy. */
+  /** It thrashes, its eyes go out, and it falls over with its mouth open and its tongue out. That was easy. */
   dying(dt, player) {
     const c = this.clock, down = ease(clamp((c - 2) / 0.6, 0, 1));
     this.flood = null; this.full = 0;
@@ -229,7 +230,7 @@ export class Toelicker extends Ordeal {
     this.dark = c > 1.7 ? 1 : 0; this.fall = down; this.lids = 1; this.turn(player, dt, c < 2 ? 4 : 0);
     if (this.at(90, 2.55)) { this.api.sound('slam', this); this.api.shake(1.2); for (let i = 0; i < 5; i++) this.api.geyser({ x: Math.sin(i * 1.3) * 11, y: -6, z: Math.cos(i * 1.3) * 11 }); }
     if (this.at(91, 3)) this.api.beaten?.();
-    const wild = c < 1.7, to = wild ? { x: Math.sin(c * 8) * 7, y: 6 + Math.sin(c * 11) * 5, z: 13 } : { x: 1.5, y: 1.2, z: 17.5 }, p = this.place(to);
+    const wild = c < 1.7, to = wild ? { x: Math.sin(c * 8) * 7, y: 6 + Math.sin(c * 11) * 5, z: 13 } : { x: -8, y: mix(4, 0.6, down), z: 15.5 }, p = this.place(to);
     this.out = 1; for (const n of ['x', 'y', 'z']) this.tip[n] = this.near(this.tip[n], p[n], wild ? 9 : 5, dt);
     this.y = this.near(this.y, SIT, 5, dt);
     if (c > 5.4) this.enter('grab');
@@ -254,8 +255,8 @@ export class Toelicker extends Ordeal {
     p.y += Math.sin(go * Math.PI) * 2.5 + Math.sin(back * Math.PI) * 1.5;
     return { ...p, closed: k(GRAB.hold - 0.08, GRAB.hold + 0.12), back };
   }
-  /** Its mouth, now that it lies on its face. */
-  maw() { return this.place({ x: 0, y: 4.6, z: 9.5 }); }
+  /** The back of its mouth, also while it lies on its side. */
+  maw() { const r = this.fall * LIE.roll; return this.place({ x: -MOUTH.y * Math.sin(r), y: MOUTH.y * Math.cos(r) + this.fall * LIE.up, z: MOUTH.z - 1.5 }); }
 
   // ---------- What hits this player ----------
   carry(dt, player) { super.carry(dt, player); stepSlabs(this.map, dt, player); }
