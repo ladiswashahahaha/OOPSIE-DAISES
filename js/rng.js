@@ -31,7 +31,7 @@ export function makeRng(seedText) {
 const FIRST = ['wobbly', 'soggy', 'grumpy', 'bouncy', 'sneaky', 'dizzy', 'crispy', 'fancy', 'sleepy', 'spicy', 'giddy', 'lumpy'];
 const SECOND = ['teapot', 'pickle', 'badger', 'waffle', 'turnip', 'goose', 'noodle', 'muffin', 'cactus', 'walrus', 'pudding', 'daisy'];
 
-export function randomSeedName() {
-  const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  return `${pick(FIRST)}-${pick(SECOND)}-${Math.floor(Math.random() * 100)}`;
+export function randomSeedName(random = Math.random) {
+  const pick = (list) => list[Math.floor(random() * list.length)];
+  return `${pick(FIRST)}-${pick(SECOND)}-${Math.floor(random() * 100)}`;
 }
