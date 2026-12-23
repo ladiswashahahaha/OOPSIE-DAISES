@@ -24,7 +24,7 @@ JavaScript modules in files opened that way.
 | `js/arsenal.js`, `js/arsenalview.js` | How the weapons that don't fire plain bullets work (wasps, saws, lightning, fire and the gadgets), and how they are drawn |
 | `js/nuke.js` | The mushroom cloud of the Atom Blossom, the nuclear bomb |
 | `js/fallout.js` | What that bomb does to a fight: the whole wave goes, also whoever was still on the way |
-| `js/scooter.js`, `js/scooterview.js` | The gardener's scooter, a gadget you unlock by beating him: riding, tricks, grinding, the combo score and running people over, and how it is drawn |
+| `js/scooter.js`, `js/scooterview.js` | The gardener's scooter, a gadget you unlock by beating him: riding, tricks, grinding, the combo score, running people over, what tricks and kills earn you, throwing it (the numbers are in `RIDE`), and how it is drawn |
 | `js/fists.js` | The fourth slot: the seven things your fist can be, all their numbers and what each punch does |
 | `js/punch.js` | The punch and the parry: damage, reach, timing, the pause, the wait between parries and how fast shots go back |
 | `js/reload.js` | How each gun and your hands move while reloading. Follows the reload times in `js/guns.js` |

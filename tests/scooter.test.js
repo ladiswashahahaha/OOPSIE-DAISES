@@ -11,12 +11,13 @@ const DT = 1 / 120;
 const block = (x0, x1, y0, y1, z0, z1) => ({ x0, x1, y0, y1, z0, z1, ramp: null, kind: 'floor' });
 /** You on the scooter at 0,0,0, looking along -z. */
 function ride({ solids = [block(-400, 400, -2, 0, -4000, 400)], pads = [] } = {}) {
-  const map = { solids, pads }, player = Object.assign(createPlayer({ x: 0, y: 0, z: 0 }), { grounded: true, support: solids[0] }), log = { hits: [], shoved: [], sounds: new Set(), shouts: [], off: [], grace: 0 };
+  const map = { solids, pads }, player = Object.assign(createPlayer({ x: 0, y: 0, z: 0 }), { grounded: true, support: solids[0] }), log = { hits: [], shoved: [], sounds: new Set(), shouts: [], off: [], grace: 0, loaded: 0, healed: 0, tossed: [] };
   const foes = { list: [], boss: null, centre: (e) => ({ x: e.body.x, y: e.body.y + 1, z: e.body.z }), hit: (o, d, far) => (foes.boss && o.z - foes.boss.z < far ? { target: foes.boss, t: 1 } : null) };
   const store = new Map(), s = new Scooter({
     player: () => player, foes: () => foes, solids: () => solids, touch() {}, burst() {}, landed() {}, grace: (n) => { log.grace = n; },
     strike(e, damage) { log.hits.push([e, damage]); if (e.health !== undefined && (e.health -= damage) <= 0) e.alive = false; }, shove: (e, dir, force) => log.shoved.push([dir, force]),
     sound: (name) => log.sounds.add(name), shout: (text) => log.shouts.push(text), off: (crashed) => log.off.push(crashed),
+    reload: (share) => { log.loaded += share; }, heal: (n) => { log.healed += n; }, toss: (damage, blast) => log.tossed.push({ damage, blast }),
   }, { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) });
   s.mount(weapon.scooter);
   const go = (seconds, how = {}) => {
@@ -101,4 +102,30 @@ test('every sound it makes exists', () => { for (const s of ['On', 'Hum', 'Trick
 test('standing against a wall never holds you there for long', () => {
   const r = ride({ solids: [block(-400, 400, -2, 0, -400, 40), block(-50, 50, 0, 5, -40, -0.5)] }); r.player.vx = r.player.vz = 0;
   r.go(2.5); assert.ok(r.player.z < -5, `${r.player.z}`);
+});
+test('tricks reload your guns, harder ones more, and the same one over and over less', () => {
+  const pull = (n) => { const r = ride(); for (let i = 0; i < n; i++) { r.s.trick = { ...TRICKS.front, at: 1 }; r.s.finish(); } return r.log.loaded; };
+  assert.ok(pull(1) > 0.2 && pull(1) < 0.3); assert.ok(pull(2) < 1.9 * pull(1));
+  const r = ride(); r.s.trick = { ...TRICKS.mistL, at: 1 }; r.s.finish(); assert.ok(r.log.loaded > 0.35);
+  const lazy = ride(); lazy.go(3); assert.equal(lazy.log.loaded, 0, 'just sitting on it gets you nothing');
+});
+test('running people over heals a little, but only if it kills them', () => {
+  const r = ride(); r.go(1.5); r.foe(0, r.player.z - 12, 1000); r.go(0.6); assert.equal(r.log.healed, 0);
+  r.foe(0, r.player.z - 12, 5); r.go(0.6); assert.equal(r.log.healed, RIDE.heal.kill);
+});
+test('get off in the middle of a combo and it flies on: the longer the combo, the bigger the bang', () => {
+  const off = (n, throws = true) => { const r = ride(); r.go(0.5); for (let i = 0; i < n; i++) r.s.add(`T${i}`, 10, 0); const left = r.s.hop(throws); assert.equal(r.s.on, false); return { ...r.log.tossed[0], left }; };
+  assert.equal(off(2).damage, undefined, 'not for free'); assert.equal(off(10, false).damage, undefined, 'only on purpose');
+  assert.ok(off(3).damage < 150 && off(12).damage > 350 && off(12).blast > off(3).blast);
+  assert.equal(off(40).damage, off(26).damage); assert.ok(off(3).left < off(2).left - 0.15, 'and it costs battery');
+});
+test('it steers into someone who is almost in the way, and nobody else', () => {
+  const r = ride(); r.go(1.5); const near = r.foe(2.8, r.player.z - 14, 1000), far = r.foe(-9, r.player.z - 14, 1000);
+  r.go(0.8); assert.deepEqual(r.log.hits.map(([e]) => e), [near]); assert.ok(far.alive);
+});
+test('getting on in mid air saves you from a fall, once until you land', () => {
+  const r = ride(); r.go(0.1); r.s.hop(); r.s.stand();
+  Object.assign(r.player, { grounded: false, support: null, y: 20, vy: -20 }); r.s.mount(weapon.scooter); assert.ok(r.player.vy > 8);
+  r.s.hop(); r.player.vy = -20; r.s.mount(weapon.scooter); assert.equal(r.player.vy, -20);
+  r.s.hop(); r.s.stand(); r.player.vy = -20; r.s.mount(weapon.scooter); assert.ok(r.player.vy > 8);
 });

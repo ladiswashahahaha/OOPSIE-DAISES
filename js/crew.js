@@ -118,6 +118,7 @@ export class Crew {
     point(from); point(dir);
     s.hitting = 1;
     battle.game.play(kit.sound, from);
+    if (ends[0] === 'scoot') { (this.game.hostile(id) !== false ? this.arsenal : this.friendly).launch({ slot: 3, shot: 'scoot', damage: 1, shove: 1, blast: Math.max(1, Math.min(12, Number(ends[1]) || 4)) }, from, dir, 1); return; }
     if (ends[0] === 'spit' && kit.gulp) { (this.game.hostile(id) !== false ? this.arsenal : this.friendly).launch({ ...kit.gulp, shot: 'gulp' }, from, dir, 1); return; }
     showFist(effects, kit, vec(from).add(new THREE.Vector3(0, -0.35, 0)), vec(dir), ends[0] && vec(point(ends[0])));
   }
