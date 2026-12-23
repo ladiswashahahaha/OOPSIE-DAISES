@@ -162,7 +162,7 @@ export class Landlord extends Boss {
   }
   crash(f) {
     this.api.sound('slam', f); this.api.shake(1);
-    this.api.explosion(f, 4.8, null, { damage: 24 * this.power, quiet: true });
+    this.api.explosion(f, 4.8, null, { damage: 24 * this.power, quiet: true, how: 'stomp' });
     this.ripple(f, 17, 12, 34); if (this.mad(3)) this.ripple(f, 11, 12, 26, 2);
   }
   /** It jumps. All of it. */
@@ -185,7 +185,7 @@ export class Landlord extends Boss {
     }
     if (this.at(2, 0.65 + air)) {
       this.api.sound('slam'); this.api.sound('boom'); this.api.shake(1.4);
-      this.api.explosion(j.to, 9.5, null, { damage: 28 * this.power, quiet: true });
+      this.api.explosion(j.to, 9.5, null, { damage: 28 * this.power, quiet: true, how: 'jump' });
       this.ripple(j.to, 19, 12, 44, 6); if (this.mad(2)) this.ripple(j.to, 12, 12, 34, 5);
       this.clock = 0.65 + air;
     }
@@ -281,8 +281,8 @@ export class Landlord extends Boss {
     super.harm(dt, player, footing);
     this.touchWait -= dt; this.burnWait = (this.burnWait ?? 0) - dt;
     const v = this.vent, b = this.ball;
-    if (v?.live && this.burnWait <= 0 && flat(player, v) < VENT.radius && player.y < this.h + 1 && player.y > v.y - 2) { this.burnWait = 0.3; this.api.hurt(9 * this.power, v, { burn: true }); }
-    if (b && this.touchWait <= 0 && apart(player, b) < BALL + 0.35) this.thrown(player, { x: b.x - Math.cos(b.angle) * b.turn * 3, z: b.z + Math.sin(b.angle) * b.turn * 3 }, 22, 21, 8);
+    if (v?.live && this.burnWait <= 0 && flat(player, v) < VENT.radius && player.y < this.h + 1 && player.y > v.y - 2) { this.burnWait = 0.3; this.api.hurt(9 * this.power, v, { burn: true, how: 'vent' }); }
+    if (b && this.touchWait <= 0 && apart(player, b) < BALL + 0.35) this.thrown(player, { x: b.x - Math.cos(b.angle) * b.turn * 3, z: b.z + Math.sin(b.angle) * b.turn * 3 }, 22, 21, 8, 'wrecker');
   }
   bump(dt, player) {
     if (!this.alive) return;

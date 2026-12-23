@@ -284,10 +284,10 @@ export class Hunger extends Ordeal {
     this.sweepWait = (this.sweepWait ?? 0) - dt; const was = this.lastArc ?? 0; this.lastArc = this.arc;
     if (this.sweeping && this.sweepWait <= 0 && !(this.spared > 0)) {
       const d = flat(this, player), a = gap(this.yaw, Math.atan2(player.x - this.x, player.z - this.z)), low = Math.min(was, this.arc) - 0.1, high = Math.max(was, this.arc) + 0.1;
-      if (Math.abs(was) <= SWEEP.wide + 0.01 && d < SWEEP.reach * this.size && a > low && a < high && player.y - this.plane < SWEEP.tall && player.y > this.plane - 2) { this.sweepWait = 0.5; const s = Math.cos(this.yaw + a) * -this.side, c = Math.sin(this.yaw + a) * this.side; this.api.hurt(25 * this.power, { x: player.x - s, z: player.z - c }, { shove: 11 }); }
+      if (Math.abs(was) <= SWEEP.wide + 0.01 && d < SWEEP.reach * this.size && a > low && a < high && player.y - this.plane < SWEEP.tall && player.y > this.plane - 2) { this.sweepWait = 0.5; const s = Math.cos(this.yaw + a) * -this.side, c = Math.sin(this.yaw + a) * this.side; this.api.hurt(25 * this.power, { x: player.x - s, z: player.z - c }, { shove: 11, how: 'sweep' }); }
     }
     if (this.pulling) this.pull(player);
-    if (this.state === 'hang' && this.fell && !this.hitBy) { this.hitBy = true; const d = flat(this, player); if (d < HANG.r * this.size && player.y < 4.5) this.api.hurt(38 * this.power, this, { shove: 14 }); }
+    if (this.state === 'hang' && this.fell && !this.hitBy) { this.hitBy = true; const d = flat(this, player); if (d < HANG.r * this.size && player.y < 4.5) this.api.hurt(38 * this.power, this, { shove: 14, how: 'drop' }); }
     if (!this.fell) this.hitBy = false;
   }
   /** Towards his chest. A pillar in between takes the wind out of it. */
@@ -296,7 +296,7 @@ export class Hunger extends Ordeal {
     if (d > 1.5 && raycast(this.map.solids, { x: player.x, y: player.y + 0.9, z: player.z }, { x: dx / d, y: dy / d, z: dz / d }, d - 1)) return;
     const k = clamp((this.clock - SWALLOW.wind) * 2, 0, 1) * clamp(1.35 - d / 60, 0.45, 1) * SWALLOW.speed;
     player.wind = { x: (dx / d) * k, y: player.grounded ? 0 : (dy / d) * k * 0.6, z: (dz / d) * k };
-    if (Math.hypot(dx, dz) < SWALLOW.bite * this.size) this.thrown(player, this, 36, 20, 9);
+    if (Math.hypot(dx, dz) < SWALLOW.bite * this.size) this.thrown(player, this, 36, 20, 9, 'swallow');
   }
   bump(dt, player) {
     if (!this.alive || this.up > 5) return;

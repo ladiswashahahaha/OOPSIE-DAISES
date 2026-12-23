@@ -230,8 +230,9 @@ export class Bestiary {
     }
     return (this.stages[entry.kind] = stage);
   }
-  picture(entry, canvas, dt, time, turn) {
-    const s = this.stage(entry), open = this.progress.unlocked(entry.kind);
+  /** open: show it, or only its outline. */
+  picture(entry, canvas, dt, time, turn, open = this.progress.unlocked(entry.kind)) {
+    const s = this.stage(entry);
     const [lx, ly, lz] = entry.look, near = dt || entry.boss ? 1 : 0.68, drop = dt || entry.boss ? 0 : 0.22; // the small pictures of enemies are closer, and the tape goes under their feet
     const [x, y, z] = entry.eye.map((v, i) => entry.look[i] + (v - entry.look[i]) * near), c = Math.cos(turn), n = Math.sin(turn);
     s.camera.position.set(lx + (x - lx) * c + (z - lz) * n, y, lz + (z - lz) * c - (x - lx) * n);

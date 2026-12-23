@@ -73,7 +73,7 @@ export class Tricks {
     const { dive } = this.traits;
     if (!dive) return;
     this.game.boom({ x: p.x, y: p.y + 0.2, z: p.z }, dive.radius, 'quake');
-    this.gadgets.blast({ x: p.x, y: p.y + 0.4, z: p.z }, dive.radius, dive.damage, 12, 1);
+    this.gadgets.blast({ x: p.x, y: p.y + 0.4, z: p.z }, dive.radius, dive.damage, 12, 1, 'diveroots');
   }
   /** You beat someone. at: where they were. */
   killed(at) {
@@ -103,7 +103,7 @@ export class Tricks {
     if (corpse) for (const at of ripe) {
       this.game.boom(at, corpse.radius, 'stink');
       this.game.sound('stink', at);
-      this.gadgets.blast(at, corpse.radius, corpse.damage * this.gadgets.power, 5);
+      this.gadgets.blast(at, corpse.radius, corpse.damage * this.gadgets.power, 5, undefined, 'corpse');
     }
   }
 
@@ -144,7 +144,7 @@ export class Tricks {
     if (near) {
       const c = foes.centre(near), to = { x: c.x, y: c.y, z: c.z };
       game.beam(at, to);
-      game.strike(near, this.own.penny.damage * count * gadgets.power, to);
+      game.strike(near, this.own.penny.damage * count * gadgets.power, to, false, 'penny');
     }
     return true;
   }
@@ -176,7 +176,7 @@ export class Tricks {
     const at = { x: c.x, y: c.y, z: c.z };
     game.beam({ x: sky.x, y: sky.y, z: sky.z }, at);
     game.sound('zap', at);
-    game.strike(sky.target, cloud.damage * this.gadgets.power, at, true);
+    game.strike(sky.target, cloud.damage * this.gadgets.power, at, true, 'cloud');
   }
 
   // ---------- The trail of fire ----------
@@ -195,7 +195,7 @@ export class Tricks {
     for (const f of this.trail) for (const e of foes.list) {
       if (!e.alive || e.appear > 0 || Math.hypot(e.body.x - f.x, e.body.z - f.z) > TRAIL.radius + 0.4 || Math.abs(e.body.y - f.y) > 1.3) continue;
       if (e.kind === 'explody' && gap(e.body, p) < 6.5) continue;
-      if ((this.gadgets.fires.get(e)?.ticks ?? 0) < 2) this.gadgets.ignite(e, { dps: skates.dps * this.gadgets.power, time: TRAIL.burn });
+      if ((this.gadgets.fires.get(e)?.ticks ?? 0) < 2) this.gadgets.ignite(e, { dps: skates.dps * this.gadgets.power, time: TRAIL.burn }, undefined, 'skates');
     }
   }
 }

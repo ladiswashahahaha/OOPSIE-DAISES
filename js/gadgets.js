@@ -30,7 +30,7 @@ export const petalFade = (pitch) => 1 - 0.8 * Math.min(1, Math.max(0, (-pitch - 
 
 export class Gadgets {
   /**
-   * game: { foes(), solids(), player(), yaw(), eye(), aim(), strike(target, damage, at, quiet), sound(name, at), burst, boom(at, radius, look), beam(from, to), heal(amount), afflict(e, what, n)?: true if a friend's computer sees to it,
+   * game: { foes(), solids(), player(), yaw(), eye(), aim(), strike(target, damage, at, quiet, by), sound(name, at), burst, boom(at, radius, look), beam(from, to), heal(amount), afflict(e, what, n)?: true if a friend's computer sees to it,
    *   health()?: { now, max }, charge(n)?: fills your gadget, load(slot, n)?: puts bullets back }
    */
   constructor(game) { this.game = game; this.tricks = new Tricks(this); this.reset(); }
@@ -89,8 +89,8 @@ export class Gadgets {
     const at = this.spot('bottle', n);
     this.game.boom(at, radius, 'sonic');
     this.game.sound('sonic');
-    this.blast(chest, radius, damage * this.power, 13);
-    if (big) this.game.strike(big.target, damage * this.power, big.at);
+    this.blast(chest, radius, damage * this.power, 13, undefined, 'perfume');
+    if (big) this.game.strike(big.target, damage * this.power, big.at, false, 'perfume');
   }
   /** The WhatsApp Perfume: puts enemies in a group chat, and passes on what happens to one of them. */
   stepChat(dt, p, foes) {
@@ -126,7 +126,7 @@ export class Gadgets {
       const c = foes.centre(e);
       if (e.kind === 'explody' && Math.hypot(c.x - p.x, c.y - p.y - 0.9, c.z - p.z) < SAFE) continue; // it would pop you too
       this.chat.set(e, 0); this.ping = 1;
-      this.game.strike(e, owed, c, true);
+      this.game.strike(e, owed, c, true, 'whatsapp');
     }
     this.passing = false;
   }
@@ -150,7 +150,7 @@ export class Gadgets {
     if (!best) return false;
     this.game.beam(from, best.at);
     this.game.sound('sting', from);
-    this.game.strike(best.target, damage * this.power, best.at);
+    this.game.strike(best.target, damage * this.power, best.at, false, 'bee');
     return true;
   }
   mow(p, foes) {
@@ -162,7 +162,7 @@ export class Gadgets {
       this.game.sound('mow');
       if (foes.punted?.(e, dir)) continue;
       foes.shove(e, dir, 11);
-      this.game.strike(e, this.own.mower.damage * this.power, foes.centre(e));
+      this.game.strike(e, this.own.mower.damage * this.power, foes.centre(e), false, 'mower');
     }
   }
   /** Did the player come down hard? */
@@ -171,7 +171,7 @@ export class Gadgets {
     if (!stomp) return;
     this.game.boom({ x: p.x, y: p.y + 0.2, z: p.z }, stomp.radius, 'quake');
     this.game.sound('quake');
-    this.blast({ x: p.x, y: p.y + 0.4, z: p.z }, stomp.radius, stomp.damage * this.power, 10, 0.9);
+    this.blast({ x: p.x, y: p.y + 0.4, z: p.z }, stomp.radius, stomp.damage * this.power, 10, 0.9, 'stomp');
   }
   /** Something is about to hurt the player. Returns whether the petals take it. */
   guard() {
@@ -189,7 +189,7 @@ export class Gadgets {
     const at = { x: p.x, y: p.y + 1, z: p.z };
     this.game.boom(at, cactus.radius, 'needles');
     this.game.sound('needles');
-    this.blast(at, cactus.radius, cactus.damage * this.power, 6);
+    this.blast(at, cactus.radius, cactus.damage * this.power, 6, undefined, 'cactus');
   }
   /** at: where they were, if anyone knows. */
   killed(at) { if (this.own.nectar) this.game.heal(this.own.nectar.heal); this.tricks.killed(at); }
@@ -208,8 +208,8 @@ export class Gadgets {
     const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, far = Math.hypot(x, y, z);
     return far < 0.3 || !raycast(this.game.solids(), a, { x: x / far, y: y / far, z: z / far }, far - 0.2);
   }
-  /** Hurts and throws enemies, never the player. */
-  blast(at, radius, damage, force, lift = 0.4) {
+  /** Hurts and throws enemies, never the player. by: the id of what does it, for the numbers after the run. */
+  blast(at, radius, damage, force, lift = 0.4, by) {
     const foes = this.game.foes(), p = this.game.player();
     for (const e of [...foes.list]) {
       if (!e.alive) continue;
@@ -218,11 +218,11 @@ export class Gadgets {
       const level = Math.hypot(x, z) || 1, dir = { x: x / level, y: lift, z: z / level };
       if (Math.hypot(c.x - p.x, c.y - p.y - 0.9, c.z - p.z) < SAFE && foes.punted?.(e, dir)) continue;
       foes.shove(e, dir, force);
-      this.game.strike(e, damage * (1 - 0.4 * (far / radius)), c);
+      this.game.strike(e, damage * (1 - 0.4 * (far / radius)), c, false, by);
     }
   }
   /** Sets something alight. at: where to show it if it is a boss. */
-  ignite(target, { dps, time }, at) { this.fires.set(target, { dps, ticks: Math.round(time / TICK), wait: this.fires.get(target)?.wait ?? TICK, at }); }
+  ignite(target, { dps, time }, at, by) { this.fires.set(target, { by, dps, ticks: Math.round(time / TICK), wait: this.fires.get(target)?.wait ?? TICK, at }); }
   burn(dt, foes) {
     for (const [target, f] of this.fires) {
       f.wait -= dt;
@@ -231,7 +231,7 @@ export class Gadgets {
       f.wait += TICK;
       const at = target.body ? foes.centre(target) : f.at;
       this.game.burst(at, ['#ff5a1f', '#ffd23f'], 6, 4);
-      this.game.strike(target, f.dps * TICK, at, true);
+      this.game.strike(target, f.dps * TICK, at, true, f.by);
       if (--f.ticks <= 0) this.fires.delete(target);
     }
   }

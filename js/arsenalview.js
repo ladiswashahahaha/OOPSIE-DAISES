@@ -107,7 +107,7 @@ export class ArsenalView {
   /** A pool of one kind of thing. Made the first time it is needed. */
   kit(kind) {
     if (this.kits[kind]) return this.kits[kind];
-    if (kind === 'scoot') return (this.kits[kind] = Array.from({ length: COUNT[kind] }, () => { const root = new THREE.Group(), { root: it } = buildScooter(); it.scale.setScalar(1.45); it.position.y = -0.6; root.add(it); root.visible = false; this.scene.add(root); return root; }));
+    if (kind === 'scoot') return (this.kits[kind] = Array.from({ length: COUNT[kind] }, () => { const root = new THREE.Group(), { root: it } = buildScooter(); it.scale.setScalar(2.2); it.position.y = -0.9; root.add(it); root.visible = false; this.scene.add(root); return root; }));
     const s = new Sculpt(56); s.joint('all', null, [0, 0, 0]); SHAPES[kind](s);
     const make = s.finish(), paint = skin({ rim: '#6a6488' });
     return (this.kits[kind] = Array.from({ length: COUNT[kind] }, () => { const { root } = make(paint); root.visible = false; this.scene.add(root); return root; }));

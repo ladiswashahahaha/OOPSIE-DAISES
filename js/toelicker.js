@@ -124,7 +124,7 @@ export class Toelicker extends Ordeal {
     } else {
       Object.assign(this.tip, this.to);
       if (this.at(3 + this.sent * 3, this.sent * this.every + LICK.aim + LICK.lash)) {
-        this.api.sound('slap', this.tip); this.api.shake(0.4); this.api.explosion(this.to, LICK.r, null, { damage: 29 * this.power, quiet: true });
+        this.api.sound('slap', this.tip); this.api.shake(0.4); this.api.explosion(this.to, LICK.r, null, { damage: 29 * this.power, quiet: true, how: 'tongue' });
         this.api.sound('slam', this.tip); this.ripple(this.to, 17, 13, 60, 2, 1);
         if (this.enraged || this.level > 3) this.ripple(this.to, 11, 13, 45, 1, 1);
       }
@@ -165,7 +165,7 @@ export class Toelicker extends Ordeal {
     this.out = 1; for (const n of ['x', 'y', 'z']) this.tip[n] = mix(mix(l[n], this.to[n], k), l[n], back);
     if (this.at(1, 0.45)) { this.api.sound('slap', this.to); this.api.shake(0.5); }
     if (k === 1 && !back) this.api.shake(0.25);
-    if (this.at(2, 1.35)) { this.api.crumble(this.toe); eatSlab(this.toe); this.api.explosion(this.to, 5.5, null, { damage: 24 * this.power, quiet: true }); this.full = 1; }
+    if (this.at(2, 1.35)) { this.api.crumble(this.toe); eatSlab(this.toe); this.api.explosion(this.to, 5.5, null, { damage: 24 * this.power, quiet: true, how: 'swallow' }); this.full = 1; }
     if (this.at(3, 1.75)) this.api.sound('chomp', this);
     if (this.clock > 2) { this.toe = null; this.enter('sniff'); }
   }
@@ -266,14 +266,14 @@ export class Toelicker extends Ordeal {
     super.harm(dt, player, footing);
     this.touchWait -= dt; this.bathWait = (this.bathWait ?? 0) - dt; this.sweepWait = (this.sweepWait ?? 0) - dt;
     if (!this.alive) return;
-    if (this.flood && this.bathWait <= 0 && this.flood.k > 0.02 && player.y < this.water - 0.3) { this.bathWait = 0.45; this.api.hurt(10 * this.power, this, {}); }
+    if (this.flood && this.bathWait <= 0 && this.flood.k > 0.02 && player.y < this.water - 0.3) { this.bathWait = 0.45; this.api.hurt(10 * this.power, this, { how: 'flood' }); }
     if (this.state !== 'breath' || this.clock < BREATH.warn) this.blown = false;
-    else if (!this.blown && this.clock < BREATH.warn + BREATH.fire) { if (this.sees(player)) { this.blown = true; this.api.hurt(40 * this.power, this, { shove: 12 }); } }
+    else if (!this.blown && this.clock < BREATH.warn + BREATH.fire) { if (this.sees(player)) { this.blown = true; this.api.hurt(40 * this.power, this, { shove: 12, how: 'breath' }); } }
     if (this.sweepWait <= 0) for (const s of this.sweeps) {
       if (s.live < 0.5) continue;
       const d = Math.hypot(player.x, player.z), off = Math.abs(gap(Math.atan2(player.x, player.z), s.angle)) * d, y = s.y + (s.high > 0.5 ? SWEEP.high : SWEEP.low);
       if (d > SWEEP.reach || off > 1.4 || player.y > y + 0.25 || player.y + player.height < y - 0.25) continue;
-      this.sweepWait = 0.8; this.api.hurt(27 * this.power, this, { shove: 14 }); break;
+      this.sweepWait = 0.8; this.api.hurt(27 * this.power, this, { shove: 14, how: 'sweep' }); break;
     }
   }
   bump(dt, player) {

@@ -83,7 +83,7 @@ export class Sole extends Ordeal {
     this.stand(dt); this.turn(player, dt, 5);
     if (this.at(0, 0)) { this.wipe(); this.api.sound('gong'); this.api.announce('THE OTHER SHOE DROPS'); const l = Math.hypot(player.x, player.z) || 1; Object.assign(o, { on: 1, tilt: 1, y: 46, x: (-player.x / l) * 8, z: (-player.z / l) * 8, yaw: this.yaw }); this.api.warn({ x: o.x, y: 0, z: o.z }, 9, 1.5 / this.tempo); }
     o.y = 46 * (1 - clamp(this.clock / 1.5, 0, 1) ** 2);
-    if (this.at(1, 1.5)) { this.api.sound('slam', o); this.api.shake(1.3); this.api.explosion({ x: o.x, y: 0, z: o.z }, 9, null, { damage: 30 * this.power, quiet: true }); for (const v of [20, 13]) this.ripple({ x: o.x, y: 0, z: o.z }, v, 13, 50, 5); }
+    if (this.at(1, 1.5)) { this.api.sound('slam', o); this.api.shake(1.3); this.api.explosion({ x: o.x, y: 0, z: o.z }, 9, null, { damage: 30 * this.power, quiet: true, how: 'othershoe' }); for (const v of [20, 13]) this.ripple({ x: o.x, y: 0, z: o.z }, v, 13, 50, 5); }
     if (this.clock > 2.1) { this.quick = 1.22; this.lastMove = 'stomp'; this.enter('stomp'); }
   }
   /** Every foot has a weak spot. */
@@ -109,7 +109,7 @@ export class Sole extends Ordeal {
     if (t > up + hang) f.y = mix(this.top ?? 13, this.goal.y, clamp((t - up - hang) / down, 0, 1) ** 2);
     if (this.at(2 + this.sent * 2, this.sent * every + up + hang + down)) {
       this.api.sound('slam', f); this.api.shake(0.9); if (f === this) this.squash = -0.2;
-      this.api.explosion(this.goal, r, null, { damage: 30 * this.power, quiet: true });
+      this.api.explosion(this.goal, r, null, { damage: 30 * this.power, quiet: true, how: 'stomp' });
       this.ripple(this.goal, 18, 13, 50, 4, 1); if (this.level > 3) this.ripple(this.goal, 12, 13, 40, 3, 1);
     }
     if (t < every) return;

@@ -24,7 +24,7 @@ JavaScript modules in files opened that way.
 | `js/arsenal.js`, `js/arsenalview.js` | How the weapons that don't fire plain bullets work (wasps, saws, lightning, fire and the gadgets), and how they are drawn |
 | `js/nuke.js` | The mushroom cloud of the Atom Blossom, the nuclear bomb |
 | `js/fallout.js` | What that bomb does to a fight: the whole wave goes, also whoever was still on the way |
-| `js/scooter.js`, `js/scooterview.js` | The gardener's scooter, a gadget you unlock by beating him: riding, tricks, grinding, the combo score and running people over, and how it is drawn |
+| `js/scooter.js`, `js/scooterview.js` | The gardener's scooter, a gadget you unlock by beating him: riding, tricks, grinding, the combo score, running people over, what tricks and kills earn you, throwing it (the numbers are in `RIDE`), and how it is drawn |
 | `js/fists.js` | The fourth slot: the seven things your fist can be, all their numbers and what each punch does |
 | `js/punch.js` | The punch and the parry: damage, reach, timing, the pause, the wait between parries and how fast shots go back |
 | `js/reload.js` | How each gun and your hands move while reloading. Follows the reload times in `js/guns.js` |
@@ -68,6 +68,7 @@ JavaScript modules in files opened that way.
 | `js/bots.js` | The bots in versus: how well they aim, move and choose |
 | `js/picks.js`, `js/armoury.js` | Choosing your weapons before Practice and boss fights from the Index: what you can choose and did choose, and the page in the menu. Such a boss fight is a `battle.duel`: it ends when the boss is beaten |
 | `js/pvp.js` | How hard players hit each other. Waves and bosses don't use it |
+| `js/ledger.js`, `js/report.js` | What happened in a run, and the page that shows it afterwards. Everything that hurts the player says `who` and `how`, everything the player hurts others with says `by`; the words for them are at the top of `ledger.js`. Nothing is sent anywhere: "Copy the numbers" puts it on the clipboard |
 | `js/daily.js` | The daily run: the same maps, enemies, events, bosses and Garden offers for everyone on the same day (which starts at midnight UTC), and one try. Anything new that chance decides about a run should ask `battle.dice('its name')` instead of `Math.random` |
 | `js/lead.js`, `js/follow.js`, `js/wire.js` | The host's computer runs the enemies and tells the others (lead); theirs act it out and report what they hit (follow); the small messages in between (wire) |
 | `js/nav.js` | How enemies find their way around any map |
