@@ -85,6 +85,8 @@ export class Boss {
     return n;
   }
   dies() { this.alive = false; this.wipe(); this.enter('dying'); }
+  /** What it sounds like when a strike lands. */
+  get landing() { return 'lightning'; }
   wipe() { this.waves = []; this.bolts = []; this.blobs = []; this.strikes = []; }
   gone() {}
 
@@ -151,7 +153,7 @@ export class Boss {
     for (const s of this.strikes) {
       if (s.hit || s.t < s.time) continue;
       s.hit = true;
-      this.api.sound('lightning', s); this.api.shake(0.2);
+      this.api.sound(this.landing, s); this.api.shake(this.landing === 'lightning' ? 0.2 : 0.06);
       if (flat(player, s) < s.radius && player.y > s.y - 2) this.api.hurt(s.damage * this.power, s, {});
     }
   }

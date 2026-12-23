@@ -240,6 +240,7 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 #boss[data-kind="toelicker"] { --hot: #ff8fb4; } #boss[data-kind="toelicker"] #bosshealth { background: linear-gradient(#ffd0e0 0 4px, #e0567e 4px 13px, #7a2444 13px); }
 #boss[data-kind="sole"] { --hot: #d8ff9a; } #boss[data-kind="sole"] #bosshealth { background: linear-gradient(#faffe8 0 4px, #a8dc7a 4px 13px, #4f7a3c 13px); }
 #boss[data-kind="reaper"] { --hot: #8fe8ff; } #boss[data-kind="reaper"] #bosshealth { background: linear-gradient(#eafcff 0 4px, #58b4d4 4px 13px, #23566e 13px); }
+#boss[data-kind="gardener"] { --hot: #c8f07a; } #boss[data-kind="gardener"] #bosshealth { background: linear-gradient(#f4ffd0 0 4px, #5fae2e 4px 13px, #2a5a1c 13px); }
 #boss[data-kind="oopsie"] { --hot: #ff1f3a; } #boss[data-kind="oopsie"] #bosshealth { background: linear-gradient(#ffffff 0 4px, #c9c2cf 4px 13px, #6d6675 13px); } #boss[data-kind="oopsie"] #bosslost { background: #ff1f3a; }
 #hurtfrom { position: absolute; left: 50%; top: 50%; width: 320px; height: 320px; margin: -160px; opacity: 0; background: conic-gradient(from -22deg, var(--red) 0 44deg, transparent 44deg); -webkit-mask: radial-gradient(closest-side, transparent 88%, #000 89%); mask: radial-gradient(closest-side, transparent 88%, #000 89% 100%, transparent); }
 #marks i { position: absolute; left: -11px; top: -22px; width: 0; border: 11px solid transparent; border-top: 16px solid var(--red); filter: drop-shadow(2px 2px 0 #000); }
@@ -249,6 +250,8 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 
 /* The nightmare: black at once and back slowly, white at once and back slower still */
 #fade.slow { transition-duration: 1.6s; } #fade.blackout { opacity: 1; transition: none; }
+#snap { position: fixed; inset: 0; z-index: 60; background: #000; cursor: none; } #snap canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+#snap p { position: absolute; left: 0; right: 0; top: 66%; margin: 0; text-align: center; font: 30px/1.1 var(--funny); color: #cfcbd4; letter-spacing: .06em; } #snap.loud p { font-size: 132px; color: #f4f2f4; letter-spacing: .02em; top: 60%; }
 #white { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 2.2s ease-in; } #white.on { opacity: 1; transition: none; }
 #hud.film > :not(#subtitle, #hurt) { visibility: hidden; } #hud.dream :is(#track, #mapname) { visibility: hidden; }
 #subtitle { position: absolute; left: 12%; right: 12%; bottom: 250px; text-align: center; font: 34px/1.1 var(--funny); color: #fff; text-shadow: 0 0 3px #000, 3px 3px 0 #000, 5px 0 0 rgb(255 31 58 / .55); }

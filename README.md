@@ -44,6 +44,9 @@ JavaScript modules in files opened that way.
 | `js/toelicker.js`, `js/footbath.js` | The Toelicker, a heap of fur with a tongue, and its bath full of toes |
 | `js/sole.js`, `js/stomach.js` | Its soul, which is a foot, and the stomach you fight it in once the Toelicker looks beaten |
 | `js/reaper.js`, `js/graveyard.js` | The Reaper, who raises skeletons and now and then a dead boss, and his graveyard |
+| `js/grudge.js`, `js/grudgemodel.js`, `js/allotment.js` | The gardener as a secret boss on wave 30: both parts of the fight, the sunset in between, what he looks like when he is angry, and his garden |
+| `js/snap.js` | The black screen with the eyes and the static |
+| `js/overgrowth.js` | The plants that take over the maps, a bit more every wave |
 | `js/upgrades.js` | The Garden: every upgrade, what each level does, and what is on offer after a wave |
 | `js/tricks.js` | Upgrades that change how you play: second growths, coins, the cloud, the fire trail and the conditional bonuses |
 | `js/gadgets.js`, `js/gadgetview.js` | How the special equipment works in a fight, and how it is drawn |

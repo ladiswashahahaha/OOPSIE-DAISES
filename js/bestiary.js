@@ -165,7 +165,13 @@ export const ENTRIES = [
     beat: 'Jump the low cuts and slide under the high ones. Punch the scythe as it lands and he drops his guard. A deadline always has one way through.',
   },
   {
-    kind: 'oopsie', boss: true, secret: true, eye: [1.2, 1.7, 4.3], look: [0, 1.3, 0],
+    kind: 'gardener', boss: true, secret: true, eye: [5, 6, 21], look: [0, 5, 0], seen: 'Wave 30, for you', back: 'When you deserve it', again: 'He remembers you. Nothing is lost if you lose.',
+    about: 'You kept poking him. He asked you to stop, more than once. He has a very nice garden, and for one evening you were in it.',
+    does: 'Counts to three. Swings his scooter, parks it on you, waters you, throws his hat and serves for the match. He is not done when he says he is, and after that you find out how dark it gets out here.',
+    beat: 'Jump the low swings, step out of the way of the high ones, and punch the scooter as it lands. Punch the ball back until he misses. In the dark, only move once the eyes have made up their mind.',
+  },
+  {
+    kind: 'oopsie', boss: true, secret: true, seen: 'In a bad dream', back: 'When it feels like it', again: 'Straight back into the dark. Nothing is lost if you lose.', eye: [1.2, 1.7, 4.3], look: [0, 1.3, 0],
     about: 'You, if nobody had come. It grew in the same garden from the same seeds, broke on a bad day and was planted over. It is not angry. It is tired, and very good at this.',
     does: 'Appears beside you with a blade made of its own petal, dives, draws flowers out of bullets and fires your own shotgun at you. It gets faster at half health, and near the end it stops resting.',
     beat: 'It cuts where you are going, so turn or jump. Its eye flashes white just before the blade lands: punch then, and it is wide open. Pick your moment: swing over and over and it bats everything back. When it folds its arms, stop shooting.',
@@ -258,7 +264,7 @@ export class Bestiary {
       if (go) {
         go.disabled = !open;
         go.textContent = open ? 'Fight the boss' : 'Locked';
-        go.title = !open ? 'Meet it on a boss wave and beat it first.' : entry.secret ? 'Straight back into the dark. Nothing is lost if you lose.' : `Starts at wave ${BOSS_EVERY}. Doesn't count for your best.`;
+        go.title = !open ? 'Meet it on a boss wave and beat it first.' : entry.secret ? entry.again : `Starts at wave ${BOSS_EVERY}. Doesn't count for your best.`;
       }
       card.setAttribute('aria-pressed', entry === this.chosen);
       name.textContent = this.label(entry);
@@ -268,9 +274,9 @@ export class Bestiary {
     $('entry').dataset.kind = entry.boss ? 'boss' : 'enemy';
     $('entryname').textContent = this.label(entry);
     $('entryline').textContent = open ? entry.line : entry.tease;
-    const facts = [['First seen', entry.secret ? 'In a bad dream' : entry.boss ? (HARD_BOSSES.includes(entry.kind) ? `Boss waves, from wave ${HARD_FROM}` : 'Any boss wave') : entry.seen ? `Wave ${entry.seen}` : 'With the Reaper']];
+    const facts = [['First seen', entry.secret ? entry.seen : entry.boss ? (HARD_BOSSES.includes(entry.kind) ? `Boss waves, from wave ${HARD_FROM}` : 'Any boss wave') : entry.seen ? `Wave ${entry.seen}` : 'With the Reaper']];
     if (open) {
-      if (entry.boss) facts.push(['Returns', entry.secret ? 'When it feels like it' : 'When its turn is drawn']);
+      if (entry.boss) facts.push(['Returns', entry.secret ? entry.back : 'When its turn is drawn']);
       else facts.push(['Health', KINDS[entry.kind].health], ['Damage', KINDS[entry.kind].damage], ['Speed', `${Math.round(KINDS[entry.kind].speed * 3.6)} km/h`]);
       facts.push(['Defeated', progress.counts[entry.kind]]);
     }

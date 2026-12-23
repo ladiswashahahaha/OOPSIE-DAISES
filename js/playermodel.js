@@ -130,9 +130,9 @@ export class PlayerFigure {
     this.hang(hatOf(hat)); this.hang(scarfOf(scarf, own));
   }
   /**
-   * body: from player.js. how: { yaw, pitch, gun, down: 0 to 1 as it collapses, armed: 0 for empty hands, punch: 1 to 0 as the left fist goes out and comes back }
+   * body: from player.js. how: { yaw, pitch, gun, down: 0 to 1 as it collapses, armed: 0 for empty hands, punch: 1 to 0 as the left fist goes out and comes back, sit: on the ground, legs over the edge }
    */
-  update(body, { yaw = 0, pitch = 0, gun = 0, down = 0, armed = 1, punch = 0 }, dt, time) {
+  update(body, { yaw = 0, pitch = 0, gun = 0, down = 0, armed = 1, punch = 0, sit = 0 }, dt, time) {
     const j = this.joints, ease = 1 - Math.exp(-12 * dt), to = (from, goal) => from + (goal - from) * ease;
     const speed = Math.hypot(body.vx, body.vz);
     this.root.position.set(body.x, body.y, body.z);
@@ -147,12 +147,12 @@ export class PlayerFigure {
     const crouch = this.low * (1 - this.slide), run = this.go * (1 - this.air) * (1 - this.slide);
     const breath = Math.sin(time * 2.2), step = Math.sin(this.stride);
 
-    j.hips.position.y = 0.93 + Math.abs(Math.cos(this.stride)) * 0.05 * run - 0.025 * run + breath * 0.004 - crouch * 0.4 - this.slide * 0.52 - down * 0.78;
+    j.hips.position.y = 0.93 + Math.abs(Math.cos(this.stride)) * 0.05 * run - 0.025 * run + breath * 0.004 - crouch * 0.4 - this.slide * 0.52 - down * 0.78 - sit * 0.74;
     j.hips.rotation.set(run * 0.12 * this.ahead - this.slide * 0.55 + down * 0.1 - down * 1.45, -this.aside * 0.5 * run, 0);
     for (const [n, side] of [['L', 1], ['R', -1]]) {
       const swing = step * side, lift = Math.max(0, Math.cos(this.stride) * side), one = n === 'L' ? 1 : 0;
-      bend(j['thigh' + n], (-swing * 0.8 - 0.15) * run - this.air * (one ? 0.95 : 0.1) - crouch * 1.35 - this.slide * (one ? 1.15 : 0.55) - 0.06 * (one ? 1 : -1) - down * (one ? 0.5 : 0.05), 0, this.slide * 0.1 * side + down * 0.2 * side);
-      bend(j['shin' + n], (lift * 1.25 + 0.2) * run + this.air * (one ? 1.35 : 0.55) + crouch * 1.95 + this.slide * (one ? 0.35 : 1.35) + down * (one ? 0.9 : 0.15), 0, 0);
+      bend(j['thigh' + n], (-swing * 0.8 - 0.15) * run - this.air * (one ? 0.95 : 0.1) - crouch * 1.35 - this.slide * (one ? 1.15 : 0.55) - 0.06 * (one ? 1 : -1) - down * (one ? 0.5 : 0.05) - sit * 1.5, 0, this.slide * 0.1 * side + down * 0.2 * side);
+      bend(j['shin' + n], (lift * 1.25 + 0.2) * run + this.air * (one ? 1.35 : 0.55) + crouch * 1.95 + this.slide * (one ? 0.35 : 1.35) + down * (one ? 0.9 : 0.15) + sit * (one ? 1.25 : 1.05), 0, 0);
       bend(j['foot' + n], (swing * 0.35 - 0.05) * run + this.air * 0.5 - crouch * 0.5 + this.slide * 0.35 + down * 0.4, 0, 0);
     }
     const upright = -j.hips.rotation.x * (1 - down);

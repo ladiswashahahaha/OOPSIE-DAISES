@@ -12,11 +12,12 @@ const DULL = ['drone', 'choir', 'keys', 'pluck', 'finger', 'dust']; // nothing u
 
 // ---------- What to play when ----------
 /**
- * now: { menu, garden, waves, wave, phase, boss, alive, paused, out, hush }. before: the last answer.
+ * now: { menu, garden, waves, wave, phase, boss, alive, paused, out, hush, silence }. before: the last answer.
  * Gives { song, level, muffled, dying }. Level 0 waits, 1 is a fight, 2 is a bad one.
  */
 export function cueFor(now, before = {}) {
   const calm = { level: 0, muffled: false, dying: false };
+  if (now.silence) return { ...calm, song: null }; // somebody is angry with you
   if (now.garden) return { ...calm, song: 'compost' };
   if (now.menu) return { ...calm, song: 'wilted' };
   const cue = { ...calm, muffled: !!now.paused, dying: !!now.out || !!now.hush };
@@ -24,7 +25,7 @@ export function cueFor(now, before = {}) {
   if (now.arena) { // a boss's arena, also while you wait for it and after it's gone
     if (now.arena === 'oopsie' && (!now.boss || ['mercy', 'gone'].includes(now.boss.state))) return { ...cue, song: QUIET_SONG };
     const { boss } = now, awake = boss?.alive && (boss.state !== 'intro' || boss.clock > 5.8); // it all drops in when the boss's name does
-    return { ...cue, song: BOSS_SONGS[now.arena], level: awake ? (boss.enraged ? 2 : 1) : 0 };
+    return { ...cue, song: BOSS_SONGS[now.arena], level: awake ? (boss.enraged || boss.stage > 1 ? 2 : 1) : 0 };
   }
   const song = WAVE_SONGS[Math.floor((now.wave - 1) / GARDEN_EVERY) % WAVE_SONGS.length];
   if (now.phase !== 'fight') return { ...cue, song };
@@ -116,6 +117,7 @@ export class Band {
   follow(cue) {
     const { ctx, cue: old } = this, now = ctx.currentTime;
     this.cue = cue;
+    if (!cue.song) { if (this.playing) this.end(0.04); return; }
     if (cue.muffled !== old.muffled) {
       this.wall.frequency.cancelScheduledValues(now); this.wall.frequency.setTargetAtTime(cue.muffled ? 420 : 20000, now, cue.muffled ? 0.09 : 0.2);
       this.level.gain.setTargetAtTime(cue.muffled ? 0.7 : 1, now, 0.1);

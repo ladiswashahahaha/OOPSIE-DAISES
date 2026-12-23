@@ -4,12 +4,13 @@ import * as THREE from 'three';
 import { Garage } from './garage.js';
 import { Bolts, buildGear } from './parts.js';
 import { Rack, buildGun, PIXEL } from './gunmodels.js';
-import { SLOTS, START, weapon } from './guns.js';
+import { GIFTS, SLOTS, START, weapon } from './guns.js';
 import { Gardener } from './gardener.js';
 import { GardenerFigure } from './gardenermodel.js';
 import { offer, offerWeapons, offerMods, BODY, GROWTHS, ALL } from './upgrades.js';
 
 const AREAS = { body: 'gardenbody', weapon: 'gardenguns', equipment: 'gardenitems', swap: 'gardenswap' };
+const RED = new THREE.Color('#ff2010');
 const PICKS = 3; // body, weapon and equipment; swapping a weapon is up to you
 // How far down the window each name sits.
 const ROWS = { head: 0.12, shoulders: 0.12, torso: 0.33, back: 0.28, arms: 0.54, legs: 0.44, feet: 0.66, compost: 0.12 };
@@ -18,10 +19,10 @@ const el = (tag, className, text) => { const e = document.createElement(tag); if
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 export class Garden {
-  /** draw: draws a scene on a small canvas. leave: called when the player wants to go back. picked: called after every pick. company: { you: your number, mates: the friends in here, see Garage.setMates, style: what you have on, own: the colour your scarf has to be }. has(kind): is this in your Index? */
-  constructor({ tiles, sheet, play, draw, leave, picked, company, has = () => false, $ }) {
-    this.has = has;
-    Object.assign(this, { play, draw, leave, pickedOne: picked, company, $ });
+  /** draw: draws a scene on a small canvas. leave: called when the player wants to go back. picked: called after every pick. mood: how things are with the gardener: 'fine', 'touchy' (you can still get him angry), 'gone' or 'sorry'. poked: he was pressed while touchy. company: { you: your number, mates: the friends in here, see Garage.setMates, style: what you have on, own: the colour your scarf has to be }. has(kind): is this in your Index? */
+  constructor({ tiles, sheet, play, draw, leave, picked, company, mood = () => 'fine', poked, has = () => false, $ }) {
+    Object.assign(this, { play, draw, leave, pickedOne: picked, company, mood, poked, has, $ });
+    this.held = false; // everything stops: see snap.js
     this.garage = new Garage(tiles, sheet, play);
     this.needsMouse = true; // tests can go back without it
     this.been = new Set(); // friends seen on this visit
@@ -36,10 +37,10 @@ export class Garden {
     };
     // The gardener from Tel Aviv, in his corner of the window. He is drawn on top of the garage, so he stays put when the camera moves.
     this.gardener = new Gardener(() => play('mutter'));
-    this.corner = this.stage(); this.corner.scene.background = null;
+    this.corner = this.stage(); this.corner.scene.background = null; this.corner.lights = this.corner.scene.children.filter((o) => o.isLight).map((o) => [o, o.color.getStyle()]);
     this.corner.him = new GardenerFigure(); this.corner.scene.add(this.corner.him.root);
     this.corner.camera.position.set(0, 0.72, 2.9); this.corner.camera.lookAt(0, 0.5, 0);
-    $('gardener').addEventListener('click', () => { if (this.inside) { this.gardener.poke(); this.jump = 1; } });
+    $('gardener').addEventListener('click', () => { this.pressGardener(); });
     // One small picture per gun.
     const turntable = () => {
       const s = this.stage();
@@ -73,7 +74,7 @@ export class Garden {
   async open(build, wave) {
     const { $ } = this;
     this.been.clear();
-    this.build = build; this.offers = { ...offer(build), swap: offerWeapons(build, Math.random, this.has) }; this.picked = 0; this.chosen = null; this.done = {};
+    this.build = build; this.offers = { ...offer(build), swap: offerWeapons(build, Math.random, this.has) }; this.gift(); this.picked = 0; this.chosen = null; this.done = {};
     $('garden').hidden = false; $('gardenmain').hidden = true;
     $('gardenwave').textContent = `${typeof wave === 'string' ? wave : `Wave ${wave} survived`}. Pick a body part, a weapon mod and an item. New weapons are optional.`;
     $('gardennote').textContent = '';
@@ -81,14 +82,29 @@ export class Garden {
     this.rack.paint(style.gun);
     this.garage.open(build.levels, build.loadout, you, style, own); this.showGuns(build.loadout, build.levels);
     this.fill();
-    this.gardener.hush(); this.jump = 0;
+    this.gardener.hush(); this.jump = 0; this.held = false; this.settle();
     const visit = this.visit = {};
     await this.shutter(false);
     if (this.visit !== visit) return;
     this.inside = true; $('gardenmain').hidden = false; this.fit();
     this.play('gardenOpen');
     await this.shutter(true);
-    if (this.visit === visit && this.inside) this.gardener.say('hello');
+    if (this.visit === visit && this.inside) this.greet(this.mood() === 'sorry' ? 'sorry' : 'hello');
+  }
+  /** He wants you to have his watering can. He keeps holding it out until you take it. */
+  gift() {
+    const { build, offers } = this, [can] = GIFTS;
+    if (build.loadout.includes(can.id)) build.gifted = true;
+    if (this.mood() === 'sorry' && !build.gifted) offers.swap = offers.swap.map((w, i) => (i === can.slot ? can : w));
+  }
+  /** Whether he is there at all, and how light it is without him. */
+  settle() { const gone = this.mood() === 'gone'; this.$('gardener').hidden = gone; this.corner.him.root.visible = !gone; this.corner.him.joints.plaster.visible = this.mood() === 'sorry'; this.garage.dim(gone ? 0.3 : 1); if (gone) this.gardener.hush(); }
+  greet(moment) { if (this.mood() !== 'gone') this.gardener.say(moment); }
+  pressGardener() {
+    const mood = this.mood();
+    if (!this.inside || this.held || mood === 'gone') return;
+    this.jump = 1;
+    if (mood === 'touchy') { this.gardener.nag(); this.poked(); } else if (mood === 'sorry') { this.gardener.say('flinch'); this.flinch = 1; } else this.gardener.poke();
   }
   /** Drawn for a 1280 by 720 window and scaled to fit any other, so nothing ever falls off the screen. */
   fit() {
@@ -266,9 +282,9 @@ export class Garden {
     $(AREAS[kind]).classList.add('done');
     this.explain(kind, id);
     this.play('confirm');
-    this.gardener.say(kind);
+    this.greet(kind);
     $('garden').classList.add('working');
-    garage.install(() => { $('garden').classList.remove('working'); this.showGo(); if (this.ready) { this.play('allDone'); this.gardener.say('ready'); $('gardengo').focus(); } });
+    garage.install(() => { $('garden').classList.remove('working'); this.showGo(); if (this.ready) { this.play('allDone'); this.greet('ready'); $('gardengo').focus(); } });
     this.showGuns(this.build.loadout, this.build.levels);
     this.showGo();
   }
@@ -281,11 +297,17 @@ export class Garden {
   // ---------- Every frame ----------
   stepGardener(dt) {
     const { gardener, corner: { camera, him }, $ } = this, box = $('gardener').getBoundingClientRect(), says = $('gardensays');
-    gardener.step(dt, true);
+    if (him.root.visible) gardener.step(dt, true); else return void ($('gardensays').hidden = true);
     this.jump = Math.max(0, this.jump - dt * 2.6);
     this.talk = (this.talk ?? 0) + (gardener.talking - (this.talk ?? 0)) * (1 - Math.exp(-12 * dt));
     him.root.rotation.y = -0.38 + Math.sin(this.garage.time * 0.6) * 0.1; // half turned towards you
-    him.pose(this.garage.time, { talk: this.talk, hop: Math.sin(this.jump * Math.PI), wave: this.jump > 0 ? Math.sin(this.jump * Math.PI) : 0 });
+    // The angrier, the redder it gets around him, and he comes closer.
+    this.anger = (this.anger ?? 0) + (gardener.level / 3 - (this.anger ?? 0)) * (1 - Math.exp(-6 * dt));
+    const a = this.anger, t = this.garage.time;
+    him.root.position.set(Math.sin(t * 47) * 0.012 * a, 0, a * 0.55); him.root.rotation.z = Math.sin(t * 39) * 0.03 * a;
+    this.corner.lights.forEach(([light, colour]) => light.color.set(colour).lerp(RED, a * 0.85));
+    const f = this.flinch = Math.max(0, (this.flinch ?? 0) - dt * 0.9);
+    him.pose(this.garage.time, { talk: this.talk, hop: Math.sin(this.jump * Math.PI) * (1 - f), wave: this.jump > 0 && !f ? Math.sin(this.jump * Math.PI) : 0, duck: Math.min(1, f * 1.6) });
     camera.aspect = box.width / box.height;
     camera.setViewOffset(box.width, box.height, -box.left, -box.top, innerWidth, innerHeight);
     const { text } = gardener;
@@ -293,7 +315,7 @@ export class Garden {
     says.hidden = !text;
   }
   update(dt) {
-    if (!this.inside) return;
+    if (!this.inside || this.held) return;
     this.fit();
     const { garage, $, scale } = this, box = $('gardenbody').getBoundingClientRect();
     garage.aspect = innerWidth / innerHeight;

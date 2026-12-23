@@ -12,6 +12,8 @@ import { Overseer } from '../js/overseer.js';
 import { Toelicker } from '../js/toelicker.js';
 import { Sole } from '../js/sole.js';
 import { Reaper } from '../js/reaper.js';
+import { Grudge } from '../js/grudge.js';
+import { buildAllotment } from '../js/allotment.js';
 import { buildFootbath } from '../js/footbath.js';
 import { buildStomach } from '../js/stomach.js';
 import { buildGraveyard } from '../js/graveyard.js';
@@ -78,7 +80,7 @@ test('a bullet flies the same on both computers', () => {
   }
 });
 
-for (const [name, Fight, arena] of [['Demolisher', Demolisher, buildLavaPit], ['Devourer', Devourer, buildAcidWell], ['The Landlord', Landlord, buildBackyard], ['The Overseer', Overseer, buildObservatory], ['The Toelicker', Toelicker, buildFootbath], ['The Sole', Sole, buildStomach], ['The Reaper', Reaper, buildGraveyard], ['The Oopsie', Oopsie, buildLavaPit]]) {
+for (const [name, Fight, arena] of [['Demolisher', Demolisher, buildLavaPit], ['Devourer', Devourer, buildAcidWell], ['The Landlord', Landlord, buildBackyard], ['The Overseer', Overseer, buildObservatory], ['The Toelicker', Toelicker, buildFootbath], ['The Sole', Sole, buildStomach], ['The Reaper', Reaper, buildGraveyard], ['The Gardener', Grudge, buildAllotment], ['The Oopsie', Oopsie, buildLavaPit]]) {
   test(`${name}: a friend's copy keeps up with the real one`, () => {
     const map = arena(), map2 = arena(), p = createPlayer(map.spawns[0]), real = new Fight(1, map, new Nav(map), quiet({ minionsLeft: () => 0 }), p), copy = new Fight(1, map2, new Nav(map2), quiet({ minionsLeft: () => 0 }), p);
     const states = new Set();

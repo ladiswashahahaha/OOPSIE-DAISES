@@ -160,7 +160,7 @@ export class Coop {
   beginning() {
     if (this.link.versus) return { k: 'begin', versus: this.link.versus.pack() };
     const { battle } = this.game, { dream } = battle, map = battle.map.dream ? dream.home : battle.map;
-    return { k: 'begin', a: this.link.arena, boss: map.boss ?? null, seed: map.seed, dream: dream.pack(), event: battle.events.pack(), wave: battle.wave, start: battle.startWave, gone: (map.slabs ?? []).flatMap((s, i) => (s.gone ? [[i, s.forever]] : [])) };
+    return { k: 'begin', a: this.link.arena, boss: map.boss ?? null, seed: map.seed, dream: dream.pack(), event: battle.events.pack(), wave: battle.wave, start: battle.startWave, grudge: battle.grudge, made: battle.made, gone: (map.slabs ?? []).flatMap((s, i) => (s.gone ? [[i, s.forever]] : [])) };
   }
   end() { this.running = false; this.link = null; this.game.battle.link = null; this.fallen = 0; }
 
