@@ -90,7 +90,7 @@ export const BOSSES = {
 const NOBODY = () => ({ x: 1e5, y: 1e5, z: 1e5, vx: 0, vy: 0, vz: 0, height: 1.8, grounded: false });
 
 export class Battle {
-  /** game: { player, struck(target, damage, crit, at), defeated(kind, yours), hurt, heal, shake, play, announce, title, fade, enter, cleared(wave) } */
+  /** game: { player, struck(target, damage, crit, at), defeated(kind, yours), hurt, heal, shake, play, announce, title, fade, enter, cleared(wave), dice(what, wave), fixed(), reached(wave) } */
   constructor(scene, tiles, effects, game) {
     this.effects = effects; this.game = game;
     this.view = new HordeView(scene); this.bossViews = Object.fromEntries(Object.entries(BOSSES).map(([kind, b]) => [kind, new b.View(scene, tiles)]));
@@ -214,11 +214,14 @@ export class Battle {
   each(work) { this.apart = true; try { work(); } finally { this.apart = false; } }
   /** The players the enemies can go after. */
   get team() { return this.link?.team ?? [this.solo]; }
+  /** What to throw for something that shapes the run. On a daily run everyone throws the same on the same wave: see daily.js. */
+  dice(what) { return this.game.dice(what, this.wave); }
 
   // ---------- The run ----------
   /** kind: which boss comes first, if it matters. duel: that boss is all there is, and beating it is the end. */
   start(wave, map, kind = null, duel = false) {
     this.duel = duel ? kind : null;
+    if (this.game.fixed()) this.lastBoss = null; // the same bosses for everyone, whoever you met before
     this.inside = false; this.grudge = this.made = false; this.temper.calm();
     this.nextBoss = kind; this.called = wave === 1 && summons(map.seed); // somebody typed his name
     this.on = true; this.events.reset(); this.kills = 0; this.wave = wave; this.startWave = wave; this.cleared = 0;
@@ -256,6 +259,7 @@ export class Battle {
     this.view.clear(); for (const v of Object.values(this.bossViews)) v.update(null, 0, 0);
     this.returned.list = []; this.effects.showReturned([]);
     this.dream.clear(); this.dreamView.clear(); this.scene.clear(); this.entrances.met = null;
+    this.events.random = Math.random;
     this.game.fade(false); this.game.blackout(false); this.game.white(false);
   }
   clearShots() { this.share('clear'); }
@@ -278,9 +282,10 @@ export class Battle {
   begin() {
     const players = this.link?.players ?? 1;
     this.spec = waveSpec(this.wave, players);
+    this.game.reached(this.wave);
     if (this.grudge && this.spec.boss && this.wave >= GRUDGE_WAVE) this.nextBoss = 'gardener';
     if (this.called && this.wave === BOSS_EVERY) this.nextBoss = 'hunger';
-    this.spec.bossKind = this.spec.boss ? (this.nextBoss ??= pickBoss(this.lastBoss, Math.random, this.wave)) : null; // the same one again once its arena is there
+    this.spec.bossKind = this.spec.boss ? (this.nextBoss ??= pickBoss(this.lastBoss, this.dice('boss'), this.wave)) : null; // the same one again once its arena is there
     if (this.spec.bossKind !== (this.map.boss ?? null)) { this.phase = 'dark'; this.timer = FADE; this.share('fade', true); return; }
     if (this.spec.boss && this.grudge && !['gardener', 'hunger'].includes(this.spec.bossKind)) { // everything is there but the boss
       this.phase = 'nobody'; this.timer = NOBODY_CAME.leaves; this.told = false;
@@ -296,8 +301,8 @@ export class Battle {
       return;
     }
     this.phase = 'fight'; this.arrival = 0;
-    const theme = waveTheme(this.wave);
-    this.queue = waveEnemies(this.wave, Math.random, players, theme);
+    const theme = waveTheme(this.wave, this.dice('theme'));
+    this.queue = waveEnemies(this.wave, this.dice('enemies'), players, theme); this.rolls = this.dice('arrivals');
     if (theme) { this.spec.gap *= theme.gap ?? 1; this.spec.maxAlive = Math.max(this.spec.maxAlive, Math.min(CROWD, Math.round(this.spec.maxAlive * (theme.alive ?? 1)))); }
     this.share('title', `WAVE ${this.wave}`, theme?.name ?? '');
     this.share('sound', 'wave');
@@ -306,17 +311,18 @@ export class Battle {
   waveDone() {
     this.cleared++; this.wave++;
     this.share('sound', 'clear');
-    if (!this.grudge && Math.random() < NIGHTMARE.chance) { this.phase = 'dream'; this.dream.share('begin'); } else this.carryOn();
+    if (!this.grudge && this.dice('nightmare')() < NIGHTMARE.chance) { this.phase = 'dream'; this.dream.share('begin'); } else this.carryOn();
   }
   /** On to the next wave, or the Garden or an event first. */
   carryOn() {
     const done = this.wave - 1;
     this.calm(CALM);
     this.share('cleared', done);
+    this.events.random = this.dice('break');
     if (!this.map.boss && !this.grudge && this.events.due(done, done % GARDEN_EVERY !== 0)) this.startEvent();
   }
   /** kind: from EVENTS in events.js, or nothing for a surprise. */
-  startEvent(kind) { this.phase = 'event'; this.events.begin(kind); }
+  startEvent(kind) { this.phase = 'event'; this.events.random = this.dice('event'); this.events.begin(kind); }
   eventOver() { this.calm(CALM); }
   /** Straight into the nightmare, from the Index. */
   startNightmare(map) { this.start(1, map, 'oopsie', true); this.nextBoss = null; this.phase = 'dream'; this.dream.begin(true); }
@@ -359,7 +365,7 @@ export class Battle {
     if (this.phase === 'calm' && this.timer <= 0) this.begin();
     if (this.won && this.timer <= 0) { this.game.rematchOver(true); return; }
     if (this.phase === 'dark' && this.timer <= 0) {
-      this.share('enter', this.spec.bossKind, randomSeedName());
+      this.share('enter', this.spec.bossKind, randomSeedName(this.dice('map')));
       this.share('fade', false);
       this.calm(1);
     }
@@ -395,8 +401,8 @@ export class Battle {
   arriveOne() {
     const spot = this.pickSpot();
     if (!spot) return;
-    const kind = this.queue.shift(), burning = Math.random() < this.spec.burning; // burning or big, never both: one hit would be the end
-    const big = this.horde.add(kind, spot, this.spec, burning, !burning && Math.random() < this.spec.bigs).size > 1;
+    const kind = this.queue.shift(), burning = this.rolls() < this.spec.burning; // burning or big, never both: one hit would be the end
+    const big = this.horde.add(kind, spot, this.spec, burning, !burning && this.rolls() < this.spec.bigs).size > 1;
     if (big) this.queue.pop(); // it takes the place of two
     this.arriveAt(spot);
   }
