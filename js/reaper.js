@@ -153,7 +153,7 @@ export class Reaper extends Ordeal {
     if (!j.landed) {
       j.landed = true; this.y = j.y;
       this.api.sound('slam', this); this.api.shake(1);
-      this.api.explosion(j, 6.5 * this.size, null, { damage: 30 * this.power, quiet: true });
+      this.api.explosion(j, 6.5 * this.size, null, { damage: 30 * this.power, quiet: true, how: 'jump' });
       this.ripple(j, 18, 13, 40, 4); if (this.stage || this.mad(3)) this.ripple(j, 11, 13, 32, 3);
     }
     if (t < whole) return;
@@ -326,22 +326,22 @@ export class Reaper extends Ordeal {
     if (this.lash > 0.5 && this.lashWait <= 0 && !(this.spared > 0)) {
       const d = flat(this, player), side = Math.abs(gap(this.yaw, Math.atan2(player.x - this.x, player.z - this.z))), low = this.high < 0.5;
       const inside = low ? player.y < this.y + SCYTHE.low && player.y > this.y - 1.5 : player.y + player.height > this.y + SCYTHE.high && player.y < this.y + 7 * this.size;
-      if (d < SCYTHE.reach * Math.max(0.75, this.size) && side < SCYTHE.wide && inside) { this.lashWait = 0.45; this.api.hurt(26 * this.power, this, { shove: 13 }); }
+      if (d < SCYTHE.reach * Math.max(0.75, this.size) && side < SCYTHE.wide && inside) { this.lashWait = 0.45; this.api.hurt(26 * this.power, this, { shove: 13, how: 'scythe' }); }
     }
     if (this.bladeWait <= 0 && !(this.spared > 0)) for (const b of this.blades) {
       if (apart(player, b) > THROW.r) continue;
-      this.bladeWait = 0.4; this.api.hurt(24 * this.power, b, { shove: 8 }); break;
+      this.bladeWait = 0.4; this.api.hurt(24 * this.power, b, { shove: 8, how: 'thrown' }); break;
     }
     if (this.gunWait <= 0) for (const b of this.beams) {
       if (b.on < 1.5) continue;
       const t = clamp((player.x - b.x) * b.dx + (player.y + 0.9 - b.y) * b.dy + (player.z - b.z) * b.dz, 0, b.length);
       if (apart(player, { x: b.x + b.dx * t, y: b.y + b.dy * t, z: b.z + b.dz * t }) > FINGER.width) continue;
-      this.gunWait = 0.25; this.api.hurt(21 * this.power, b, {}); break;
+      this.gunWait = 0.25; this.api.hurt(21 * this.power, b, { how: 'finger' }); break;
     }
     if (this.lineWait <= 0) for (const l of this.lines) {
       const at = l.x > 0.5 ? player.x : player.z, across = l.x > 0.5 ? player.z : player.x;
       if (Math.abs(at - l.at) > LINE.thick || Math.abs(across - l.gap) < LINE.gap / 2 || player.y > LINE.tall) continue;
-      this.lineWait = 0.7; this.api.hurt(34 * this.power, l.x > 0.5 ? { x: l.at - l.dir, z: player.z } : { x: player.x, z: l.at - l.dir }, { shove: 4 }); break;
+      this.lineWait = 0.7; this.api.hurt(34 * this.power, l.x > 0.5 ? { x: l.at - l.dir, z: player.z } : { x: player.x, z: l.at - l.dir }, { shove: 4, how: 'deadline' }); break;
     }
   }
   bump(dt, player) {

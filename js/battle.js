@@ -89,7 +89,7 @@ export const BOSSES = {
 const NOBODY = () => ({ x: 1e5, y: 1e5, z: 1e5, vx: 0, vy: 0, vz: 0, height: 1.8, grounded: false });
 
 export class Battle {
-  /** game: { player, struck(target, damage, crit, at), defeated(kind, yours), hurt, heal, shake, play, announce, title, fade, enter, cleared(wave) } */
+  /** game: { player, struck(target, damage, crit, at, by), nuked(health): your nuclear bomb got somebody, defeated(kind, yours), hurt, heal, shake, play, announce, title, fade, enter, cleared(wave) } */
   constructor(scene, tiles, effects, game) {
     this.effects = effects; this.game = game;
     this.view = new HordeView(scene); this.bossViews = Object.fromEntries(Object.entries(BOSSES).map(([kind, b]) => [kind, new b.View(scene, tiles)]));
@@ -416,7 +416,7 @@ export class Battle {
     }
   }
   /** What an explosion looks like, and what it does to you. */
-  boom(at, radius, { damage = 0, burn = false, quiet = false } = {}) {
+  boom(at, radius, { damage = 0, burn = false, quiet = false, who, how } = {}) {
     const middle = { x: at.x, y: at.y + 0.6, z: at.z };
     this.effects.explode(middle, radius);
     this.effects.burst(middle, this.sparks, 26, 12, 1.7);
@@ -425,7 +425,7 @@ export class Battle {
     const p = this.game.player();
     const dx = p.x - middle.x, dy = p.y + 0.9 - middle.y, dz = p.z - middle.z, d = Math.hypot(dx, dy, dz);
     if (damage && d < radius && !this.link?.out) {
-      this.game.hurt(damage * (1 - 0.6 * (d / radius)), at, { burn });
+      this.game.hurt(damage * (1 - 0.6 * (d / radius)), at, { burn, who, how });
       const push = 13 * (1 - 0.5 * (d / radius)) / (d || 1);
       pushPlayer(p, dx * push, Math.abs(dy) * push + 4, dz * push);
     }
@@ -437,7 +437,7 @@ export class Battle {
     e.alive = false;
     this.share('fell', e.id, e.kind, e.lava, this.horde.centre(e), sunk ? null : this.link?.hand ?? this.link?.me);
     if (e.bursts && !sunk && !this.fallout.fires.length) this.horde.ember(e);
-    if (e.kind === 'explody' && !sunk) this.explosion(e.body, BLAST, e, { damage: e.damage, burn: e.lava });
+    if (e.kind === 'explody' && !sunk) this.explosion(e.body, BLAST, e, { damage: e.damage, burn: e.lava, who: 'explody', how: 'blast' });
   }
 
   // ---------- What the guns need (the practice daisies offer the same) ----------

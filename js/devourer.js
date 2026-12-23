@@ -254,7 +254,7 @@ export class Devourer {
   }
   crush(player, from) {
     this.touchWait = 0.9;
-    this.api.hurt(TOUCH.head * this.power, from, { shove: 9 });
+    this.api.hurt(TOUCH.head * this.power, from, { shove: 9, how: 'charge' });
     player.vy = Math.max(player.vy, 15); player.flight = null;
     Object.assign(player, { grounded: false, jumped: true, support: null });
   }
@@ -313,7 +313,7 @@ export class Devourer {
     if (far(w, player) >= bite || this.touchWait > 0) return;
     this.touchWait = 1.4; this.fed = true; // chewed, then spat back out over the arena
     this.api.sound('chomp');
-    this.api.hurt(42 * this.power, w, {});
+    this.api.hurt(42 * this.power, w, { how: 'bite' });
     const back = unit(footing.x * 0.8 - player.x, 0, footing.z * 0.8 - player.z);
     Object.assign(player, { vx: back.x * 19, vy: 15, vz: back.z * 19, grounded: false, jumped: true, support: null });
     this.swallow();
@@ -448,7 +448,7 @@ export class Devourer {
       const slab = slabAt(this.map, b.to);
       if (b.to.y <= this.acid) this.api.splash(b.to);
       else {
-        this.api.explosion(b.to, 3.2, null, { damage: 15 * this.power });
+        this.api.explosion(b.to, 3.2, null, { damage: 15 * this.power, how: 'blob' });
         if (Math.abs(this.nav.ground(b.to.x, b.to.z, b.to.y + 0.3) - b.to.y) < 0.1) this.puddles.push({ ...b.to, r: 2.6, life: 6, slab });
       }
     }
@@ -464,7 +464,7 @@ export class Devourer {
     for (const p of this.puddles) {
       if (this.stingWait > 0 || !player.grounded || flat(p, player) > p.r || Math.abs(player.y - p.y) > 0.6) continue;
       this.stingWait = 0.5;
-      this.api.hurt(8 * this.power, p, {});
+      this.api.hurt(8 * this.power, p, { how: 'puddle' });
     }
   }
   stepBolts(dt) {
@@ -480,7 +480,7 @@ export class Devourer {
     for (const b of this.bolts) {
       if (flat(b, player) < 0.4 + BOLT_RADIUS && b.y > player.y - BOLT_RADIUS && b.y < player.y + player.height + BOLT_RADIUS) {
         b.life = 0; this.api.spent?.(b);
-        this.api.hurt(12 * this.power, { x: b.x - b.vx, z: b.z - b.vz }, {});
+        this.api.hurt(12 * this.power, { x: b.x - b.vx, z: b.z - b.vz }, { how: 'bolt' });
       }
     }
     this.bolts = this.bolts.filter((b) => b.life > 0);
@@ -494,7 +494,7 @@ export class Devourer {
       if (!part) continue;
       this.touchWait = 0.8;
       const away = unit(c.x - part.x, 0, c.z - part.z);
-      this.api.hurt((head ? TOUCH.head : TOUCH.body) * this.power, { x: player.x - away.x, z: player.z - away.z }, { shove: 20 });
+      this.api.hurt((head ? TOUCH.head : TOUCH.body) * this.power, { x: player.x - away.x, z: player.z - away.z }, { shove: 20, how: 'touch' });
       return;
     }
   }

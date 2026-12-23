@@ -13,7 +13,8 @@ export class Fallout {
     const { battle } = this, { link, queue } = battle;
     if (link?.guest) { link.scorch(at); return; } // only the host knows every enemy
     this.fires.push({ x: at.x, y: at.y, z: at.z, age: 0, by: link?.hand ?? link?.me, count: queue.length, boss: false });
-    battle.kills += queue.length; battle.queue = [];
+    battle.kills += queue.length; if (this.yours(link?.hand ?? link?.me)) for (let i = 0; i < queue.length; i++) battle.game.nuked?.(0);
+    battle.queue = [];
   }
   step(dt) {
     const { battle } = this, { horde } = battle;
@@ -27,7 +28,7 @@ export class Fallout {
         const { x, y, z } = battle.centre(heart);
         battle.share('bits', { x, y, z }, ASH, 60, 24, 4);
         battle.share('announce', 'DIRECT HIT!');
-        this.credit(f.by, () => battle.game.struck(heart, battle.boss.maxHealth * weapon.nuke.nuke.boss, true, { x, y, z }));
+        this.credit(f.by, () => battle.game.struck(heart, battle.boss.maxHealth * weapon.nuke.nuke.boss, true, { x, y, z }, false, this.yours(f.by) ? 'nuke' : null));
       } else if (over && f.count && !f.boss) battle.share('announce', `${f.count} VAPORIZED`);
       if (over) f.done = true;
     }
@@ -35,8 +36,11 @@ export class Fallout {
   }
   ash(e, by) {
     this.battle.share('bits', this.battle.horde.centre(e), ASH, 18, 16, 2.2);
+    if (this.yours(by)) this.battle.game.nuked?.(Math.max(0, e.health));
     this.credit(by, () => { e.health = 0; this.battle.kill(e); });
   }
+  /** Is this player the one at this computer? */
+  yours(by) { return by === this.battle.link?.me; }
   /** Counts what happens in here for whoever threw it. */
   credit(by, work) {
     const { link } = this.battle, hand = link?.hand;

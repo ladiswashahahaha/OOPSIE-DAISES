@@ -375,15 +375,15 @@ export class Grudge extends Ordeal {
     if (this.lash > 0.5 && this.lashWait <= 0) {
       const d = flat(this, player), off = Math.abs(gap(this.yaw, Math.atan2(player.x - this.x, player.z - this.z)));
       const caught = this.high > 0.5 ? d < 13 * this.size && off * d < SWING.slam && off < 1.5 && player.y < this.y + 8 : d < SWING.reach * this.size && off < SWING.wide && player.y < this.y + SWING.low && player.y > this.y - 1.5;
-      if (caught) { this.lashWait = 0.45; this.api.hurt((this.high > 0.5 ? 32 : 27) * this.power, this, { shove: 14 }); }
+      if (caught) { this.lashWait = 0.45; this.api.hurt((this.high > 0.5 ? 32 : 27) * this.power, this, { shove: 14, how: 'swing' }); }
     }
     if (this.jet.on > 0.8 && this.wetWait <= 0) {
       const from = this.spout(), j = this.jet, dx = j.x - from.x, dy = j.y - from.y, dz = j.z - from.z, k = clamp(((player.x - from.x) * dx + (player.y + 0.9 - from.y) * dy + (player.z - from.z) * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1);
-      if (apart(player, { x: from.x + dx * k, y: from.y + dy * k, z: from.z + dz * k }) < HOSE.r) { this.wetWait = 0.3; this.api.hurt(11 * this.power, from, { shove: 3 }); }
+      if (apart(player, { x: from.x + dx * k, y: from.y + dy * k, z: from.z + dz * k }) < HOSE.r) { this.wetWait = 0.3; this.api.hurt(11 * this.power, from, { shove: 3, how: 'hose' }); }
     }
-    if (this.hatWait <= 0) for (const h of this.hats) if (apart(player, h) < HAT.r) { this.hatWait = 0.4; this.api.hurt(25 * this.power, h, { shove: 8 }); break; }
-    if (this.hatWait <= 0) for (const l of this.looks) if (l.on > 1.8 && l.on < 3 && apart(player, { x: l.x, y: l.y + 1.3, z: l.z }) < PEEK.r) { this.hatWait = 0.4; this.api.hurt(28 * this.power, l, { shove: 12 }); break; }
-    if (this.playsBall() && !this.ball.back && this.ballWait <= 0 && apart(player, this.ball) < BALL.r) { this.ballWait = 0.8; this.api.hurt(34 * this.power, this.ball, { shove: 14 }); }
+    if (this.hatWait <= 0) for (const h of this.hats) if (apart(player, h) < HAT.r) { this.hatWait = 0.4; this.api.hurt(25 * this.power, h, { shove: 8, how: 'hat' }); break; }
+    if (this.hatWait <= 0) for (const l of this.looks) if (l.on > 1.8 && l.on < 3 && apart(player, { x: l.x, y: l.y + 1.3, z: l.z }) < PEEK.r) { this.hatWait = 0.4; this.api.hurt(28 * this.power, l, { shove: 12, how: 'eyes' }); break; }
+    if (this.playsBall() && !this.ball.back && this.ballWait <= 0 && apart(player, this.ball) < BALL.r) { this.ballWait = 0.8; this.api.hurt(34 * this.power, this.ball, { shove: 14, how: 'ball' }); }
   }
   bump(dt, player) {
     if (!this.alive || this.resting || this.hidden || this.size < 0.5 || (this.riding && this.spared > 0)) return;

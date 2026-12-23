@@ -235,13 +235,13 @@ export class Overseer extends Boss {
     const g = this.gaze;
     if (g?.live) {
       const l = this.facing, along = clamp((player.x - this.x) * l.x + (player.y + 0.9 - this.y) * l.y + (player.z - this.z) * l.z, 0, g.length ?? 0);
-      if (apart(player, { x: this.x + l.x * along, y: this.y + l.y * along, z: this.z + l.z * along }) < GAZE.width + 0.35) { this.burnWait = 0.3; this.api.hurt(10 * this.power, this, { burn: true }); }
+      if (apart(player, { x: this.x + l.x * along, y: this.y + l.y * along, z: this.z + l.z * along }) < GAZE.width + 0.35) { this.burnWait = 0.3; this.api.hurt(10 * this.power, this, { burn: true, how: 'gaze' }); }
     }
     for (const s of this.spokes) {
       if (!s.live) continue;
       const d = Math.hypot(player.x, player.z), off = Math.abs(gap(Math.atan2(player.x, player.z), s.angle)) * d, y = s.high > 0.5 ? SPOKE.high : SPOKE.low;
       if (d > (s.length ?? 0) || d < 2 || off > 0.7 || player.y > y + 0.25 || player.y + player.height < y - 0.25) continue;
-      this.burnWait = 0.6; this.api.hurt(14 * this.power, { x: player.x - Math.cos(s.angle) * this.way, z: player.z + Math.sin(s.angle) * this.way }, { shove: 6 });
+      this.burnWait = 0.6; this.api.hurt(14 * this.power, { x: player.x - Math.cos(s.angle) * this.way, z: player.z + Math.sin(s.angle) * this.way }, { shove: 6, how: 'beam' });
       return;
     }
   }
