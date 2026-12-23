@@ -132,6 +132,12 @@ export const outside = () => painted(180, 66, (g) => {
 });
 
 export class Garage {
+  /** How much of the light is on, from 0 to 1. */
+  dim(k) {
+    this.lamps ??= this.scene.children.filter((o) => o.isLight && o !== this.weld).map((o) => [o, o.intensity]);
+    for (const [light, full] of this.lamps) light.intensity = full * k;
+    this.room.material.userData.pulse.value = k * k; this.sky.material.color.set('#d8c8d8').multiplyScalar(k * k);
+  }
   /** play: makes a sound by name. */
   constructor(tiles, gunSheet, play) {
     this.play = play;
@@ -144,7 +150,7 @@ export class Garage {
     scene.add(new THREE.HemisphereLight('#b9a8ff', '#ff8a50', 1.5), key, rim, leaves, this.weld);
     scene.add(tiled(tiles, 'plates', 13, 0.2, 9, 0, -0.1, 0), tiled(tiles, 'panel', 13, 1.1, 0.3, 0, 0.45, -4), tiled(tiles, 'brick', 2.2, 5, 0.3, -5.7, 2.4, -4), tiled(tiles, 'brick', 2.2, 5, 0.3, 5.7, 2.4, -4));
     const sky = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 3.5), new THREE.MeshBasicMaterial({ map: outside(), color: '#d8c8d8' }));
-    sky.position.set(0, 2.65, -4.02); scene.add(sky);
+    sky.position.set(0, 2.65, -4.02); scene.add(sky); this.sky = sky;
     this.room = scenery(); scene.add(this.room.root);
     this.arms = [-1, 1].map((side) => { const a = robotArm(); a.root.position.set(side * 1.45, 0, -0.75); scene.add(a.root); return { ...a, side, tip: new THREE.Vector3() }; });
     // Your character

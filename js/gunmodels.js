@@ -29,6 +29,7 @@ const PARTS = {
   melon: (x, y) => (y >= 13 && within(x, y, 37.5, 18.5, 8, 7) ? 'mag' : null),
   gnome: box('mag', 32, 43, 14),
   pigeon: box('mag', 32, 43, 14),
+  wateringcan: () => null,
   jack: (x, y) => (x >= 34 ? 'glove' : null),
   scythe: () => null, fist: () => null, thunder: () => null, patty: () => null, chomper: () => null, beanstalk: () => null,
 };
@@ -48,7 +49,7 @@ function carve(sheet, { id, from, tint, row, thick: maxHalf }) {
     while (r < maxHalf + 1 && filled(x - r, y) && filled(x + r, y) && filled(x, y - r) && filled(x, y + r)) r++;
     half[y * w + x] = Math.min(maxHalf, 0.6 + r * 0.7);
   }
-  const find = PARTS[from ?? id] ?? charging, partAt = (x, y) => find(x, y) ?? 'body', pieces = {};
+  const find = PARTS[id] ?? PARTS[from] ?? charging, partAt = (x, y) => find(x, y) ?? 'body', pieces = {};
   // Neighbours in another part count as empty, so each part is closed on every side.
   const depth = (x, y, part) => (x < 0 || y < 0 || x >= w || y >= ROW || partAt(x, y) !== part ? 0 : half[y * w + x]);
   const colour = new THREE.Color();

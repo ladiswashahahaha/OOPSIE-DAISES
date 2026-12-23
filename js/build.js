@@ -6,10 +6,11 @@ import { topAt } from './world.js';
 const TILE = 2.5;       // size of a floor or wall tile
 const CELL = 1.25;      // surfaces are cut this small, so light can vary across them
 const AMBER = [1.5, 0.62, 0.16], LAVA = [1.9, 0.5, 0.1], BLUE = [0.15, 0.7, 1.5];
-const HOT = [1.5, 0.34, 0.05], ASH = [0.16, 0.16, 0.2], BELOW = { acid: [0.34, 1.1, 0.1], tar: [0.8, 0.46, 0.12], storm: [0.6, 0.26, 1.25], bath: [0.3, 0.95, 0.85], belly: [0.5, 1, 0.12], mist: [0.14, 0.5, 0.8], void: ASH }; // what the sea below throws up at undersides
+const HOT = [1.5, 0.34, 0.05], ASH = [0.16, 0.16, 0.2], BELOW = { acid: [0.34, 1.1, 0.1], tar: [0.8, 0.46, 0.12], storm: [0.6, 0.26, 1.25], bath: [0.3, 0.95, 0.85], belly: [0.5, 1, 0.12], mist: [0.14, 0.5, 0.8], pond: [0.12, 0.5, 0.3], void: ASH }; // what the sea below throws up at undersides
 const TINT = { // a little colour per kind of thing, so shapes read from far away
   floor: [1, 0.98, 1], wall: [0.98, 0.9, 0.92], slab: [1.05, 1, 1.02], column: [1.22, 1.12, 1.06], spire: [0.8, 0.7, 0.8], turret: [0.8, 0.7, 0.8],
   toe: [1.75, 1.12, 0.92], nail: [1.75, 1.6, 1.2], flesh: [1.7, 0.5, 0.58], bone: [1.7, 1.58, 1.35], // the Toelicker's bath, and its insides
+  soil: [0.86, 0.72, 0.6], pot: [1.75, 0.82, 0.5], plank: [1.2, 0.95, 0.72], // the gardener's own garden
   low: [1.1, 1.02, 1], stairs: [1.16, 1.08, 1.05], ramp: [1.05, 1, 1.05], rock: [0.95, 0.72, 0.7], trim: [1.42, 1.3, 1.22],
 };
 const KIND = { steel: 'wall', brick: 'wall', plate: 'slab' }; // the boss arena's names
@@ -128,7 +129,7 @@ export function buildSurfaces(map) {
   // ---------- Flat tops, and slopes ----------
   const floorAt = (x, y, z) => { const s = around.inside(x, y - 0.1, z); return !!s && s.kind !== 'rock'; };
   function topTile(s, kind, x, y, z) {
-    if (kind !== 'floor') return { wall: 'concrete', slab: 'rivets', spire: 'concrete', turret: 'concrete', column: 'concrete', low: 'concrete', lava: 'lava', rock: 'rock', crate: 'crate', pylon: 'rivets', ramp: 'striped', flesh: 'rock' }[kind] ?? 'concrete';
+    if (kind !== 'floor') return { wall: 'concrete', slab: 'rivets', spire: 'concrete', turret: 'concrete', column: 'concrete', low: 'concrete', lava: 'lava', soil: 'dirt', pot: 'dirt', plank: 'crate', rock: 'rock', crate: 'crate', pylon: 'rivets', ramp: 'striped', flesh: 'rock' }[kind] ?? 'concrete';
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !floorAt(x + dx * 1.9, y, z + dz * 1.9))) return 'concrete'; // a border all round
     const cell = map.cells.reduce((best, c) => (!best || Math.hypot(c.x - x, c.z - z) < Math.hypot(best.x - x, best.z - z) ? c : best), null);
     if (cell && (Math.abs(x - cell.x) < TILE || Math.abs(z - cell.z) < TILE)) return 'rivets'; // paths that lead to the landmark
@@ -170,6 +171,9 @@ export function buildSurfaces(map) {
     if (kind === 'slab') return 'panel';
     if (['column', 'toe', 'nail', 'bone'].includes(kind)) return 'concrete';
     if (kind === 'flesh') return 'rock';
+    if (kind === 'soil') return r === rows - 1 ? 'grass' : 'dirt';
+    if (kind === 'pot') return 'concrete';
+    if (kind === 'plank') return 'crate';
     if (kind === 'low') return 'brick';
     if (kind === 'spire' || kind === 'turret') return cols > 1 ? 'plates' : 'panel';
     if (rows >= 2 && r === rows - 1) return 'panel';

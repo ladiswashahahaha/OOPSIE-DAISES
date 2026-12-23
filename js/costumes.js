@@ -199,6 +199,12 @@ const HATS = {
     const x = Math.sin(4.6) * 0.29, z = Math.cos(4.6) * 0.29;
     s.loft([[0.015, 0.17, 0.17, x, z], [0.025, 0.17, 0.17, x, z]], plain('#ffe0a0', { section: smooth, glow: 0.3 }));
   } },
+  gardener: { draw(s) { // with his sunglasses still on it
+    const straw = { cell: 'cloth', tint: '#e6c15c', section: smooth };
+    s.loft([[-0.005, 0.7, 0.66], [0.018, 0.64, 0.6], [0.03, 0.36, 0.34]], straw); s.loft([[0.02, 0.34, 0.32], [0.12, 0.31, 0.29], [0.165, 0.2, 0.18]], straw); s.loft([[0.028, 0.352, 0.332], [0.07, 0.344, 0.324]], cloth('#2f8fd0', { section: smooth }));
+    for (const x of [0.07, -0.07]) s.slab([[-0.052, 0.03], [0.052, 0.03], [0.045, -0.022], [0, -0.036], [-0.045, -0.022]], 0.018, { cell: 'plain', tint: DARK, at: [x, 0.09, 0.168], turn: [-0.15, x * 3, 0] }); s.box([0.036, 0.013, 0.014], { cell: 'plain', tint: DARK, at: [0, 0.1, 0.178] });
+    s.loft([[0.16, 0.018, 0.018], [0.25, 0.013, 0.013]], { cell: 'sinew', tint: DEEP }); for (const side of [1, -1]) s.slab(LEAFSHAPE(0.055, 0.11), 0.012, { cell: 'cloth', tint: side > 0 ? LEAF : '#86dd36', at: [0, 0.24, 0], turn: [0.2, 0, -side], peak: 0.006 });
+  } },
   halo: { spin: 0.5, draw(s) {
     s.spin([0, 0.3, -0.02]);
     ring(14, (a, i) => { // two pieces are missing, and one has slipped

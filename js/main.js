@@ -43,6 +43,8 @@ import { Gadgets } from './gadgets.js';
 import { GadgetView } from './gadgetview.js';
 import { Outfit, Bolts, dressHands } from './parts.js';
 import { Garden } from './garden.js';
+import { Snap } from './snap.js';
+import { Overgrowth } from './overgrowth.js';
 import { Opening } from './opening.js';
 import { play, prepareSounds, wakeAudio, setVolume, setMusic, setMusicVolume } from './audio.js';
 import { cueFor, prepareMusic } from './music.js';
@@ -101,12 +103,13 @@ const art = await loadArt().catch((error) => {
   throw error;
 });
 const backdrop = createBackdrop(scene, art.tiles);
-const effects = new Effects(scene);
+const effects = new Effects(scene), overgrowth = new Overgrowth(scene);
 const targets = new Targets(scene, TARGET_COUNT);
 const battle = new Battle(scene, art.tiles, effects, {
   player: () => player,
   hurt: hurtPlayer,
   heal() { health = Math.max(health, build.stats.maxHealth); burning = 0; },
+  drink(amount) { if (!helpless() && health > 0) health = Math.max(health, Math.min(build.stats.maxHealth, health + amount)); },
   cleared(wave) { waveCleared(wave); if (status === 'down' || status === 'out') getUp(REVIVE.wakeWith, status === 'out'); if (status === 'late') return; if (wave % GARDEN_EVERY === 0) gardenWait = (wave % BOSS_EVERY ? 1.1 : 2.8); }, // time to see the last one fall
   shake(amount) { shake = Math.max(shake, amount); },
   play: (name, at) => play(name, at && at !== player ? Math.min(1, 14 / (6 + Math.hypot(at.x - player.x, at.z - player.z))) : 1),
@@ -116,6 +119,10 @@ const battle = new Battle(scene, art.tiles, effects, {
   fade(on) { $('fade').classList.remove('slow'); $('fade').classList.toggle('on', on); },
   defeated,
   enter(next) { enterMap(next); placePlayer(); burning = 0; battle.arrive(next); },
+  // The gardener, when you won't leave him alone.
+  temper(level) { if (garden.inside && garden.mood() !== 'gone') garden.gardener.mind(level); },
+  twist: () => snap.twist(),
+  snapped(yours) { if (status === 'late') return; garden.held = true; garden.gardener.hush(); snap.start(yours); },
   // The rest is for the nightmare (see nightmare.js).
   blackout(on) { $('fade').classList.add('slow'); $('fade').classList.toggle('blackout', on); },
   white(on) { $('white').classList.toggle('on', on); },
@@ -212,7 +219,10 @@ const arsenal = new Arsenal({
 });
 const arsenalView = new ArsenalView(scene), nukeView = new NukeView(scene), loaded = []; // loaded: the weapons that were last filled up
 const wardrobe = [new Outfit(figure), new Outfit(portrait.figure), new Bolts(viewModel.guns)], dressArms = dressHands(viewModel.arms);
-const garden = new Garden({ tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => lockMouse(), picked: () => coop.dress(), company: () => ({ style: closet.style, own: ownColour(), you: coop.running ? coop.you.id : 0, mates: coop.running ? crew.inGarden(coop.members, garden.been) : [] }), $ });
+/** Too far. Everything stops, he looks at you, and then he isn't there any more. */
+const snap = new Snap($, { play: (name) => play(name), done() { garden.settle(); garden.held = false; } });
+const garden = new Garden({ mood: () => (battle.grudge ? 'gone' : battle.made ? 'sorry' : battle.touchy ? 'touchy' : 'fine'), poked: () => battle.poke(),
+   tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => lockMouse(), picked: () => coop.dress(), company: () => ({ style: closet.style, own: ownColour(), you: coop.running ? coop.you.id : 0, mates: coop.running ? crew.inGarden(coop.members, garden.been) : [] }), $ });
 const opening = new Opening(art.tiles, art.guns, play, (on) => battle.game.fade(on));
 /** Puts everything in `build` to work. Call it whenever the build changes. */
 function applyBuild() {
@@ -273,7 +283,7 @@ const coop = new Coop({
   look: () => ({ levels: build.levels, loadout: build.loadout, style: closet.style }),
   start(m) { if (m.versus) startVersus(m.versus); else startWaves(m.wave, false, m); },
   matchOver,
-  over(wave, kills, won) { if (typeof won === 'boolean') rematchEnd(won); else leaveRun(`You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed together. ${coop.role === 'host' ? 'Press Start for another go.' : 'The host can start another go.'}`); },
+  over(wave, kills, won) { if (typeof won === 'boolean') rematchEnd(won); else stared(), leaveRun(`You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed together. ${coop.role === 'host' ? 'Press Start for another go.' : 'The host can start another go.'}`); },
   left(text, ran) { if (ran) leaveRun(mode === 'versus' ? 'The match is over' : 'The run is over', text); },
   changed() { lobby?.fill(); versusPlate?.fill(); showMenuButtons(); applyStyle(); },
   dressed: (m) => crew.dress(m),
@@ -542,7 +552,7 @@ function startWaves(wave, nightmare = false, invite = null, boss = null) {
   battle.stop(); versus.stop();
   crew.clear();
   status = invite && !playing ? 'late' : 'up'; revive = bleed = 0;
-  if (invite) { battle.join(map, wave, invite.start); if (invite.event) battle.events.join(invite.event); if (invite.dream) battle.dream.join(invite.dream); }
+  if (invite) { battle.join(map, wave, invite.start, invite); if (invite.event) battle.events.join(invite.event); if (invite.dream) battle.dream.join(invite.dream); }
   else {
     if (coop.role === 'host') coop.begin();
     if (nightmare) battle.startNightmare(map); else battle.start(wave, map, boss);
@@ -595,11 +605,14 @@ const begin = {
   oopsie: () => startWaves(1, true),
   practice() { if (coop.running) return; popped = oopsies = 0; loadMap(map.boss ? randomSeedName() : map.seed); started = true; },
 };
+/** The gardener got you: only his eyes, for a long time. The menu is behind them when he lets you go. */
+function stared() { if (map.boss === 'gardener') snap.lose(); }
 /** The run is over: hand the mouse back and show how it went. */
 function endRun() {
   const { wave, kills, startWave } = battle;
   const full = startWave === 1, old = best;
   if (full && wave > best) { best = wave; showBest(); try { localStorage.setItem('oopsie-best-wave', best); } catch { /* fine */ } }
+  stared();
   leaveRun(`You reached wave ${wave}`, `${kills} ${kills === 1 ? 'enemy' : 'enemies'} destroyed. ${!full ? 'Runs that start at the boss don\'t count for your best.' : wave > old ? 'New best!' : `Your best is wave ${old}.`}`);
 }
 function rematchEnd(won) { leaveRun(won ? `${coop.role ? 'Together you' : 'You'} beat The Oopsie` : 'The Oopsie won', won ? 'It gets to rest now. Until you wake it up again.' : 'It says you can try again whenever you like.'); }
@@ -963,6 +976,7 @@ function shootBullets(g, power) {
     const shove = (g.shove * sum.shots) / (target.weight ?? 1);
     if (target.body) nudge(target, aim.x * shove, 0, aim.z * shove);
     hurtTarget(target, gadgets.shot(g, target, sum.damage, sum.crit, sum.at), sum.crit, sum.at);
+    if (g.drink && !target.look) battle.game.drink(g.drink * sum.shots);
     if (g.burn && !target.look && target.alive !== false) gadgets.ignite(target, g.burn, sum.at);
   }
 }
@@ -1308,7 +1322,7 @@ const back = new THREE.Vector3(), sighted = new THREE.Vector3();
 let fallen = null; // where the body lies, once you're knocked out: on the ground, or afloat on whatever is below
 /** Knocked out: step back out of your own eyes and watch yourself drop. */
 function watchFall(dt) {
-  if (battle.scene.figure) { figure.root.visible = true; figure.update(player, { yaw, pitch: 0, gun }, dt, time); return; }
+  if (battle.scene.figure) { const sit = +!!battle.scene.script.sit; figure.root.visible = true; figure.update(player, { yaw, pitch: 0, gun, sit, armed: 1 - sit }, dt, time); return; }
   sinceOut = status === 'out' ? sinceOut + dt : 0;
   const lying = versus.on && (sinceOut < 1.5 || !versus.playing) ? null : watched();
   if (status === 'out' && !(versus.on && !lying)) { const m = lying; if (m) crew.watch(m, yaw, pitch, camera); figure.root.visible = !m; backdrop.sky.position.copy(camera.position); if (m) return; }
@@ -1440,18 +1454,18 @@ function showBattle() {
   const { scene: act } = battle;
   show('scene', act.holds, (v) => $('hud').classList.toggle('scene', v));
   show('scenename', act.name ? `${act.name.big}|${act.name.small}` : '', (v) => { $('scenename').hidden = !v; if (v) [$('scenename').firstElementChild.textContent, $('scenename').lastElementChild.textContent] = v.split('|'); });
-  show('sceneline', act.room ? opening.line : '', (v) => { $('sceneline').textContent = v; });
+  show('sceneline', act.room ? opening.line : act.holds ? battle.boss?.saying ?? '' : '', (v) => { $('sceneline').textContent = v; });
   show('join', peeking(), (v) => { $('join').hidden = !v; });
   show('skip', act.skippable && !peeking() ? ['jump', 'punch'].filter((id) => controls.binds[id].some(Boolean)).map((id) => controls.keyFor(id))[0] ?? '' : '', (v) => { $('skip').hidden = !v; $('skip').firstElementChild.textContent = v; });
   show('dream', asleep, (v) => $('hud').classList.toggle('dream', v));
-  show('saying', dream.voice.text || (battle.events.lineLeft > 0 ? battle.events.line : ''), (v) => { $('subtitle').textContent = v; });
+  show('saying', dream.voice.text || battle.boss?.saying || (battle.events.lineLeft > 0 ? battle.events.line : ''), (v) => { $('subtitle').textContent = v; });
   show('shouting', /[A-Z]{3}/.test(dream.voice.text), (v) => $('subtitle').classList.toggle('loud', v));
   const near = battle.events.near, key = controls.binds.punch.some(Boolean) ? controls.keyFor('punch') : 'Punch';
   const doing = dream.near ? 'Touch it' : near ? { bell: 'Ring the bell and start the wave', pull: 'Punch it', take: 'Take it', gun: `Buy it for ${near.id && weapon[near.id].price} max health` }[near.what] : '';
   show('prompt', doing && `${key}|${doing}`, (v) => { $('prompt').hidden = !v; if (v) [$('prompt').firstElementChild.textContent, $('prompt').lastElementChild.textContent] = v.split('|'); });
   show('left', battle.phase === 'fight' ? `${battle.left} left` : battle.phase === 'calm' ? 'Get ready' : battle.phase === 'event' ? 'Between waves' : battle.left && battle.phase === 'boss' ? `${battle.left} left` : '', (v) => { $('left').textContent = v; });
   const { boss } = battle;
-  show('boss', !!boss && boss.state !== 'gone' && (boss.state !== 'intro' || boss.clock > 5.8), (v) => { $('boss').hidden = !v; });
+  show('boss', !!boss && !boss.resting && boss.state !== 'gone' && (boss.state !== 'intro' || boss.clock > 5.8), (v) => { $('boss').hidden = !v; });
   show('bosskind', boss ? map.boss : null, (v) => { if (v) { $('bossname').textContent = BOSSES[v].name; $('bossline').textContent = BOSSES[v].line; } $('boss').dataset.kind = v; });
   if (boss) show('bosshealth', boss.health / boss.maxHealth, (v) => { $('bosshealth').style.transform = $('bosslost').style.transform = `scaleX(${v})`; });
   showEvent(near);
@@ -1519,7 +1533,8 @@ function point(last) {
 
 /** Tells the band what is going on. */
 function conduct() {
-  tune = cueFor({ garden: gardening || (!!battle.scene.room && (playing || coop.running)), menu: !playing && !started, paused: !playing && !coop.running, waves: mode !== 'practice', wave: versus.on ? 1 + versus.round : battle.wave, phase: versus.on ? versus.phase : battle.events.racing ? 'fight' : battle.phase, hush: battle.dream.hush, arena: map.boss, boss: battle.boss, alive: versus.on ? (versus.wilting ? 9 : 1) : battle.list.length, out: mode !== 'practice' && helpless() && status !== 'garden' }, tune);
+  const { boss } = battle, met = battle.map?.boss === 'gardener' && boss && (boss.state !== 'intro' || boss.clock > 5.8);
+  tune = cueFor({ silence: snap.on || (battle.grudge && !met), garden: gardening || (boss?.state === 'sunset' && boss.clock > 2) || (map.boss === 'gardener' && battle.made) || (map.boss === 'gardener' && !!boss && !boss.alive && boss.sits) || (!!battle.scene.room && (playing || coop.running)), menu: !playing && !started, paused: !playing && !coop.running, waves: mode !== 'practice', wave: versus.on ? 1 + versus.round : battle.wave, phase: versus.on ? versus.phase : battle.events.racing ? 'fight' : battle.phase, hush: battle.dream.hush, arena: map.boss, boss: battle.boss, alive: versus.on ? (versus.wilting ? 9 : 1) : battle.list.length, out: mode !== 'practice' && helpless() && status !== 'garden' }, tune);
   setMusic(tune);
 }
 function advance(dt) {
@@ -1533,6 +1548,7 @@ function advance(dt) {
   }
   parryFlash = running ? Math.max(0, parryFlash - dt) : 0;
   time += dt;
+  snap.step(dt);
   if (gardening) { garden.update(dt); if (!running) return; } // the fight stands still
   if (live) {
     leftover += dt;
@@ -1565,8 +1581,10 @@ function advance(dt) {
   }
   if (live || mode === 'practice') { effects.update(dt); nukeView.update(dt); } // a paused run stands still
   if (arena.update(time)) backdrop.sun.shadow.needsUpdate = true;
-  const gloom = mode === 'waves' && battle.map === map ? battle.boss?.gloom ?? (map.boss === 'reaper' ? 0.25 : 0) : 0;
+  const gloom = mode === 'waves' && battle.map === map ? battle.boss?.gloom ?? (map.boss === 'reaper' ? 0.25 : battle.grudge && !map.dream ? 0.34 + 0.16 * battle.wild.grown : 0) : 0; // and it stays rather dark until you have settled it with the gardener
   dusk += (gloom - dusk) * (1 - Math.exp(-dt * 9)); backdrop.setGloom(Math.abs(gloom - dusk) < 0.002 ? (dusk = gloom) : dusk);
+  const { evening = 0, warmth = 0 } = (battle.map === map && battle.boss) || (map.boss === 'gardener' && battle.made ? { evening: 0.35, warmth: 0.8 } : {}); backdrop.setEvening(warmth, evening);
+  const { grown, flowers } = mode === 'waves' && battle.map === map ? battle.wild : { grown: 0, flowers: 0 }; overgrowth.update(map, { grown, flowers }); arena.tint(grown * (1 - flowers * 0.45));
   backdrop.update(time, camera.position);
 }
 /** Draws a little scene onto a canvas in the menu, with the same pixels as the game. data-w and data-h: its size. */
@@ -1638,7 +1656,7 @@ window.oopsie = {
   hold(...codes) { keys.clear(); codes.forEach((c) => keys.add(c)); },
   trigger(on) { firing = firePressed = on; },
   swapGun, reload, aiming, settings, press, release, defeated, progress, tabs,
-  get build() { return build; }, gadgets, arsenal, garden, opening, gadgetView, openGarden, closeGarden, applyBuild, coop, crew, lobby, closet, wardrobeTab, versus, versusPlate, get status() { return status; },
+  get build() { return build; }, gadgets, arsenal, garden, snap, opening, gadgetView, openGarden, closeGarden, applyBuild, coop, crew, lobby, closet, wardrobeTab, versus, versusPlate, get status() { return status; },
   knuckles, get tune() { return tune; }, get dream() { return battle.dream; },
   setAmmo(v) { ammo[gun] = v; },
   event(kind) { battle.startEvent(kind); }, // starts one from events.js right away

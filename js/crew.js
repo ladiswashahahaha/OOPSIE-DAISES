@@ -127,7 +127,7 @@ export class Crew {
       const s = this.of(m), here = !!m.now && (m.state === 'up' || m.state === 'down');
       s.figure.root.visible = here;
       s.fallen = m.state === 'down' || this.game.battle.dream.phase === 'mercy' ? Math.min(1, s.fallen + dt * 2.2) : 0;
-      if (here) s.figure.update(m.body, { yaw: m.yaw, pitch: s.fallen ? 0 : m.pitch, gun: m.gun, down: s.fallen ** 2, punch: s.hitting = Math.max(0, (s.hitting ?? 0) - dt * 3) }, dt, time);
+      if (here) s.figure.update(m.body, { ...(this.game.battle.boss?.state === 'sunset' && this.game.battle.boss.sits ? { sit: 1, armed: 0 } : {}), yaw: m.yaw, pitch: s.fallen ? 0 : m.pitch, gun: m.gun, down: s.fallen ** 2, punch: s.hitting = Math.max(0, (s.hitting ?? 0) - dt * 3) }, dt, time);
       if (here && m.hook) { s.vine = (s.vine ?? 0) - dt; if (s.vine <= 0) { s.vine = 0.05; const [x, y, z] = m.hook; this.game.effects.tracer(new THREE.Vector3(m.body.x, m.body.y + 1.2, m.body.z), new THREE.Vector3(x, y, z), '#5fae2e'); } }
       this.name(m, s, here, camera);
       const full = Math.max(0, Math.min(1, m.state === 'down' ? m.bleed / REVIVE.bleed : m.state === 'up' ? m.health / m.maxHealth : 0)), state = `${m.name}|${m.state}|${full.toFixed(2)}`;

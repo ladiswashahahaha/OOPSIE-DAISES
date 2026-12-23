@@ -2,6 +2,9 @@
 export const BOSS_EVERY = 10;
 export const GARDEN_EVERY = 2; // the Garden opens after every second wave
 export const BOSSES_ABOUT = ['demolisher', 'devourer', 'landlord', 'overseer']; // any of them can turn up on any boss wave
+export const GRUDGE_WAVE = 30; // where the gardener is waiting, once you have made him angry. Until then no boss turns up at all
+/** Until then the maps get greener every wave: how overgrown this one is, from 0 to 1. */
+export const growth = (wave) => Math.max(0, Math.min(1, (wave - GARDEN_EVERY) / (GRUDGE_WAVE - GARDEN_EVERY)));
 export const HARD_BOSSES = ['toelicker', 'reaper']; // from HARD_FROM on they can too, and twice as often as each of the others
 export const HARD_FROM = 20;
 

@@ -27,6 +27,7 @@ export class Follow {
   punt(e, dir) { this.send({ k: 'punt', id: e.id, d: plain3(dir) }); }
   airBlast(from, aim) { this.send({ k: 'air', from: plain(from), aim: plain3(aim) }); }
   scorch(at) { this.send({ k: 'scorch', at: plain3(at) }); }
+  poke() { this.send({ k: 'poke' }); }
   touch() { this.send({ k: 'touch' }); }
   /** You parried the boss's own blade. */
   blade() { this.send({ k: 'blade' }); }

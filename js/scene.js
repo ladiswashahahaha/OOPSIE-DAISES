@@ -12,8 +12,13 @@ const MOODS = {
   bath: { haze: '#6d3346', sea: '#a9bcbc', middle: '#3f2a55', sunTop: '#fff4ea', sunLow: '#ff86a4', glow: '#a04a62', below: '#5fe0c8', sun: '#ffd9cf', ember: '#d8fff4', lamps: '#ffe0b0' }, // somebody's bathroom
   belly: { haze: '#7a1f33', middle: '#4a0f26', sunTop: '#ff9ab0', sunLow: '#8a1230', glow: '#7a1c34', below: '#8dff4a', sun: '#ffd0c4', ember: '#d8ff7a', lamps: '#ff8a9a' },
   mist: { haze: '#16283a', sea: '#4a5866', middle: '#0f1730', sunTop: '#ffffff', sunLow: '#8fc4e0', glow: '#2f5a78', below: '#3f9ac0', sun: '#c8e4ff', ember: '#9ff0ff', lamps: '#8fe8ff' },
+  pond: { haze: '#1c2e30', sea: '#7a9484', middle: '#141c38', sunTop: '#f4f6e8', sunLow: '#a8b8a0', glow: '#33564a', below: '#3f8a5a', sun: '#d4e4dc', ember: '#c8f07a', lamps: '#ffd98a' }, // a warm night, with fireflies
   acid: { haze: '#23481a', middle: '#123a2c', sunTop: '#f0ffb0', sunLow: '#6fae2a', glow: '#3f6a22', below: '#8dff4a', sun: '#e6ffc8', ember: '#a8ff59' },
 };
+
+/** The end of a long day: the sun on its way down, whatever the light was before. */
+const EVENING = { haze: '#d8683c', sea: '#e8a070', middle: '#7a3a68', sunTop: '#fff4bc', sunLow: '#ff7a3a', glow: '#ff8a4a', below: '#ff9a5a', sun: '#ffb878', ember: '#ffe6a8', lamps: '#ffd98a' };
+const SUN = [0.3, 0.035]; // how high it stands, and how low it gets
 
 const EMBERS = 260;
 
@@ -38,15 +43,16 @@ function farIslands() {
 export function createBackdrop(scene, tiles) {
   scene.fog = new THREE.Fog(HAZE, 70, 420);
   const light = { haze: { value: new THREE.Color() }, middle: { value: new THREE.Color() }, sunTop: { value: new THREE.Color() }, sunLow: { value: new THREE.Color() }, glow: { value: new THREE.Color() } };
-  const dim = { value: 1 };
+  const dim = { value: 1 }, sunAt = { value: new THREE.Vector3() };
+  let warm = 0, low = 0, natural = MOODS.lava;
   let gloom = 0, mood = MOODS.lava;
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(700, 32, 24),
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { ...light, dim },
+      uniforms: { ...light, dim, sunAt },
       vertexShader: 'varying vec3 dir; void main(){ dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform float dim; uniform vec3 haze, middle, sunTop, sunLow, glow; varying vec3 dir;
+      fragmentShader: `uniform float dim; uniform vec3 sunAt; uniform vec3 haze, middle, sunTop, sunLow, glow; varying vec3 dir;
         float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         void main(){
           vec3 d = normalize(dir);
@@ -54,7 +60,7 @@ export function createBackdrop(scene, tiles) {
           vec3 c = mix(haze, middle, smoothstep(0., .22, h));
           c = mix(c, vec3(.012, .006, .028), smoothstep(.15, .7, h));
           // a huge blocky red sun
-          vec3 s = normalize(vec3(.62, .3, -.72));
+          vec3 s = normalize(sunAt);
           vec3 r = normalize(cross(s, vec3(0., 1., 0.))), u = cross(r, s);
           vec2 p = floor(vec2(dot(d, r), dot(d, u)) * 90.) / 90.;
           float l = length(p);
@@ -98,7 +104,7 @@ export function createBackdrop(scene, tiles) {
     m.source = new THREE.Source(c); m.needsUpdate = true; // its own source: setting m.image would repaint the lava itself too
     return m;
   };
-  const seas = { lava: flow('lava'), acid: flow('acid'), tar: dyed('#0d090c', '#1c1310', '#3a2413', '#8a5a1e', '#ffc65a'), storm: dyed('#120a2a', '#24124e', '#4a259a', '#8d5cf0', '#f0e2ff'), bath: dyed('#1f6f74', '#2f9c98', '#5cc9ba', '#b4f2e4', '#ffffff'), mist: dyed('#050a14', '#0c1a2c', '#1c3a52', '#4d8aa6', '#d4f6ff') }, windows = new THREE.MeshBasicMaterial({ color: '#ffa040' });
+  const seas = { lava: flow('lava'), acid: flow('acid'), tar: dyed('#0d090c', '#1c1310', '#3a2413', '#8a5a1e', '#ffc65a'), storm: dyed('#120a2a', '#24124e', '#4a259a', '#8d5cf0', '#f0e2ff'), bath: dyed('#1f6f74', '#2f9c98', '#5cc9ba', '#b4f2e4', '#ffffff'), mist: dyed('#050a14', '#0c1a2c', '#1c3a52', '#4d8aa6', '#d4f6ff'), pond: dyed('#04100c', '#0a2018', '#16402c', '#3f7a4a', '#c8f0a8') }, windows = new THREE.MeshBasicMaterial({ color: '#ffa040' });
   seas.void = seas.lava; seas.belly = seas.acid;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: seas.lava }));
   sea.position.y = LAVA_LEVEL;
@@ -135,11 +141,20 @@ export function createBackdrop(scene, tiles) {
     sky, sun,
     /** kind: a name from MOODS. Changes the light and the sky along with it. */
     setSea(y, kind = 'lava') {
-      mood = MOODS[kind]; gloom = -1; this.setGloom(0);
+      natural = MOODS[kind]; warm = -1;
       sea.position.y = y;
       sea.material.map = seas[kind];
+      this.setEvening(0, 0);
+    },
+    /** warm: from 0, the light that belongs here, to 1, a sunset. sinks: how far the sun has gone down, from 0 to 1. */
+    setEvening(k, sinks) {
+      if (k === warm && sinks === low) return;
+      const was = gloom; warm = k; low = sinks;
+      mood = k ? Object.fromEntries(Object.keys(EVENING).map((name) => [name, new THREE.Color(natural[name] ?? (name === 'lamps' ? '#ffa040' : '#ffffff')).lerp(new THREE.Color(EVENING[name]), k)])) : natural;
+      sunAt.value.set(0.62, SUN[0] + (SUN[1] - SUN[0]) * sinks, -0.72);
       for (const name of Object.keys(light)) light[name].value.set(mood[name]);
       ambient.groundColor.set(mood.below); sun.color.set(mood.sun); drift.colour.value.set(mood.ember);
+      gloom = -1; this.setGloom(Math.max(0, was));
     },
     /** The dark closing in: from 0, as it always is, to 1, where you can't see your own feet. What glows by itself still does. */
     setGloom(k) {
@@ -167,7 +182,8 @@ export function buildArena(map, tiles) {
     let material = glowAmber;
     if (tile !== 'glow') { material = keep(tiles[tile].clone()); material.vertexColors = true; if (dead && tile === 'lava') material.color.set('#3a3946'); }
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.castShadow = tile !== 'lava' && tile !== 'glow' && !(map.sea === 'belly' && tile === 'flesh'); // that one is a roof too, and it would be night mesh.receiveShadow = true;
+    mesh.castShadow = tile !== 'lava' && tile !== 'glow' && !(map.sea === 'belly' && tile === 'flesh'); // that one is a roof too, and it would be night
+    mesh.receiveShadow = true;
     group.add(mesh);
   }
   const m = new THREE.Matrix4();
@@ -231,8 +247,11 @@ export function buildArena(map, tiles) {
     group.add(above);
   }
 
+  const painted = own.filter((o) => o.isMeshLambertMaterial && o.map), moss = new THREE.Color('#86c25e'); let green = 0;
   return {
     group,
+    /** How overgrown everything is, from 0 to 1: see overgrowth.js. */
+    tint(k) { if (k === green) return; green = k; for (const o of painted) o.color.set(dead && o.map === tiles.lava.map ? '#3a3946' : '#ffffff').lerp(moss, k * 0.8); },
     /** Returns true when something moved, so its shadow has to be drawn again. */
     update(time) {
       let moved = false;

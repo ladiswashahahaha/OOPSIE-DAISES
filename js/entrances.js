@@ -1,7 +1,9 @@
 // The bosses' entrances, as scripts for cutscene.js. The boss does what it always does in its 'intro'; this only
 // films it, in time with the boss's own clock, so friends see the same thing at the same moment.
 import { BODY } from './demolisher.js';
+import { raycast } from './world.js';
 import { GRAB } from './footbath.js';
+import { PEACE, SEAT, SUNSET } from './grudge.js';
 
 const ease = (k) => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * k;
 const between = (a, b, k) => ({ x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), z: mix(a.z, b.z, k) });
@@ -79,6 +81,16 @@ const SHOTS = {
       { until: 6.9, fov: 62, view: (t, k) => ({ at: at(l + mix(3.4, 4.2, k), 1.3, mark.y + 1.6), look: at(0, 0, 6), roll: 0.05 }) },
     ];
   },
+  // He is only watering his plants. Then he isn't.
+  gardener(boss, mark) {
+    const l = Math.hypot(mark.x, mark.z), f = { x: mark.x / l, z: mark.z / l }, at = (out, side, y) => ({ x: f.x * out + f.z * side, y, z: f.z * out - f.x * side });
+    return [
+      { until: 2.2, fov: 40, view: (t, k) => ({ at: at(mix(5.6, 4.4, ease(k)), 1.3, 1.1), look: at(0, 0, 0.95) }) },
+      { until: 3.5, fov: 34, view: (t, k) => ({ at: at(mix(3.6, 3.2, k), 0, 0.85), look: at(0, 0, 1) }) },
+      { until: 5.5, fov: 62, view: (t, k) => ({ at: at(mix(9, 17, ease(k)), mix(1, 3, k), 0.9), look: at(0, 0, mix(0.8, 6.6, ease(k))), roll: -0.04 }) },
+      { until: 6.9, fov: 58, view: (t, k) => ({ at: at(mix(18, 15, k), -3.5, 2.2), look: at(0, 0, 6.4), roll: 0.08 }) },
+    ];
+  },
   // He has his back to you. He heard that. His head comes round first.
   reaper(boss, mark) {
     const l = Math.hypot(mark.x, mark.z), f = { x: mark.x / l, z: mark.z / l }, at = (out, side, y) => ({ x: f.x * out + f.z * side, y, z: f.z * out - f.x * side });
@@ -119,6 +131,39 @@ export function reachable(map, boss, n = 0) {
   return { x: toe.x + (toe.x / l) * out + (toe.z / l) * side, y: toe.y, z: toe.z + (toe.z / l) * out - (toe.x / l) * side, yaw: Math.atan2(toe.x, toe.z) };
 }
 
+/** Your place on the edge of his garden, next to him and your friends. n: your number. */
+export const seatFor = (n = 0) => ({ x: SEAT.x + n * 1.3, y: 0, z: SEAT.z, yaw: SEAT.yaw, pitch: 0 });
+/** You won. The two of you watch the sun go down. */
+export function sunset(battle, boss, skipped) {
+  const u = { x: -Math.sin(SEAT.yaw), z: -Math.cos(SEAT.yaw) }, at = (out, side, y) => ({ x: SEAT.x - 0.7 + u.x * out + u.z * side, y, z: SEAT.z + u.z * out - u.x * side });
+  return {
+    time: () => (battle.boss === boss && boss.state === 'sunset' ? boss.clock - SUNSET.seats : Infinity), sit: true, skipped,
+    name: { big: 'you won', small: '', from: SUNSET.won - SUNSET.seats },
+    shots: [
+      { until: 4, fov: 46, view: (t, k) => ({ at: at(mix(-5.4, -4.6, k), -0.5, mix(1.7, 1.5, k)), look: at(20, 0, mix(1.9, 1.2, k)) }) },
+      { until: 6.2, fov: 40, view: (t, k) => ({ at: at(mix(3.4, 3.1, k), mix(-1.5, -1, k), 1.1), look: at(0, 0, 0.75) }) },
+      { until: SUNSET.over - SUNSET.seats, fov: 50, view: (t, k) => ({ at: at(mix(-6, -9, k), 0.4, mix(1.8, 2.6, k)), look: at(20, 0, mix(2, 1.6, k)) }) },
+    ],
+  };
+}
+/** You did win. He sits down, and he has something for you. */
+export function peace(battle, boss) {
+  const s = Math.sin(boss.yaw), c = Math.cos(boss.yaw), at = (out, side, y) => ({ x: boss.x + s * out + c * side, y, z: boss.z + c * out - s * side });
+  const back = (out, side, y) => { // as far as there is room for
+    const to = at(out, side, y), from = { x: boss.x, y: 0.6, z: boss.z }, dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, l = Math.hypot(dx, dy, dz), wall = raycast(boss.map.solids, from, { x: dx / l, y: dy / l, z: dz / l }, l + 0.8)?.t ?? l + 0.8, spot = (k) => ({ x: from.x + dx * k, y: from.y + dy * k, z: from.z + dz * k });
+    let k = Math.min(1, (wall - 0.8) / l); const tight = (p) => boss.map.solids.some((o) => p.x > o.x0 - 0.4 && p.x < o.x1 + 0.4 && p.y > o.y0 - 0.4 && p.y < o.y1 + 0.4 && p.z > o.z0 - 0.4 && p.z < o.z1 + 0.4);
+    while (k > 0.1 && tight(spot(k))) k -= 0.03;
+    return spot(k);
+  };
+  return {
+    time: () => (battle.boss === boss && boss.state === 'dying' ? boss.clock - PEACE.sits : Infinity),
+    shots: [
+      { until: 3.6, fov: 38, view: (t, k) => ({ at: back(mix(3.6, 2.7, ease(k)), 0.7, 0.9), look: at(0, 0, 0.62) }) },
+      { until: PEACE.over - PEACE.sits, fov: 56, view: (t, k) => ({ at: back(mix(4, 8, ease(k)), mix(0.7, 2, k), mix(1.1, 3, ease(k))), look: at(-3, 0, mix(0.7, 1.6, k)) }) },
+    ],
+  };
+}
+
 /** The script for this boss. */
 export function entrance(kind, boss, mark, { name, line }, skipped) {
   return { shots: SHOTS[kind](boss, mark), time: () => (boss.state === 'intro' ? boss.clock : Infinity), name: { big: name, small: line, from: 5.75 }, skipped };
@@ -140,6 +185,7 @@ export class Entrances {
         battle.scene.play(taken(battle, boss, at, { carry: (p) => Object.assign(game.player(), { x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0 }), dark: () => game.fade(true), skipped: () => { if (!link) this.hurry(); } }));
       }
     }
+    this.gardener(boss);
     if (boss === this.met) return;
     this.met = boss;
     if (!boss || boss.state !== 'intro' || boss.clock > 1 || !SHOTS[map.boss] || !game.free()) return; // you can also come in too late for it
@@ -147,6 +193,17 @@ export class Entrances {
     game.stand(mark);
     // With friends the others may still be watching, so then you just wait in your own body.
     battle.scene.play(entrance(map.boss, boss, mark, this.names[map.boss], () => { if (!link) this.hurry(); }));
+  }
+  /** The first time he goes down it is a lovely evening, and then it isn't. The second time it really is over. */
+  gardener(boss) {
+    const { battle, game } = this, { map, link } = battle, now = boss?.state === 'sunset' && boss.clock >= SUNSET.seats - 0.1 ? 'sunset' : boss?.state === 'notover' ? 'notover' : boss?.state === 'dying' && boss.sits && boss.clock > PEACE.sits ? 'peace' : null;
+    if (map?.boss !== 'gardener' || now === this.moment) return;
+    this.moment = now;
+    if (now === 'notover') { battle.scene.clear(); if (game.free()) game.stand(markFor(map, boss, link?.me ?? 0)); game.twist?.(); }
+    if (now === 'peace') game.rise?.(); // nobody misses the end
+    if (!now || !game.free()) return;
+    if (now === 'sunset') { game.stand(seatFor(link?.me ?? 0)); battle.scene.play(sunset(battle, boss, () => { if (!link) boss.clock = SUNSET.over; })); }
+    if (now === 'peace') battle.scene.play(peace(battle, boss));
   }
   /** Nobody is watching any more: the boss gets its entrance, or its hand, over with at once. */
   hurry() {

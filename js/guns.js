@@ -82,7 +82,11 @@ export const SPECIALS = [
   special('blaster', { id: 'hiccup', price: 10, name: 'Hiccups', text: 'Six little blasts instead of three big ones.', clip: 6, push: 11, air: { range: 8, width: 0.75, force: 15, refillGround: 0.6, refillAir: 1.5 }, tint: ['#3a4a08', '#c8f02a', '#fbffd8'] }),
   special('tulip', { id: 'bigsip', price: 10, name: 'The Big Sip', text: 'Sucks in half an island, for longer. Takes ages to get thirsty again.', air: { range: 13, force: 13, hold: 3.2, refillGround: 10, refillAir: 12 }, tint: ['#2a0a3a', '#d03ad8', '#ffd8ff'] }),
 ];
-export const weapon = Object.fromEntries([...WEAPONS, ...SPECIALS, ...FISTS].map((w) => [w.id, w]));
+// Given to you, once, by somebody who is sorry: see grudge.js. drink: the health you get back for every drop that lands.
+export const GIFTS = [
+  special('sunlamp', { id: 'wateringcan', row: 35, name: 'His Watering Can', text: 'Pour it on somebody and they regret it. You are a flower, so you get better from it.', damage: 6.2, focus: { most: 1.8, time: 1.2 }, drink: 0.32, clip: 70, range: 60, beam: '#7fd0ff', sound: 'watercan', skip: [...(WEAPONS.find((w) => w.id === 'sunlamp').skip ?? [])] }),
+];
+export const weapon = Object.fromEntries([...WEAPONS, ...SPECIALS, ...GIFTS, ...FISTS].map((w) => [w.id, w]));
 /** What you start every run with, by slot. */
 export const START = ['rifle', 'shotgun', 'blaster', 'fist'];
 /** The three guns of those. */
