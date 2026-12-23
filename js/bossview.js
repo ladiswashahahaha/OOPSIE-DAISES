@@ -55,6 +55,6 @@ export class BossView {
       this.p.set(shots[i].x, shots[i].y, shots[i].z);
       this.bolts.setMatrixAt(i, this.m.compose(this.p, this.q, this.s.setScalar(1.45))); this.cores.setMatrixAt(i, this.m.compose(this.p, this.q, this.s.setScalar(0.95)));
     }
-    this.bolts.instanceMatrix.needsUpdate = this.cores.instanceMatrix.needsUpdate = true;
+    if (n) this.bolts.instanceMatrix.needsUpdate = this.cores.instanceMatrix.needsUpdate = true; // nothing to send when nothing flies
   }
 }

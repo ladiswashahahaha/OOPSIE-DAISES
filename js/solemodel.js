@@ -2,6 +2,7 @@
 // sole and its toes for hair. Built with sculpt.js, in the units of sole.js. Looks only: what can be shot and what
 // hurts is there.
 import * as THREE from 'three';
+import { Glide } from './glide.js';
 import { EYES } from './sole.js';
 import { BossView } from './bossview.js';
 import { Sculpt, SECTION, bend, skin } from './sculpt.js';
@@ -65,7 +66,10 @@ export class SoleView extends BossView {
   update(boss, dt, time) {
     this.air(boss, time);
     this.root.visible = !!boss && boss.state !== 'gone';
-    if (!this.root.visible) return;
+    this.glides ??= this.feet.map((f) => new Glide(Object.values(f.joints), { time: 0.16 }));
+    if (!this.root.visible) { for (const g of this.glides) g.reset(); for (const f of this.feet) f.slide?.reset(); return; }
+    for (const g of this.glides) g.restore();
+    for (const f of this.feet) (f.slide ??= new Glide([f.root], { time: 0.3, far: 40 })).restore(); // a kick out of the ring slides back in
     const [a, b] = this.feet, { joints: j } = a;
     this.pose(a, boss, boss, time, false);
     b.root.visible = boss.other.on > 0.02; if (b.root.visible) this.pose(b, boss.other, boss, time, true);
@@ -76,5 +80,7 @@ export class SoleView extends BossView {
       const spin = daze ? time * 9 * side : Math.sin(time * 0.8) * 0.4;
       j['pupil' + n].position.set(daze ? Math.cos(spin) * 0.3 : Math.sin(spin) * 0.2 - side * 0.08, daze ? Math.sin(spin) * 0.3 : -0.2, 0.7);
     }
+    for (const g of this.glides) g.update(dt);
+    for (const f of this.feet) if (f.root.visible) f.slide.update(dt); else f.slide.reset();
   }
 }

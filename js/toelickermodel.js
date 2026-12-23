@@ -2,6 +2,7 @@
 // full of toenails and a great deal of tongue.
 // Built with sculpt.js, in the units of toelicker.js. Looks only: what can be shot and what hurts is there.
 import * as THREE from 'three';
+import { Glide } from './glide.js';
 import { BREATH, LIE, SWEEP } from './toelicker.js';
 import { GRAB } from './footbath.js';
 import { curve } from './bossmodel.js';
@@ -9,7 +10,7 @@ import { GHOST } from './solemodel.js';
 import { BossView } from './bossview.js';
 import { Sculpt, SECTION, bend, skin } from './sculpt.js';
 
-const TAU = Math.PI * 2, mix = (a, b, k) => a + (b - a) * k;
+const UP = new THREE.Vector3(0, 1, 0), TAU = Math.PI * 2, mix = (a, b, k) => a + (b - a) * k;
 const FUR = ['#9a9440', '#848a38', '#b0a04c', '#747c36', '#a08a3e'], ROOT = '#5c5a2a', BROW = '#a8551e', TONGUE = '#e0567e', GUM = '#8e1622', NAIL = '#e8dcb4', CAP = '#7fd8e8', DOT = '#ff8fb4', DUCK = '#ffd23f', EYE = '#ffe9a0';
 const pelt = { tint: ROOT, cell: 'sinew', shade: [0.6, 1] }, nail = { tint: NAIL, cell: 'bone', shade: [0.9, 1.1], glow: 0.42 }, gum = { tint: GUM, cell: 'sinew' };
 const ROUND = Array.from({ length: 14 }, (_, i) => [Math.sin((i / 14) * TAU), Math.cos((i / 14) * TAU)]);
@@ -171,7 +172,9 @@ export class ToelickerView extends BossView {
     this.cloud.visible = puff > 0 && puff < 1;
     if (this.cloud.visible) { const l = boss.lips(); this.cloud.position.set(l.x, l.y, l.z); this.cloud.children.forEach((o, i) => { o.scale.setScalar(3 + puff * (i ? 38 : 48)); o.rotation.y = time * (i ? 3 : -2); }); }
     for (const t of this.tongues) { t.g.visible = false; if (!boss?.sweeps.length) t.swept = null; }
-    if (!this.root.visible) return;
+    this.glide ??= new Glide(['head', 'jaw', 'brow', 'lidL', 'lidR'].map((n) => this.joints[n])); this.turning ??= new Glide([this.heap], { time: 0.5, move: false });
+    if (!this.root.visible) { this.glide.reset(); this.turning.reset(); return; }
+    this.glide.restore(); this.turning.restore();
     const { joints: j } = this, fat = 1 + Math.sin(time * 2) * 0.015 - boss.squash * 0.5;
     this.heap.position.set(boss.x, boss.y, boss.z); this.heap.scale.set(fat * (boss.full ? 1.1 : 1), 1 + boss.squash, fat * (boss.full ? 1.1 : 1));
     this.heap.position.y += boss.fall * LIE.up; this.heap.rotation.set(0, boss.yaw, boss.fall * LIE.roll, 'YXZ');
@@ -184,7 +187,9 @@ export class ToelickerView extends BossView {
       const a = daze ? time * 9 * side : Math.sin(time * 0.7) * 0.5;
       j['pupil' + n].position.set(daze ? Math.cos(a) * 0.6 : Math.sin(a) * 0.35 - side * 0.15, daze ? Math.sin(a) * 0.6 : -0.45, daze ? 1.55 : 1.62);
     }
+    this.glide.update(dt); this.turning.update(dt);
     const lips = boss.maw(), from = this.a.set(lips.x, lips.y, lips.z);
+    if (boss.sweeps.length) from.sub(boss).applyAxisAngle(UP, -boss.yaw).applyQuaternion(this.heap.quaternion).add(boss); // it may still be turning round
     if (boss.sweeps.length) boss.sweeps.forEach((s, i) => {
       const t = this.tongues[i];
       if (!t) return;

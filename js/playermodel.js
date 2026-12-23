@@ -1,6 +1,7 @@
 // The player's own character: a slim white machine with a daisy for a face.
 // It takes any body from player.js, so online players and AI teammates can wear it too.
 import * as THREE from 'three';
+import { Glide } from './glide.js';
 import { Sculpt, SECTION, skin, bend, reach } from './sculpt.js';
 import { PIXEL, Rack } from './gunmodels.js';
 import { START } from './guns.js';
@@ -107,6 +108,7 @@ export class PlayerFigure {
     }
     this.joints.gun.scale.setScalar(GUN_SIZE);
     this.hit = new THREE.Vector3();
+    this.glide = new Glide(['armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'hips'].map((n) => this.joints[n]), { time: 0.1, far: 1 });
     this.stride = 0; this.air = 0; this.low = 0; this.go = 0; this.ahead = 0; this.aside = 0; this.flap = 0;
   }
   /** Adds a hat or a scarf. */
@@ -130,9 +132,14 @@ export class PlayerFigure {
     this.hang(hatOf(hat)); this.hang(scarfOf(scarf, own));
   }
   /**
-   * body: from player.js. how: { yaw, pitch, gun, down: 0 to 1 as it collapses, armed: 0 for empty hands, punch: 1 to 0 as the left fist goes out and comes back, sit: on the ground, legs over the edge }
+   * body: from player.js. how: { yaw, pitch, gun, down: 0 to 1 as it collapses, armed: 0 for empty hands, punch: 1 to 0 as the left fist goes out and comes back, sit: on the ground, legs over the edge, riding: on the scooter }
    */
-  update(body, { yaw = 0, pitch = 0, gun = 0, down = 0, armed = 1, punch = 0, sit = 0 }, dt, time) {
+  update(body, { yaw = 0, pitch = 0, gun = 0, down = 0, armed = 1, punch = 0, sit = 0, riding = false }, dt, time) {
+    this.glide.restore();
+    this.pose(body, { yaw, pitch, gun, down, armed, punch, sit }, dt, time);
+    if (!riding) this.glide.update(dt); // scooterview.js isn't done with it yet
+  }
+  pose(body, { yaw, pitch, gun, down, armed, punch, sit }, dt, time) {
     const j = this.joints, ease = 1 - Math.exp(-12 * dt), to = (from, goal) => from + (goal - from) * ease;
     const speed = Math.hypot(body.vx, body.vz);
     this.root.position.set(body.x, body.y, body.z);

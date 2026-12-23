@@ -25,7 +25,7 @@ export class RideView {
   update(dt, time, body, pose, wild = 0, busy = false) {
     const { figure, scooter } = this;
     scooter.root.visible = !!pose;
-    if (pose) this.sit(dt, body, pose, busy); else if (this.riding) figure.root.rotation.set(0, figure.root.rotation.y, 0);
+    if (pose) { this.sit(dt, body, pose, busy); figure.glide.update(dt); } else if (this.riding) figure.root.rotation.set(0, figure.root.rotation.y, 0);
     this.riding = !!pose;
     this.draw(dt, time, body, !!pose, wild);
   }
