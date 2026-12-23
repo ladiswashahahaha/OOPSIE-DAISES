@@ -6,7 +6,7 @@ import { randomSeedName } from './rng.js';
 import { raycast } from './world.js';
 import { createPlayer, stepPlayer, pushPlayer, boostPlayer, eyeHeight } from './player.js';
 import { createBackdrop, buildArena, drawMinimap, LAVA_LEVEL } from './scene.js';
-import { GUNS, weapon } from './guns.js';
+import { GUNS, WEAPONS, weapon } from './guns.js';
 import { Arsenal } from './arsenal.js';
 import { NukeView } from './nuke.js';
 import { ArsenalView } from './arsenalview.js';
@@ -36,6 +36,8 @@ import { actionFor } from './keybinds.js';
 import { Aim } from './aim.js';
 import { Fist, swingPose, PUNCH, PARRY } from './punch.js';
 import { Knuckles } from './fists.js';
+import { Scooter } from './scooter.js';
+import { RideView } from './scooterview.js';
 import { Dials } from './dials.js';
 import { GunPanel, Poster, Sway } from './display.js';
 import { Build, catchUp } from './upgrades.js';
@@ -124,6 +126,7 @@ const battle = new Battle(scene, art.tiles, effects, {
   // And this is for scenes (see cutscene.js).
   free: () => !helpless() && !gardening,
   stand({ x, y, z, yaw: turn, pitch: tilt = 0 }) {
+    scooter.drop();
     Object.assign(player, { x, y, z, vx: 0, vy: 0, vz: 0, grounded: true, sliding: false, support: null, flight: null }); Object.assign(previous, { x, y, z });
     yaw = turn; pitch = tilt; burning = 0; arsenal.hook = arsenal.dash = null;
   },
@@ -212,7 +215,7 @@ const arsenal = new Arsenal({
 });
 const arsenalView = new ArsenalView(scene), nukeView = new NukeView(scene), loaded = []; // loaded: the weapons that were last filled up
 const wardrobe = [new Outfit(figure), new Outfit(portrait.figure), new Bolts(viewModel.guns)], dressArms = dressHands(viewModel.arms);
-const garden = new Garden({ tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => lockMouse(), picked: () => coop.dress(), company: () => ({ style: closet.style, own: ownColour(), you: coop.running ? coop.you.id : 0, mates: coop.running ? crew.inGarden(coop.members, garden.been) : [] }), $ });
+const garden = new Garden({ tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => lockMouse(), has: (kind) => progress.unlocked(kind), picked: () => coop.dress(), company: () => ({ style: closet.style, own: ownColour(), you: coop.running ? coop.you.id : 0, mates: coop.running ? crew.inGarden(coop.members, garden.been) : [] }), $ });
 const opening = new Opening(art.tiles, art.guns, play, (on) => battle.game.fade(on));
 /** Puts everything in `build` to work. Call it whenever the build changes. */
 function applyBuild() {
@@ -331,14 +334,14 @@ function hurryUp() { garden.quit(); applyBuild(); gardening = false; coop.dress(
 /** What the others need to know about you, many times a second. */
 function report() {
   const r = (n) => Math.round(n * 100) / 100, p = player, h = arsenal.hook;
-  return { x: r(p.x), y: r(p.y), z: r(p.z), vx: r(p.vx), vy: r(p.vy), vz: r(p.vz), yaw: r(yaw), pitch: r(pitch), f: (p.grounded ? 1 : 0) + (p.sliding ? 2 : 0) + (p.height < 1.5 ? 4 : 0), g: gun, h: Math.ceil(health), m: build.stats.maxHealth, r: r(revive), b: r(bleed), o: gardening && garden.ready ? 1 : 0, c: battle.scene.room ? 1 : 0, s: status, k: h && status === 'up' ? [r(h.at.x), r(h.at.y), r(h.at.z)] : null };
+  return { x: r(p.x), y: r(p.y), z: r(p.z), vx: r(p.vx), vy: r(p.vy), vz: r(p.vz), yaw: r(yaw), pitch: r(pitch), f: (p.grounded ? 1 : 0) + (p.sliding ? 2 : 0) + (p.height < 1.5 ? 4 : 0), g: gun, h: Math.ceil(health), m: build.stats.maxHealth, r: r(revive), b: r(bleed), o: gardening && garden.ready ? 1 : 0, c: battle.scene.room ? 1 : 0, s: status, e: scooter.on ? [...scooter.pose, scooter.wild].map(r) : null, k: h && status === 'up' ? [r(h.at.x), r(h.at.y), r(h.at.z)] : null };
 }
 /** Tells friends you fired. ends: where the bullets went. */
 function shareShot(ends = []) { coop.link?.tell('fired', [gun, from, aim, ends]); }
 function goDown(text) {
   if (status === 'down') return;
   status = 'down'; bleed = REVIVE.bleed; revive = 0; health = 0; burning = 0; oopsies++;
-  arsenal.hook = arsenal.dash = null; arsenal.trail = []; reloadTime = 0;
+  arsenal.hook = arsenal.dash = null; arsenal.trail = []; reloadTime = 0; scooter.drop();
   if (player.y < fallLimit) backToFooting();
   play('oopsie'); announce(text);
 }
@@ -369,6 +372,7 @@ ticker.onmessage = () => { if (document.hidden && coop.running) tick(performance
 
 function newBuild() { build = new Build(); gardenWait = 0; gadgets.reset(); arsenal.reset(); gadgetView.clear(); applyBuild(); }
 function openGarden(wave) {
+  stepOff();
   gardening = true;
   if (coop.running) status = 'garden';
   earned(closet.add('gardens'));
@@ -403,8 +407,31 @@ const bestiary = new Bestiary(art.tiles, progress, drawPicture, (kind) => {
 /** yours: false when a friend got it. at: where it stood. */
 function defeated(kind, yours = true, at) {
   if (mode === 'waves' && yours) gadgets.killed(at);
-  if (progress.add(kind)) toast('New in the Index: ', ENTRIES.find((e) => e.kind === kind).name);
+  if (progress.add(kind)) {
+    toast('New in the Index: ', ENTRIES.find((e) => e.kind === kind).name);
+    for (const w of WEAPONS) if (w.needs === kind) toast('Unlocked for good: ', w.name, '. Look for it in The Garden.');
+  }
   earned(closet.news());
+}
+// The gardener's scooter. See scooter.js.
+const scooter = new Scooter({
+  player: () => player, foes: () => foes, solids: () => map.solids,
+  strike(target, damage, at) { if (target.alive !== false) hurtTarget(target, damage, false, at); },
+  shove(e, dir, force) { if (foes.shove) foes.shove(e, dir, force); else boostPlayer(e.body, dir, force); },
+  touch: (e) => arsenal.touch(e, guns[2]), grace(seconds) { gadgets.grace = Math.max(gadgets.grace, seconds); },
+  sound: (name, loud, pitch) => play(name, loud, pitch), burst: (...a) => effects.burst(...a), shout,
+  landed(name) { shake = Math.max(shake, 0.12 + scooter.wild * 0.35); if (/KILL|RUN|PLANT|DELIVERY|PARKING/.test(name)) shake = Math.max(shake, 0.5); hinted = true; },
+  off(crashed) { shapeBody(); if (crashed) shake = 1.2; },
+}, storage), rideView = new RideView(scene, figure);
+let hinted = false, pulled = 0; // pulled: how far the camera has moved out of your eyes, 0 to 1
+/** Steps off the scooter. What is left in its battery stays in it. */
+function stepOff() { if (scooter.on) ammo[2] = Math.max(ammo[2], scooter.hop() * 0.95); }
+/** Loud words over your head, a little crooked. */
+function shout(text, big) {
+  const el = document.createElement('b'), turn = (Math.random() - 0.5) * 12, size = big ? 1.3 : 1;
+  el.textContent = text;
+  $('shout').replaceChildren(el);
+  el.animate([{ opacity: 0, transform: `rotate(${turn * 2}deg) scale(${size * 1.9})` }, { opacity: 1, transform: `rotate(${turn}deg) scale(${size})`, offset: 0.12 }, { opacity: 1, transform: `rotate(${turn}deg) scale(${size})`, offset: 0.75 }, { opacity: 0, transform: `rotate(${turn}deg) translateY(-30px) scale(${size})` }], { duration: 1300, fill: 'forwards' });
 }
 let toasting = Promise.resolve(); // one at a time
 function toast(...what) { toasting = toasting.then(() => showToast(...what)); }
@@ -643,6 +670,7 @@ function waveCleared(wave) {
 }
 
 function spawn() {
+  scooter.drop();
   placePlayer();
   health = build.stats.maxHealth; burning = 0;
   fist.reset(); knuckles.reset(); freeze = 0;
@@ -653,14 +681,14 @@ function placePlayer() {
   shapeBody();
   previous = { x: player.x, y: player.y, z: player.z };
   yaw = at.yaw; pitch = 0;
-  arsenal.hook = arsenal.dash = null;
+  arsenal.hook = arsenal.dash = null; if (scooter.on) scooter.wipe();
   outTime = 0; stepSmooth = 0;
 }
 
 function knockOut(text) {
   if (mode === 'versus') {
     if (status !== 'up') return;
-    status = 'out'; health = 0; burning = 0; reloadTime = 0; oopsies++;
+    status = 'out'; health = 0; burning = 0; reloadTime = 0; oopsies++; scooter.drop();
     arsenal.hook = arsenal.dash = null; gadgets.fires.clear(); // what you threw still lands
     play('oopsie'); announce(text);
     versus.youFell();
@@ -668,6 +696,7 @@ function knockOut(text) {
   }
   if (coop.running) { if (text === 'OOPSIE!' && status === 'up') earned(closet.add('falls')); goDown(text === 'DEAD!' ? 'DOWN!' : text); return; }
   if (outTime > 0) return;
+  scooter.drop();
   if (text === 'OOPSIE!') earned(closet.add('falls'));
   oopsies++;
   outTime = mode === 'waves' ? 1.8 : 1.1;
@@ -733,8 +762,8 @@ function press(code, again = false) {
   if (action === 'reload' && !holding()) reload();
   if (action === 'newmap' && mode === 'practice') { loadMap(randomSeedName()); started = true; }
   if (/^gun\d$/.test(action)) swapGun(Number(action.slice(3)) - 1);
-  if (action === 'nextgun') swapGun((gun + 1) % GUNS.length);
-  if (action === 'lastgun') swapGun((gun + GUNS.length - 1) % GUNS.length);
+  if (action === 'nextgun') swapGun((gun + 1) % carried());
+  if (action === 'lastgun') swapGun((gun + carried() - 1) % carried());
   return true;
 }
 function release(code) {
@@ -811,8 +840,13 @@ $('newmap').addEventListener('click', () => loadMap(randomSeedName()));
 $('seedform').addEventListener('submit', (e) => { e.preventDefault(); loadMap($('seed').value.trim() || randomSeedName()); });
 
 // ---------- Guns ----------
+let handy = 0; // the gun you had before the gadget
+/** You can't hold the scooter while you are on it. */
+const carried = () => (scooter.on ? 2 : GUNS.length);
 function swapGun(index) {
+  if (scooter.on && index === 2) { stepOff(); return; }
   if (index === gun || !GUNS[index]) return;
+  if (gun < 2) handy = gun;
   gun = index; reloadTime = 0; gadgets.tricks.drew(); swapTime = 0.06; // only a quick flick to look at; you can fire at once
   play('reload');
 }
@@ -827,6 +861,7 @@ const aim = new THREE.Vector3(), from = new THREE.Vector3(), right = new THREE.V
 /** How far right of and below your eyes the muzzle seems to be. Zooming in magnifies the world but not the gun, so it gets less. */
 function gunSide() { return [(0.22 * (1 - aiming.up)) / aiming.zoom, (0.17 - 0.09 * aiming.up) / aiming.zoom]; }
 function muzzlePoint() {
+  if (pulled > 0.3) return new THREE.Vector3(player.x, player.y + 1.45, player.z).addScaledVector(right, 0.2).addScaledVector(aim, 0.9);
   const [side, down] = gunSide();
   return from.clone().addScaledVector(right, side).addScaledVector(up, -down).addScaledVector(aim, 0.7);
 }
@@ -837,7 +872,7 @@ let focused = null, focus = 0, focusTime = 0; // what the Sunlamp is burning, ho
 function updateGun(dt) {
   const g = guns[gun];
   guns.forEach((other, i) => { // charges refill even while the gun is put away
-    if (!other.air) return;
+    if (!other.air || (other.use === 'ride' && scooter.on)) return;
     const had = ammo[i];
     ammo[i] = Math.min(other.clip, had + dt / (player.grounded ? other.air.refillGround : other.air.refillAir));
     if (other.nuke && Math.floor(ammo[i]) > Math.floor(had)) { play('nukeReady'); toast('Your ', other.name, ' is ready.'); }
@@ -873,12 +908,20 @@ function fire(g) {
   camera.matrixWorld.extractBasis(right, up, aim);
   aim.negate();
   from.copy(camera.position);
-  if (g.use && g.use !== 'blast' && !arsenal.use(g, from, aim)) { play('empty'); fireWait[gun] = 0.15; return; } // nothing there to hook: keep the charge
+  if (pulled > 0) { // from beside you, so it still goes exactly where the crosshair is
+    const eyes = spot.set(player.x, player.y + eyeHeight(player), player.z), out = Math.max(0, eyes.dot(aim) - from.dot(aim));
+    from.addScaledVector(aim, out);
+    const way = from.clone().sub(eyes), far = way.length();
+    if (far > 0.05 && raycast(map.solids, eyes, way.divideScalar(far), far)) from.copy(eyes);
+  }
+  if (g.use === 'ride') scooter.mount(g, yaw);
+  else if (g.use && g.use !== 'blast' && !arsenal.use(g, from, aim)) { play('empty'); fireWait[gun] = 0.15; return; } // nothing there to hook: keep the charge
   ammo[gun]--;
   fireWait[gun] = g.spin ? 1 / (1 / g.spin.from + (1 / g.delay - 1 / g.spin.from) * spun) : g.draw?.rest ?? g.delay;
   play(g.sound);
   const back = { x: -aim.x, y: -aim.y, z: -aim.z };
-  if (g.air) { shareShot(); gadgets.tricks.used(g); if (g.air.mint) { burning = 0; sinceHurt = Math.max(sinceHurt, build.stats.regenWait); } }
+  if (g.use === 'ride') swapGun(handy);
+  if (g.air) { if (g.use !== 'ride') shareShot(); gadgets.tricks.used(g); if (g.air.mint) { burning = 0; sinceHurt = Math.max(sinceHurt, build.stats.regenWait); } }
   gadgets.tricks.flip(from, aim);
   if (g.use === 'blast') { blastAir(g.air); boostPlayer(player, back, g.push); }
   else if (!g.air) {
@@ -1160,7 +1203,10 @@ function simulate(dt) {
   if (versus.frozen) { waitForIt(dt); return; }
   previous.x = player.x; previous.y = player.y; previous.z = player.z;
   arsenal.step(dt, held('jump') && !jumpWas); jumpWas = held('jump');
-  stepPlayer(player, readInput(), dt, map); slideWas = held('slide');
+  if (scooter.on && guns[2].use !== 'ride') scooter.drop();
+  const keysNow = readInput();
+  stepPlayer(player, scooter.on ? scooter.before(keysNow, dt) : keysNow, dt, map); slideWas = held('slide');
+  if (scooter.on) scooter.after(dt);
   if (mode === 'versus') for (const kit of [arsenal, ...crew.kits]) kit.after(); // molasses holds players too
   for (const e of player.events) {
     play(e);
@@ -1258,16 +1304,18 @@ function placeCamera(dt) {
     previous.y + (player.y - previous.y) * k + eye + stepSmooth + Math.abs(Math.sin(bob)) * 0.045 * running,
     previous.z + (player.z - previous.z) * k,
   );
+  pulled += ((scooter.on ? 1 : 0) - pulled) * ease(9); if (!scooter.on && pulled < 0.02) pulled = 0;
+  if (pulled) followRide(dt);
   shake = Math.max(0, shake - dt * 1.8);
   if (rumble > 0) { rumble -= dt; shake = Math.max(shake, rumble * 0.22); emberRain(dt); }
   const jolt = () => (Math.random() - 0.5) * shake * 0.06;
   const punch = swingPose(fist.time + leftover, build.stats.fist), lean = punch?.lean ?? 0;
-  camera.rotation.set(pitch + jolt(), yaw + jolt(), tilt + jolt() - lean * 0.022);
+  camera.rotation.set(pitch + jolt(), yaw + jolt(), tilt + jolt() - lean * 0.022 + pulled * scooter.lean * 0.13);
   film = battle.dream.film({ x: player.x, y: player.y, z: player.z, yaw }) ?? battle.scene.film();
   if (film) { camera.position.set(film.x, film.y, film.z); camera.rotation.set(film.pitch + jolt(), film.yaw + jolt(), film.roll + jolt()); }
   backdrop.sky.position.copy(camera.position);
 
-  const widen = Math.min(28, Math.max(0, Math.hypot(speed, player.vy * 0.5) - 11) * 0.7);
+  const widen = Math.min(scooter.on ? 34 : 28, Math.max(0, Math.hypot(speed, player.vy * 0.5) - 11) * 0.7);
   speedView += (widen - speedView) * ease(6);
   // Reloading needs both hands and your eyes, and so does punching if you're looking through a scope.
   if (holding()) aiming.reset(); // a scene never plays through a scope
@@ -1297,6 +1345,14 @@ function placeCamera(dt) {
   muzzleFlash.position.set(0, (16 - g.barrel) * PIXEL, -0.05);
 }
 
+/** On the scooter you see yourself, from over your right shoulder. */
+function followRide() {
+  const chest = { x: camera.position.x, y: camera.position.y, z: camera.position.z }, c = Math.cos(pitch), far = pulled * (aiming.up > 0 ? 3 : 4.1 + Math.min(1.8, Math.hypot(player.vx, player.vz) * 0.035));
+  const way = spot.set(Math.sin(yaw) * c + Math.cos(yaw) * 0.24, -Math.sin(pitch) + 0.06, Math.cos(yaw) * c - Math.sin(yaw) * 0.24), long = way.length();
+  way.divideScalar(long);
+  const room = Math.max(0.3, (raycast(map.solids, chest, way, far * long + 0.3)?.t ?? Infinity) - 0.3);
+  camera.position.addScaledVector(way, Math.min(far * long, room));
+}
 let film = null; // where your eyes are while a scene plays
 /** Where the vine leaves the gun, in the world. */
 function vineStart() {
@@ -1309,6 +1365,15 @@ let fallen = null; // where the body lies, once you're knocked out: on the groun
 /** Knocked out: step back out of your own eyes and watch yourself drop. */
 function watchFall(dt) {
   if (battle.scene.figure) { figure.root.visible = true; figure.update(player, { yaw, pitch: 0, gun }, dt, time); return; }
+  if (scooter.on && !film) {
+    const punch = Math.max(0, 1 - fist.time * 3);
+    const k = leftover / STEP, seen = { ...player, x: previous.x + (player.x - previous.x) * k, y: previous.y + (player.y - previous.y) * k + stepSmooth, z: previous.z + (player.z - previous.z) * k };
+    fallen = null; figure.root.visible = !aiming.scoped;
+    figure.update(seen, { yaw, pitch, gun, punch }, dt, time);
+    rideView.update(dt, time, seen, scooter.pose, scooter.wild, punch > 0);
+    return;
+  }
+  rideView.update(dt, time, player, null);
   sinceOut = status === 'out' ? sinceOut + dt : 0;
   const lying = versus.on && (sinceOut < 1.5 || !versus.playing) ? null : watched();
   if (status === 'out' && !(versus.on && !lying)) { const m = lying; if (m) crew.watch(m, yaw, pitch, camera); figure.root.visible = !m; backdrop.sky.position.copy(camera.position); if (m) return; }
@@ -1351,6 +1416,7 @@ function updateHud(dt) {
   show('popped', mode === 'waves' ? battle.kills : mode === 'versus' ? versus.kills : popped, (v) => { $('popped').textContent = v; });
   show('oopsies', oopsies, (v) => { $('oopsies').textContent = v; });
   dials.update({ health, maxHealth: build.stats.maxHealth, burning, speed: speed * 3.6 }, dt);
+  showRide();
   gunPanel.update(guns, gun, ammo[gun], reloadTime > 0 ? 1 - reloadTime / guns[gun].reload : null);
   sway.update(yaw, pitch, player.vy, dt);
   showGear();
@@ -1358,6 +1424,21 @@ function updateHud(dt) {
   show('gap', Math.round(4 + (guns[gun].spread ?? 0.05) * 260 * aiming.zoom + recoil * 7 + (guns[gun].draw ? (1 - drawn) * 16 : 0)), (v) => $('crosshair').style.setProperty('--gap', `${v}px`));
   show('aim', aiming.scoped ? 'scope' : aiming.up > 0.6 ? 'sight' : '', (v) => { $('hud').dataset.aim = v; });
   show('lines', Math.round(Math.max(0, Math.min(1, (speed - 13) / 18)) * 20) / 40, (v) => { $('speedlines').style.opacity = v; });
+}
+
+/** The score plate, while you ride. */
+function showRide() {
+  const { on } = scooter;
+  show('ride', on, (v) => { $('ride').hidden = $('wild').hidden = !v; });
+  if (!on) return;
+  const { steps, names, wild } = scooter;
+  show('ridename', steps ? names.map((n) => (n.times > 1 ? `${n.name} x${n.times}` : n.name)).join(' + ') : hinted ? 'Do something stupid' : `${controls.keyFor('slide')} in the air: tricks. ${controls.keyFor('gun3')}: get off`, (v) => { $('ridename').textContent = v; });
+  show('ridepoints', Math.round(scooter.points), (v) => { $('ridepoints').textContent = v; });
+  show('ridetimes', steps, (v) => { $('ridetimes').textContent = `x${v}`; if (v) $('ridetimes').animate([{ transform: 'scale(1.7) rotate(-8deg)' }, { transform: 'none' }], 180); });
+  show('ridescore', scooter.score, (v) => { $('ridescore').textContent = `Score ${v}`; }); show('ridebest', scooter.best, (v) => { $('ridebest').textContent = `Best combo ${v}`; });
+  show('ridetime', steps ? Math.round(Math.max(0, Math.min(1, scooter.time / 2.4)) * 50) / 50 : 0, (v) => { $('ridetime').style.transform = `scaleX(${v})`; });
+  show('ridefuel', Math.round(scooter.fuel * 100) / 100, (v) => { $('ridefuel').style.transform = `scaleX(${v})`; $('ridefuel').classList.toggle('low', v < 0.25); });
+  show('ridewild', Math.round(wild * 25) / 25, (v) => { $('hud').style.setProperty('--wild', v); });
 }
 
 /** The gadgets that need time to refill, with how far along they are. */
@@ -1519,7 +1600,8 @@ function point(last) {
 
 /** Tells the band what is going on. */
 function conduct() {
-  tune = cueFor({ garden: gardening || (!!battle.scene.room && (playing || coop.running)), menu: !playing && !started, paused: !playing && !coop.running, waves: mode !== 'practice', wave: versus.on ? 1 + versus.round : battle.wave, phase: versus.on ? versus.phase : battle.events.racing ? 'fight' : battle.phase, hush: battle.dream.hush, arena: map.boss, boss: battle.boss, alive: versus.on ? (versus.wilting ? 9 : 1) : battle.list.length, out: mode !== 'practice' && helpless() && status !== 'garden' }, tune);
+  tune = cueFor({ garden: gardening || (!!battle.scene.room && (playing || coop.running)), menu: !playing && !started, paused: !playing && !coop.running, waves: mode !== 'practice', wave: versus.on ? 1 + versus.round : battle.wave, phase: versus.on ? versus.phase : battle.events.racing ? 'fight' : battle.phase, hush: battle.dream.hush, arena: map.boss, boss: battle.boss, alive: Math.max(scooter.on ? scooter.steps : 0, versus.on ? (versus.wilting ? 9 : 1) : battle.list.length), // a wild ride gets wild music
+     out: mode !== 'practice' && helpless() && status !== 'garden' }, tune);
   setMusic(tune);
 }
 function advance(dt) {
@@ -1584,6 +1666,7 @@ function drawPicture(what, eyes, canvas) {
   screen.target.viewport.set(0, 0, size.x, size.y); screen.target.scissor.copy(screen.target.viewport); screen.target.scissorTest = false;
   canvas.getContext('2d').drawImage(renderer.domElement, 0, size.y - h, w, h, 0, 0, w, h);
 }
+const calmly = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function render() {
   if (playing && parryFlash > 0) {
     const v = spark.clone().project(camera), on = v.z < 1;
@@ -1594,11 +1677,11 @@ function render() {
   if (battle.scene.room && film && (playing || coop.running)) { screen.begin(); renderer.render(battle.scene.room, camera); screen.end(); return; } // a scene with a room of its own
   const inMenu = !playing && !gardening && tabs.current === 'play';
   if (inMenu && ++posterFrame % 3 === 0) drawPicture(poster.scene, poster.camera, $('poster'));
-  screen.setMood({ sad: battle.dream.sad, glitch: battle.dream.glitch, faint: film?.faint, clock: time });
+  screen.setMood({ sad: battle.dream.sad, glitch: battle.dream.glitch, buzz: calmly ? 0 : scooter.wild, faint: film?.faint, clock: time });
   screen.begin();
   renderer.render(scene, camera);
   if (playing && mode !== 'practice' && gadgets.own.fireflies && !helpless() && !film) screen.trace(scene, camera);
-  if ((playing || gardening) && !helpless() && !film && !aiming.scoped) { renderer.clearDepth(); renderer.render(handScene, handCamera); }
+  if ((playing || gardening) && !helpless() && !film && !aiming.scoped && pulled < 0.25) { renderer.clearDepth(); renderer.render(handScene, handCamera); }
   if (inMenu) { // your character, standing between the menu and the map
     const { stand } = portrait;
     stand.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.12, 0, innerWidth, innerHeight);
@@ -1639,7 +1722,7 @@ window.oopsie = {
   trigger(on) { firing = firePressed = on; },
   swapGun, reload, aiming, settings, press, release, defeated, progress, tabs,
   get build() { return build; }, gadgets, arsenal, garden, opening, gadgetView, openGarden, closeGarden, applyBuild, coop, crew, lobby, closet, wardrobeTab, versus, versusPlate, get status() { return status; },
-  knuckles, get tune() { return tune; }, get dream() { return battle.dream; },
+  knuckles, scooter, get tune() { return tune; }, get dream() { return battle.dream; },
   setAmmo(v) { ammo[gun] = v; },
   event(kind) { battle.startEvent(kind); }, // starts one from events.js right away
   arm(id) { build.swap(id); applyBuild(); guns.forEach((g, i) => { ammo[i] = g.clip; }); }, // takes any weapon from guns.js

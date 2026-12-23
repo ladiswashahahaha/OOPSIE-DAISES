@@ -275,8 +275,12 @@ def pigeon():
     g.box(46, 3, 56, 14, WOOD).line([(49, 3), (49, 14)], '#4c271b').line([(53, 3), (53, 14)], '#4c271b').box(46, 14, 62, 17, DARK)
     g.disc(62, 9, 7, STEEL, 5.6).poly([(52, 7), (60, 8), (56, 13), (50, 12)], DARK).disc(69, 5, 4.2, NAVY).poly([(72, 4), (76, 6), (72, 7)], ORANGE)
     return g.glow(70, 4, 70, 4, '#ffb45a', '#ff3a1a').line([(66, 8), (70, 9)], '#36c4b4')
+def scooter():
+    g = Gun(33); gadget_stock(g, GREEN); g.box(13, 5, 42, 14, DARK).cells('#d8ff8a', '#4d8a30'); gadget_grip(g, DARK); g.box(42, 8, 58, 12, GREEN).box(43, 17, 53, 20, DARK)
+    g.box(56, 13, 72, 16, DARK).line([(58, 13), (70, 13)], '#f0b020').box(57, 3, 60, 14, GREEN).box(55, 1, 62, 4, DARK)
+    return g.disc(60, 19, 4, DARK).disc(60, 19, 1.6, STEEL).disc(71, 19, 4, DARK).disc(71, 19, 1.6, STEEL).glow(61, 6, 62, 7, '#fff3c0', '#ff9a1f')
 
-GUNS = [whacker, thorn, sprinkler, sunlamp, wasps, double, pumpkin, lightning, saw, dragon, vine, hummingbird, tulip, shroom, molasses, nuke, banana, bow, burrs, melon, gnome, scythe, swap, sundial, bubble, fist, thunder, patty, chomper, beanstalk, jack, pigeon]
+GUNS = [whacker, thorn, sprinkler, sunlamp, wasps, double, pumpkin, lightning, saw, dragon, vine, hummingbird, tulip, shroom, molasses, nuke, banana, bow, burrs, melon, gnome, scythe, swap, sundial, bubble, fist, thunder, patty, chomper, beanstalk, jack, pigeon, scooter]
 old = Image.open(SHEET).convert('RGBA').crop((0, 0, W, H * 3))
 sheet = Image.new('RGBA', (W, H * (3 + len(GUNS))))
 sheet.paste(old, (0, 0))

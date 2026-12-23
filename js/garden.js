@@ -18,8 +18,9 @@ const el = (tag, className, text) => { const e = document.createElement(tag); if
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 export class Garden {
-  /** draw: draws a scene on a small canvas. leave: called when the player wants to go back. picked: called after every pick. company: { you: your number, mates: the friends in here, see Garage.setMates, style: what you have on, own: the colour your scarf has to be } */
-  constructor({ tiles, sheet, play, draw, leave, picked, company, $ }) {
+  /** draw: draws a scene on a small canvas. leave: called when the player wants to go back. picked: called after every pick. company: { you: your number, mates: the friends in here, see Garage.setMates, style: what you have on, own: the colour your scarf has to be }. has(kind): is this in your Index? */
+  constructor({ tiles, sheet, play, draw, leave, picked, company, has = () => false, $ }) {
+    this.has = has;
     Object.assign(this, { play, draw, leave, pickedOne: picked, company, $ });
     this.garage = new Garage(tiles, sheet, play);
     this.needsMouse = true; // tests can go back without it
@@ -72,7 +73,7 @@ export class Garden {
   async open(build, wave) {
     const { $ } = this;
     this.been.clear();
-    this.build = build; this.offers = { ...offer(build), swap: offerWeapons(build) }; this.picked = 0; this.chosen = null; this.done = {};
+    this.build = build; this.offers = { ...offer(build), swap: offerWeapons(build, Math.random, this.has) }; this.picked = 0; this.chosen = null; this.done = {};
     $('garden').hidden = false; $('gardenmain').hidden = true;
     $('gardenwave').textContent = `${typeof wave === 'string' ? wave : `Wave ${wave} survived`}. Pick a body part, a weapon mod and an item. New weapons are optional.`;
     $('gardennote').textContent = '';
