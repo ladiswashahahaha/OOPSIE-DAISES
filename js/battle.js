@@ -432,13 +432,14 @@ export class Battle {
     return caught;
   }
   landReturned(shot, hit) {
-    if (shot.punch && hit?.target === this.boss) {
+    let spent = false; // it still goes off, but this punch has done all it can
+    if (shot.punch && hit && this.boss && (hit.target === this.boss || hit.target.boss === this.boss)) {
       const n = this.boss.rally(shot.punch, shot.damage);
       if (n === 'bat') { this.game.play('clang', shot); if (this.link?.guest) this.link.bat(); else this.boss.bat(this.game.player()); }
-      if (n === 'bat' || !n) return;
-      shot.damage = n;
+      if (n === 'bat' || (!n && this.boss.small)) return;
+      shot.damage = n; spent = !n;
     }
-    if (hit) this.game.struck(hit.target, shot.damage * (hit.blocked ? 0.5 : hit.crit ? 1.5 : 1), hit.crit, { x: shot.x, y: shot.y, z: shot.z });
+    if (hit && !spent) this.game.struck(hit.target, shot.damage * (hit.blocked ? 0.5 : hit.crit ? 1.5 : 1), hit.crit, { x: shot.x, y: shot.y, z: shot.z });
     this.explosion({ x: shot.x, y: shot.y - 0.6, z: shot.z }, PARRY.splash * (shot.big ? 1.5 : 1), shot);
   }
   /** Does its shield take the punch? */

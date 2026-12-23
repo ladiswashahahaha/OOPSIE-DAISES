@@ -7,6 +7,7 @@ import { Landlord } from '../js/landlord.js';
 import { GAZE, Overseer } from '../js/overseer.js';
 import { Nav } from '../js/nav.js';
 import { createPlayer, stepPlayer, pushPlayer } from '../js/player.js';
+import { RALLY } from '../js/boss.js';
 import { BOSSES_ABOUT, pickBoss } from '../js/waves.js';
 
 const DT = 1 / 120, idle = { forward: 0, right: 0, jump: false, slide: false, yaw: 0 };
@@ -125,9 +126,9 @@ test('The Overseer: without lenses it is blind and helpless for a while, then gr
 test('The Overseer: walls stop its stare, and it locks its aim before it fires', () => {
   const f = setUp(Overseer, buildObservatory); f.go(7.2); f.boss.enter('stare');
   let last = null, turned = 0, fired = false;
-  f.go(GAZE.warn + GAZE.lock + 0.3, () => idle, () => { const l = f.boss.look; if (last && f.boss.gaze?.live) fired = true; else if (last && f.boss.clock > GAZE.warn + 0.03) turned += Math.hypot(l.x - last.x, l.y - last.y, l.z - last.z); last = { ...l }; });
+  f.go(GAZE.warn + GAZE.lock + 0.3, () => idle, () => { const l = f.boss.facing; if (last && f.boss.gaze?.live) fired = true; else if (last && f.boss.clock > GAZE.warn + 0.03) turned += Math.hypot(l.x - last.x, l.y - last.y, l.z - last.z); last = { ...l }; });
   assert.ok(fired); assert.ok(turned < 0.05, `turned ${turned}`);
-  f.boss.map.solids.push({ x0: f.boss.x + f.boss.look.x * 9 - 3, x1: f.boss.x + f.boss.look.x * 9 + 3, y0: -50, y1: 50, z0: f.boss.z + f.boss.look.z * 9 - 3, z1: f.boss.z + f.boss.look.z * 9 + 3 });
+  f.boss.map.solids.push({ x0: f.boss.x + f.boss.facing.x * 9 - 3, x1: f.boss.x + f.boss.facing.x * 9 + 3, y0: -50, y1: 50, z0: f.boss.z + f.boss.facing.z * 9 - 3, z1: f.boss.z + f.boss.facing.z * 9 + 3 });
   f.boss.measure(); assert.ok(f.boss.gaze.length < 12);
 });
 test('a whole burst in your face hurts as much as one bullet, and then the next one counts again', () => {
@@ -135,4 +136,32 @@ test('a whole burst in your face hurts as much as one bullet, and then the next 
   boss.time = 0; volley(); boss.harm(DT, player, player); assert.equal(Math.round(f.log.hurt), 7);
   for (let t = 0; t < 0.12; t += DT) boss.harm(DT, player, player);
   boss.bolts.length = 0; volley(); boss.harm(DT, player, player); assert.equal(Math.round(f.log.hurt), 14, 'also on a computer that does not run the boss');
+});
+for (const [name, Fight, arena] of KINDS) {
+  test(`${name}: one parried burst takes a bite, not a third of its health, and only from that punch`, () => {
+    const { boss } = setUp(Fight, arena), send = (n, damage) => { let sum = 0; for (let i = 0; i < n; i++) sum += boss.rally(boss.punch, damage); return sum; };
+    boss.punched(); assert.equal(send(1, 130), 130, 'one shot counts in full');
+    boss.punched(); assert.equal(send(1, 260), 260, 'a big one too');
+    boss.punched(); assert.equal(send(60, 130), RALLY.cap); assert.equal(send(5, 130), 0, 'nothing left in this punch');
+    boss.punched(); assert.equal(send(1, 130), 130, 'the next parry counts again');
+    assert.ok((RALLY.cap * 1.5) / boss.maxHealth < 0.06);
+  });
+  test(`${name}: the first visit is the gentle one, later ones fight meaner and not just harder`, () => {
+    const [a, b, c] = [1, 2, 4].map((l) => setUp(Fight, arena, null, l).boss);
+    assert.ok(![2, 3].some((l) => a.mad(l))); assert.ok(b.mad(2) && !b.mad(3) && c.mad(3));
+    assert.equal(a.breather(1), 1); assert.equal(a.angryAt(0.4), 0.4); assert.equal(a.power, Fight === Landlord ? 0.75 : 1);
+    assert.ok(b.breather(1) < 1 && c.breather(1) < b.breather(1)); assert.ok(a.angryAt(0.4) < b.angryAt(0.4) && b.angryAt(0.4) < c.angryAt(0.4));
+    assert.ok(c.maxHealth > a.maxHealth * 4);
+  });
+}
+test('The Landlord: from the second visit its knees lock for a while after it got up, and then they can break again', () => {
+  for (const level of [1, 2]) {
+    const f = setUp(Landlord, buildBackyard, null, level); f.go(7.1);
+    const foot = f.boss.feet[0]; f.boss.damage(foot.health + 1, foot); f.boss.enter('stalk');
+    f.go(7, () => idle, () => { f.player.y = Math.max(f.player.y, 0); }); assert.notEqual(f.boss.state, 'kneel');
+    assert.equal(f.boss.braced, level > 1);
+    const other = f.boss.feet[1], had = other.health; f.boss.damage(50, other); assert.equal(other.health, level > 1 ? had : had - 50);
+    assert.equal(f.boss.pack().feet[1][3], level > 1 ? 0 : 1, 'friends see the lights go out');
+    f.go(10); assert.ok(!f.boss.braced); f.boss.damage(1, other); assert.ok(other.health < had + 1);
+  }
 });

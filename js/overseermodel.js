@@ -110,11 +110,11 @@ export class OverseerView extends BossView {
     this.beams.forEach((b, i) => {
       const s = spokes[i];
       if (s) { const y = s.high > 0.5 ? 1.6 : 0.6; this.aim(b, { x: 0, y, z: 0 }, { x: Math.sin(s.angle), y: 0, z: Math.cos(s.angle) }, s.length ?? 60, 0.42, s.live, time); }
-      else if (i === 5 && boss?.gaze) { const l = boss.look; this.aim(b, { x: boss.x + l.x * R, y: boss.y + l.y * R, z: boss.z + l.z * R }, l, Math.max(0.1, (boss.gaze.length ?? 0) - R), GAZE.width, boss.gaze.live, time); }
+      else if (i === 5 && boss?.gaze) { const l = boss.facing; this.aim(b, { x: boss.x + l.x * R, y: boss.y + l.y * R, z: boss.z + l.z * R }, l, Math.max(0.1, (boss.gaze.length ?? 0) - R), GAZE.width, boss.gaze.live, time); }
       else b.visible = false;
     });
     if (!this.root.visible) return;
-    const { joints: j } = this, l = boss.look, wild = boss.state === 'blind' || boss.state === 'dying';
+    const { joints: j } = this, l = boss.facing, wild = boss.state === 'blind' || boss.state === 'dying';
     this.eye.position.set(boss.x, boss.y, boss.z);
     this.eye.lookAt(boss.x + l.x, boss.y + l.y, boss.z + l.z);
     const blink = boss.lid * (Math.sin(time * 0.9) > 0.985 && !boss.gaze ? 0.3 : 1), wide = blink * (boss.gaze ? 1.15 : 1);

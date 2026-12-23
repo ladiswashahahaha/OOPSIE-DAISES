@@ -89,6 +89,8 @@ for (const [name, Fight, arena] of [['Demolisher', Demolisher, buildLavaPit], ['
     assert.ok(states.size > 3, [...states].join());
     const target = real.worms?.[0] ?? real.feet?.[2] ?? real.lenses?.[3] ?? real;
     assert.ok(real.part(real.nameOf(target)) === target, 'the name of a part finds that part again');
+    if (!real.worms) assert.ok(real.part(real.nameOf(real)) === real, 'and so does the boss as a whole');
+    for (const mark of ['look', 'body', 'event']) assert.equal(mark in real, false, `battle.js would take a boss with .${mark} for something else, and a friend's hits would be lost`);
   });
 }
 

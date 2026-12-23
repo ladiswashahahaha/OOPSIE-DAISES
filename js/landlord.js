@@ -28,9 +28,13 @@ export class Landlord extends Boss {
     this.yaw = Math.atan2(from.x, from.z);
     this.feet = SIDES.map(([x, z], i) => ({ i, side: x, front: z, boss: this, health: KNEE * this.health / HEALTH, most: KNEE * this.health / HEALTH, flash: 0, step: null, ...this.folded(x, z) }));
     for (const f of this.feet) f.centre = () => this.knee(f); // what you shoot at is its knee
-    this.ball = null; this.vent = null; this.under = 0; this.leapt = 0;
+    this.ball = null; this.vent = null; this.under = 0; this.leapt = 0; this.steady = 0;
     this.enter('intro');
   }
+  /** How long it stays down on a broken knee. */
+  get down() { return Math.max(2, 3.4 - (this.level - 1) * 0.45); }
+  /** From its second visit on it learns: for a while after it got up, the knees are locked and their lights are out. */
+  get braced() { return this.steady > 0; }
   get y() { return this.h; }
   centre() { return this.place(EYE); }
   /** Turns a spot on its body into a spot in the world. */
@@ -51,6 +55,7 @@ export class Landlord extends Boss {
     const x = this.x, z = this.z;
     super.think(dt, player, footing);
     this.vx = (this.x - x) / dt; this.vz = (this.z - z) / dt;
+    this.steady = Math.max(0, this.steady - dt);
     for (const f of this.feet) f.flash = Math.max(0, f.flash - dt);
     if (this.alive && !['intro', 'leap'].includes(this.state)) { this.walk(dt); this.heat(dt, player); }
   }
@@ -119,11 +124,11 @@ export class Landlord extends Boss {
     this.turn(player, dt, 1.5); this.rise(STAND, dt); this.lean = this.near(this.lean, 0, 4, dt); this.mouth = this.near(this.mouth, 0, 5, dt);
     const d = flat(this, player) || 1;
     if (!this.vent) this.go(player.x + ((this.x - player.x) / d) * 13, player.z + ((this.z - player.z) / d) * 13, 8 * this.tempo, dt);
-    if (this.enraged && this.at(0, 0.5)) this.fan(player, 5, 0.5);
-    if (this.clock < 1.15) return;
+    if (this.mad(3) && this.at(0, 0.5)) this.fan(player, 5, 0.5);
+    if (this.clock < this.breather(1.15)) return;
     const broken = this.feet.find((f) => f.health <= 0);
     if (broken) { this.broken = broken; this.enter('kneel'); return; }
-    if (!this.enraged && this.health < this.maxHealth * 0.4) { this.enraged = true; this.enter('rage'); return; }
+    if (!this.enraged && this.health < this.maxHealth * this.angryAt(0.4)) { this.enraged = true; this.enter('rage'); return; }
     if ((footing.y > 5.5 || player.y > STAND) && Math.random() < 0.6 && this.lastMove !== 'leap') { this.lastMove = 'leap'; this.enter('leap'); return; } // no camping on the roofs
     this.choose(['stomp', 'stomp', 'leap', 'swing', 'notices', 'evict', 'trample']);
   }
@@ -151,14 +156,14 @@ export class Landlord extends Boss {
     if (this.at(2, 1.14)) f.step = { from: { x: f.x, y: f.y, z: f.z }, to: this.target, t: 0, time: 0.18 / this.tempo, lift: 0, stomp: true };
     if (this.clock > 1.8) {
       this.raised = null;
-      if ((this.enraged || this.level > 2) && (this.stomps = (this.stomps ?? 0) + 1) < 2) { this.enter('stomp'); return; }
+      if (this.mad(2) && (this.stomps = (this.stomps ?? 0) + 1) < 2) { this.enter('stomp'); return; }
       this.stomps = 0; this.enter('stalk');
     }
   }
   crash(f) {
     this.api.sound('slam', f); this.api.shake(1);
     this.api.explosion(f, 4.8, null, { damage: 24 * this.power, quiet: true });
-    this.ripple(f, 17, 12, 34); if (this.enraged) this.ripple(f, 11, 12, 26, 2);
+    this.ripple(f, 17, 12, 34); if (this.mad(3)) this.ripple(f, 11, 12, 26, 2);
   }
   /** It jumps. All of it. */
   leap(dt, player, footing) {
@@ -181,12 +186,12 @@ export class Landlord extends Boss {
     if (this.at(2, 0.65 + air)) {
       this.api.sound('slam'); this.api.sound('boom'); this.api.shake(1.4);
       this.api.explosion(j.to, 9.5, null, { damage: 28 * this.power, quiet: true });
-      this.ripple(j.to, 19, 12, 44, 6); if (this.enraged) this.ripple(j.to, 12, 12, 34, 5);
+      this.ripple(j.to, 19, 12, 44, 6); if (this.mad(2)) this.ripple(j.to, 12, 12, 34, 5);
       this.clock = 0.65 + air;
     }
     if (this.did >= 3) this.rise(this.clock < 2.1 ? 6.5 : STAND, dt, 4);
     if (this.clock > 2.5) {
-      if (this.enraged && !this.leapt) { this.leapt = 1; this.enter('leap'); return; }
+      if (this.mad(3) && !this.leapt) { this.leapt = 1; this.enter('leap'); return; }
       this.leapt = 0; this.enter('stalk');
     }
   }
@@ -204,7 +209,7 @@ export class Landlord extends Boss {
     this.lean = Math.sin(b.angle - this.yaw) * 0.06;
     const beat = Math.floor(this.clock / 1.1);
     if (beat !== this.swung) { this.swung = beat; this.api.sound('swoosh', b); }
-    if (this.enraged && k > 0.2 && k < 0.8) { this.paper = (this.paper ?? 0) - dt; if (this.paper <= 0) { this.paper = 0.9; this.fan(player, 3, 0.3); } }
+    if (this.mad(2) && k > 0.2 && k < 0.8) { this.paper = (this.paper ?? 0) - dt; if (this.paper <= 0) { this.paper = 0.9; this.fan(player, 3, 0.3); } }
     if (k >= 1) { this.ball = null; this.enter('stalk'); }
   }
   /** Final notices, straight from the windows. */
@@ -244,21 +249,22 @@ export class Landlord extends Boss {
     }
     const there = this.go(this.target.x, this.target.z, 19 * this.tempo, dt);
     this.api.shake(0.2);
-    if (there || this.clock > 4.5) { if (this.enraged && !this.again) { this.again = true; this.enter('trample'); } else { this.again = false; this.enter('stalk'); } }
+    if (there || this.clock > 4.5) { if (this.mad(2) && !this.again) { this.again = true; this.enter('trample'); } else { this.again = false; this.enter('stalk'); } }
   }
   /** A knee gave way. While it is down it can't chase you, so it opens every window it has. */
   kneel(dt, player) {
     const f = this.broken;
     if (this.at(0, 0)) { this.api.sound('shriek'); this.api.announce('FORECLOSED'); this.raised = null; this.sent = 0; }
-    this.rise(this.clock < 3.4 ? 1.2 : STAND, dt, this.clock < 3.4 ? 8 : 3);
-    this.lean = this.near(this.lean, this.clock < 3.4 ? f.front * 0.16 : 0, 6, dt);
+    const down = this.down;
+    this.rise(this.clock < down ? 1.2 : STAND, dt, this.clock < down ? 8 : 3);
+    this.lean = this.near(this.lean, this.clock < down ? f.front * 0.16 : 0, 6, dt);
     if (this.at(1, 0.35)) { this.api.sound('slam'); this.api.shake(1); this.ripple({ x: this.x, y: this.floor(this.x, this.z, 9), z: this.z }, 16, 12, 38, 8); }
-    if (this.clock > 0.9 + this.sent * 0.75 && this.clock < 3.4) {
+    if (this.clock > 0.9 + this.sent * 0.75 && this.clock < down) {
       const n = 16 + (this.enraged ? 6 : 0), off = this.sent++ * 0.2;
       for (let i = 0; i < n; i++) { const a = (i / n) * TAU + off; this.shoot({ x: this.x + Math.sin(a) * 8, y: player.y + 1, z: this.z + Math.cos(a) * 8 }, { x: Math.sin(a), y: 0, z: Math.cos(a) }, 13, 7, 4); }
       this.api.sound('bloom', this);
     }
-    if (this.clock > 4) { for (const o of this.feet) { const more = o.most * (o === f ? 0.5 : 0.15); o.most += more; if (o !== f && o.health > 0) o.health += more; } f.health = f.most; this.broken = null; this.enter('stalk'); }
+    if (this.clock > down + 0.6) { this.steady = this.level > 1 ? 3 + 2 * Math.min(4, this.level) : 0; for (const o of this.feet) { const more = o.most * (o === f ? 0.5 : 0.15); o.most += more; if (o !== f && o.health > 0) o.health += more; } f.health = f.most; this.broken = null; this.enter('stalk'); }
   }
   dying(dt) {
     this.ball = null; this.vent = null; this.api.shake(0.5);
@@ -295,7 +301,7 @@ export class Landlord extends Boss {
     test(this.place(EYE), EYE.r, true);
     for (const b of BODY) test(this.place(b), b.r, false);
     for (const f of this.feet) {
-      const k = this.knee(f), whole = f.health > 0;
+      const k = this.knee(f), whole = f.health > 0 && !this.braced;
       test(k, 2, whole, whole ? f : this);
       for (const t of [0.05, 0.35, 0.65]) test({ x: mix(f.x, k.x, t), y: mix(f.y + 1, k.y, t), z: mix(f.z, k.z, t) }, t < 0.1 ? 1.9 : 1.2, false);
     }
@@ -304,9 +310,9 @@ export class Landlord extends Boss {
   /** Returns true when this finished it off. part: a knee. */
   damage(amount, part) {
     if (!this.alive) return false;
-    if (this.state === 'kneel' && this.clock < 3.4) amount *= 1.5;
+    if (this.state === 'kneel' && this.clock < this.down) amount *= 1.5;
     this.health = Math.max(0, this.health - amount); this.flash = 0.1;
-    if (part?.health > 0) { part.health -= amount; part.flash = 0.12; if (part.health <= 0) { this.api.unplate(this.knee(part)); this.api.sound('snap', part); } }
+    if (part?.health > 0 && !this.braced) { part.health -= amount; part.flash = 0.12; if (part.health <= 0) { this.api.unplate(this.knee(part)); this.api.sound('snap', part); } }
     if (this.health > 0) return false;
     this.dies(); this.ball = null; this.vent = null; this.raised = null;
     return true;
@@ -314,7 +320,7 @@ export class Landlord extends Boss {
   // ---------- For players on other computers ----------
   pack() {
     const { state, clock, x, z, h, yaw, lean, lit, mouth, enraged, health, maxHealth, ball: b, vent: v } = this;
-    return { state, clock, x, z, h, yaw, lean, lit, mouth, enraged, health, maxHealth, hot: this.flash > 0, feet: this.feet.map((f) => [...list(f), f.health > 0 ? 1 : 0, f.flash > 0 ? 1 : 0]), ball: b && { x: b.x, y: b.y, z: b.z, angle: b.angle, r: b.r, turn: b.turn }, vent: v && { x: v.x, y: v.y, z: v.z, t: v.t, live: v.live } };
+    return { state, clock, x, z, h, yaw, lean, lit, mouth, enraged, health, maxHealth, hot: this.flash > 0, feet: this.feet.map((f) => [...list(f), f.health > 0 && !this.braced ? 1 : 0, f.flash > 0 ? 1 : 0]), ball: b && { x: b.x, y: b.y, z: b.z, angle: b.angle, r: b.r, turn: b.turn }, vent: v && { x: v.x, y: v.y, z: v.z, t: v.t, live: v.live } };
   }
   unpack({ hot, feet, ...rest }) {
     if (rest.state === 'dying' && this.alive) { this.alive = false; this.wipe(); }

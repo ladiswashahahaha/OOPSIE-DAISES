@@ -24,7 +24,7 @@ export class Overseer extends Boss {
     this.enter('intro');
   }
   centre() { return { x: this.x, y: this.y, z: this.z }; }
-  get look() { const c = Math.cos(this.pitch); return { x: Math.sin(this.yaw) * c, y: Math.sin(this.pitch), z: Math.cos(this.yaw) * c }; }
+  get facing() { const c = Math.cos(this.pitch); return { x: Math.sin(this.yaw) * c, y: Math.sin(this.pitch), z: Math.cos(this.yaw) * c }; }
   /** Puts the lenses round the eye. */
   settle(dt) {
     this.orbit += dt * (this.enraged ? 1.1 : 0.7);
@@ -59,7 +59,7 @@ export class Overseer extends Boss {
     this.wait -= dt * this.tempo;
     const alive = this.lenses.filter((l) => l.health > 0);
     if (this.wait > 0 || !alive.length) return;
-    this.wait = alive.length > 4 ? 0.9 : 1.25;
+    this.wait = this.breather(alive.length > 4 ? 0.9 : 1.25);
     const l = alive[this.turnN++ % alive.length], t = flat(l, player) / 22 * 0.7;
     this.shoot(l, unit(player.x + player.vx * t - l.x, player.y + 0.9 - l.y, player.z + player.vz * t - l.z), 22, 6);
     this.api.sound('pip', l);
@@ -82,9 +82,9 @@ export class Overseer extends Boss {
   }
   drift(dt, player, footing) {
     this.hover(player, footing, dt, 2.2); this.face(player, dt, 4); this.lid = this.near(this.lid, 1, 8, dt);
-    if (this.clock < 0.8) return;
+    if (this.clock < this.breather(0.8)) return;
     if (!this.lenses.some((l) => l.health > 0)) { this.enter('blind'); return; }
-    if (!this.enraged && this.health < this.maxHealth * 0.45) { this.enraged = true; this.enter('rage'); return; }
+    if (!this.enraged && this.health < this.maxHealth * this.angryAt(0.45)) { this.enraged = true; this.enter('rage'); return; }
     if ((this.crowd ?? [player]).some((p) => flat(p, this) < 9) && this.lastMove !== 'blink') { this.lastMove = 'blink'; this.enter('blink'); return; } // keep your distance
     if (this.blocked(this, player) && !['storm', 'blink'].includes(this.lastMove)) { this.lastMove = Math.random() < 0.6 ? 'storm' : 'blink'; this.enter(this.lastMove); return; } // a pillar is for catching your breath, not for staying behind
     this.choose(['petals', 'petals', 'spiral', 'spin', 'spin', 'stare', 'storm', 'blink']);
@@ -102,7 +102,7 @@ export class Overseer extends Boss {
     if (this.at(0, 0)) { this.api.sound('gulp', this); this.sent = 0; }
     const most = 4 + Math.min(3, this.level - 1) + (this.enraged ? 2 : 0);
     if (this.sent < most && this.clock > 0.7 + this.sent * 0.55) {
-      const n = this.sent++, l = this.look, s = unit(l.z, 0, -l.x), u = { x: l.y * s.z, y: l.z * s.x - l.x * s.z, z: -l.y * s.x };
+      const n = this.sent++, l = this.facing, s = unit(l.z, 0, -l.x), u = { x: l.y * s.z, y: l.z * s.x - l.x * s.z, z: -l.y * s.x };
       const from = { x: this.x + l.x * R, y: this.y + l.y * R, z: this.z + l.z * R };
       for (const [count, wide] of [[14, 0.36], [8, 0.17]]) for (let i = 0; i < count; i++) {
         const a = (i / count) * TAU + n * 0.22, c = Math.cos(a) * wide, v = Math.sin(a) * wide;
@@ -137,7 +137,7 @@ export class Overseer extends Boss {
       this.way = Math.random() < 0.5 ? 1 : -1; this.sent = 0;
     }
     if (this.at(1, warn)) { this.api.sound('beam'); for (const s of this.spokes) s.live = true; }
-    if (this.enraged && this.at(2, warn + time * 0.55)) { this.way *= -1; this.api.sound('glint', this); }
+    if (this.mad(3) && this.at(2, warn + time * 0.55)) { this.way *= -1; this.api.sound('glint', this); }
     const speed = clamp((this.clock - warn) * 1.2, 0, 0.8) * this.way;
     for (const s of this.spokes) s.angle += speed * dt * this.tempo;
     if (this.clock > warn && this.clock > warn + this.sent * 0.6) { this.sent++; if (Math.abs(footing.y) > 1.5) this.strike(footing.x, footing.z, footing, 0.8 / this.tempo, 3.4, 13); } // out of reach of the beams, so lightning it is
@@ -154,7 +154,7 @@ export class Overseer extends Boss {
     if (this.gaze?.live) this.api.shake(0.3);
     if (this.clock > warn + fire) {
       this.gaze = null;
-      if (this.enraged && !this.again) { this.again = true; this.enter('stare'); } else { this.again = false; this.enter('drift'); }
+      if (this.mad(3) && !this.again) { this.again = true; this.enter('stare'); } else { this.again = false; this.enter('drift'); }
     }
   }
   /** Lightning, where you are and where you are going. */
@@ -189,7 +189,7 @@ export class Overseer extends Boss {
   }
   /** Every lens is gone. It drops out of the air and thrashes about until new ones grow. */
   blind(dt, player) {
-    const time = 4.4;
+    const time = Math.max(3, 4.4 - (this.level - 1) * 0.45);
     if (this.at(0, 0)) { this.api.sound('screech'); this.api.announce('BLINDED'); this.sent = 0; this.spread = 0; }
     this.float(clamp(this.x, -5, 5), R - 0.3 + (this.clock > time - 0.7 ? 6 : 0), clamp(this.z, -5, 5), this.clock > time - 0.7 ? 3 : 5, dt);
     this.yaw += dt * 5 * Math.sin(this.clock * 3.1); this.pitch = Math.sin(this.clock * 7) * 0.4; this.lid = 1;
@@ -200,7 +200,7 @@ export class Overseer extends Boss {
       if (this.sent % 3 === 0) this.api.sound('spit', this);
     }
     if (this.clock > time) {
-      this.lenses.forEach((l, i) => { l.most *= 1.4; if (i < (this.enraged ? 6 : 4)) l.health = l.most; });
+      this.lenses.forEach((l, i) => { l.most *= 1.4; if (i < (this.mad(2) ? 6 : 4)) l.health = l.most; });
       this.enter('regrow');
     }
   }
@@ -225,7 +225,7 @@ export class Overseer extends Boss {
   }
   /** How long every beam is right now. */
   measure() {
-    if (this.gaze) this.gaze.length = this.reach(this, this.look, GAZE.reach);
+    if (this.gaze) this.gaze.length = this.reach(this, this.facing, GAZE.reach);
     for (const s of this.spokes) s.length = this.reach({ x: 0, y: s.high > 0.5 ? SPOKE.high : SPOKE.low, z: 0 }, { x: Math.sin(s.angle), y: 0, z: Math.cos(s.angle) }, 60);
   }
   harm(dt, player, footing) {
@@ -234,7 +234,7 @@ export class Overseer extends Boss {
     if (this.burnWait > 0) return;
     const g = this.gaze;
     if (g?.live) {
-      const l = this.look, along = clamp((player.x - this.x) * l.x + (player.y + 0.9 - this.y) * l.y + (player.z - this.z) * l.z, 0, g.length ?? 0);
+      const l = this.facing, along = clamp((player.x - this.x) * l.x + (player.y + 0.9 - this.y) * l.y + (player.z - this.z) * l.z, 0, g.length ?? 0);
       if (apart(player, { x: this.x + l.x * along, y: this.y + l.y * along, z: this.z + l.z * along }) < GAZE.width + 0.35) { this.burnWait = 0.3; this.api.hurt(10 * this.power, this, { burn: true }); }
     }
     for (const s of this.spokes) {
@@ -253,7 +253,7 @@ export class Overseer extends Boss {
   // ---------- Being shot ----------
   hit(o, d, far) {
     if (!this.alive || this.hidden || this.state === 'intro') return null;
-    const l = this.look, t = raySphere(o, d, this, R);
+    const l = this.facing, t = raySphere(o, d, this, R);
     let best = null;
     if (t !== null && t < far) { // only the pupil is soft
       const front = ((o.x + d.x * t - this.x) * l.x + (o.y + d.y * t - this.y) * l.y + (o.z + d.z * t - this.z) * l.z) / R;
