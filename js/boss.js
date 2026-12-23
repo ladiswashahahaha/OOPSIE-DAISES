@@ -18,18 +18,36 @@ export function apart(player, p) {
   return Math.hypot(player.x - p.x, y - p.y, player.z - p.z);
 }
 
+/**
+ * What one parry can do to a boss. These fill the air with bullets, so a whole burst sent back must not melt them:
+ * the first shot counts in full, every later one from the same punch only this share, up to cap in all.
+ */
+export const RALLY = { rest: 0.25, cap: 160 };
+
+/**
+ * How much meaner a boss is every time it comes back (level 1 is wave 10, level 2 is wave 20, and so on). By then you
+ * have upgrades and special guns, so health climbs fast. What it does changes too: see mad() and angryAt.
+ */
+export const LATER = { health: 1.4, power: 0.32, tempo: 0.09, angry: 0.15 };
+
 export class Boss {
   /** health: at level 1. Any boss can be the first one you meet, so level 1 is always the gentle version. */
   constructor(level, map, nav, api, health) {
     Object.assign(this, { level, map, nav, api });
-    this.maxHealth = this.health = health * (1 + (level - 1) * 0.6);
-    this.power = 1 + (level - 1) * 0.2;
-    this.tempoBase = Math.min(1.5, 1 + (level - 1) * 0.09);
+    this.maxHealth = this.health = health * (1 + (level - 1) * LATER.health);
+    this.power = 1 + (level - 1) * LATER.power;
+    this.tempoBase = Math.min(1.5, 1 + (level - 1) * LATER.tempo);
     this.enraged = false; this.alive = true; this.flash = 0; this.up = 1; this.time = 0;
-    this.lastMove = ''; this.touchWait = 0;
+    this.lastMove = ''; this.touchWait = 0; this.punch = null; // your latest punch: see RALLY
     this.waves = []; this.bolts = []; this.blobs = []; this.strikes = [];
   }
   get tempo() { return this.tempoBase * (this.enraged ? 1.25 : 1); }
+  /** Does it fight like it's angry already? From this level on it always does, before that only once it is. */
+  mad(level) { return this.enraged || this.level >= level; }
+  /** The share of its health at which it gets angry: sooner every time. */
+  angryAt(first) { return Math.min(0.8, first + (this.level - 1) * LATER.angry); }
+  /** Seconds between two attacks, shorter every time. */
+  breather(first) { return first * Math.max(0.55, 1 - (this.level - 1) * 0.15); }
   enter(state) { this.state = state; this.clock = 0; this.did = 0; }
   /** True once, when the clock passes a moment. Moments must be asked for in order. */
   at(n, moment) { if (this.did > n || this.clock < moment) return false; this.did = n + 1; return true; }
@@ -45,6 +63,15 @@ export class Boss {
     this.time += dt; this.flash = Math.max(0, this.flash - dt);
     this.clock += dt * (['intro', 'dying', 'gone'].includes(this.state) ? 1 : this.tempo);
     this[this.state](dt, player, footing);
+  }
+  /** You throw a punch. Every computer keeps count for its own player. */
+  punched() { this.punch = { left: RALLY.cap, sent: 0 }; }
+  /** A shot sent back by this punch arrives. Returns the damage it does. */
+  rally(punch, damage) {
+    if (!punch.sent++) { punch.left -= damage; return damage; }
+    const n = Math.max(0, Math.min(damage * RALLY.rest, punch.left));
+    punch.left -= n;
+    return n;
   }
   dies() { this.alive = false; this.wipe(); this.enter('dying'); }
   wipe() { this.waves = []; this.bolts = []; this.blobs = []; this.strikes = []; }

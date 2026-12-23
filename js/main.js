@@ -1032,9 +1032,12 @@ function stepFist(dt) {
   lookAlong();
   const kit = build.stats.fist;
   if (kit.flurry && slapping && held('punch')) fist.press(); // this one you can hold down
-  const news = fist.step(dt, parry, landPunch, kit);
+  let told = false;
+  const tell = () => { if (fist.opened && !told) { told = true; foes.swung?.(); } }; // before it catches anything, also in the very same moment
+  const news = fist.step(dt, () => { tell(); return parry(); }, landPunch, kit);
+  tell();
   if (news === 'swing') {
-    play(kit.sound); if (fist.opened) foes.swung?.();
+    play(kit.sound);
     knuckles.swing(from, aim, lunge());
     if (kit.dash) showFist(effects, kit, from.clone().addScaledVector(up.set(0, 1, 0), -0.35), aim);
     if (!kit.far && !(kit.gulp && knuckles.full) && fist.opened) shareFist();

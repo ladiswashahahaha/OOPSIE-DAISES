@@ -167,7 +167,7 @@ export class LandlordView extends BossView {
       const leg = this.legs[i], k = boss.knee(f), hip = this.a.set(k.hip.x, k.hip.y - 1, k.hip.z), knee = this.b.set(k.x, k.y, k.z), foot = this.v.set(f.x, f.y + 2.2, f.z);
       this.stretch(leg.upper, hip, knee); this.stretch(leg.lower, knee, foot);
       leg.knee.position.copy(knee); leg.knee.quaternion.copy(leg.lower.quaternion);
-      leg.core.position.copy(knee); leg.core.quaternion.copy(leg.lower.quaternion); leg.core.visible = f.health > 0; leg.core.scale.setScalar(1 + Math.sin(time * 5 + i) * 0.05);
+      leg.core.position.copy(knee); leg.core.quaternion.copy(leg.lower.quaternion); leg.core.visible = f.health > 0 && !boss.braced; leg.core.scale.setScalar(1 + Math.sin(time * 5 + i) * 0.05);
       leg.foot.position.set(f.x, f.y, f.z); leg.foot.rotation.y = Math.atan2(f.x - boss.x, f.z - boss.z);
       leg.own.userData.flash.value = Math.max(Math.min(0.3, boss.flash * 3), f.flash * 5); leg.own.userData.pulse.value = boss.lit * pulse;
     });
