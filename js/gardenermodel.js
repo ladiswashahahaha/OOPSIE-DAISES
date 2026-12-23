@@ -19,39 +19,9 @@ function hatOn(s) {
 }
 export function buildHat() { const s = new Sculpt(60); s.joint('hat', null, [0, 0, 0]); hatOn(s); return s.finish(); }
 
-/** What he looks like when he isn't joking: see grudgemodel.js. Every part is a joint, hidden until it is time for it. */
-const ARMS = 7;
-export const THORNY = ARMS;
-function madness(s) {
-  const thorn = (at, to) => s.limb(at, to, [[0, 0.022, 0.022], [1, 0.002, 0.002]], { cell: 'bone', tint: '#e8d8a0' }), stem = { cell: 'sinew', tint: DEEP, shade: [0.7, 1.1] }, white = { cell: 'plain', tint: '#f4f2f4', glow: 0.9, section: circle(12) }, black = { cell: 'plain', tint: '#050407', section: circle(12) };
-  s.joint('stare', 'head', [0, 0.145, 0.15]);
-  s.both(() => { s.limb([0.068, 0, -0.012], [0.068, 0, 0.008], [[0, 0.118, 0.112], [1, 0.108, 0.102]], white); s.limb([0.066, 0, 0.004], [0.065, 0, 0.0125], [[0, 0.05, 0.05], [1, 0.044, 0.044]], black); });
-  s.joint('grin', 'head', [0, 0.062, 0.152]);
-  s.slab([[-0.115, 0.012], [0.115, 0.012], [0.07, -0.05], [0, -0.066], [-0.07, -0.05]], 0.016, { cell: 'plain', tint: '#120608' });
-  for (let i = 0; i < 9; i++) { const x = -0.092 + i * 0.023; s.limb([x, 0.012, 0.011], [x, -0.022 - (i % 2) * 0.008, 0.013], [[0, 0.02, 0.012], [1, 0.002, 0.002]], { cell: 'bone', tint: CREAM }); if (i > 1 && i < 7) s.limb([x + 0.01, -0.058 + Math.abs(i - 4) * 0.006, 0.011], [x + 0.01, -0.03, 0.013], [[0, 0.018, 0.012], [1, 0.002, 0.002]], { cell: 'bone', tint: CREAM }); }
-  // And under that there is only the dark, with another face in it: wrongface.js.
-  s.joint('wrong', 'head', [0, 0, 0.05]);
-  s.loft([[-0.4, 0.1, 0.12], [-0.3, 0.24, 0.24], [-0.1, 0.36, 0.3], [0.1, 0.42, 0.36], [0.24, 0.38, 0.33], [0.33, 0.18, 0.16]], { cell: 'plain', tint: '#020203', section: circle(14) });
-  s.joint('cracks', 'body', [0, 0, 0]);
-  for (const [a, y, t] of [[0.4, 0.2, 0.5], [0.62, 0.12, -0.6], [-0.7, 0.17, -0.4], [2.6, 0.16, 0.5], [-2.2, 0.1, 0.2], [1.6, 0.18, -0.3]]) { const r = 0.128 + y * 0.24; s.box([0.012, 0.1, 0.012], { cell: 'plain', tint: '#1a0d0a', at: [Math.sin(a) * r, y, Math.cos(a) * r * 0.92], turn: [0, a, t] }); }
-  // Brambles round the pot, and then a whole bush of them behind his back.
-  s.joint('brambles', 'body', [0, 0, 0]);
-  for (let i = 0; i < 16; i++) { const at = (n) => { const a = n * 0.72, y = 0.03 + n * 0.017, r = 0.15 + y * 0.22; return [Math.sin(a) * r, y, Math.cos(a) * r * 0.94]; }, p = at(i), q = at(i + 1.05); s.limb(p, q, [[0, 0.032, 0.032], [1, 0.032, 0.032]], stem); thorn(p, [p[0] * 1.5, p[1] + 0.03, p[2] * 1.5]); }
-  for (let n = 0; n < ARMS; n++) {
-    const side = (n / (ARMS - 1)) * 2 - 1, long = 1.15 - Math.abs(side) * 0.3; let prev = 'body', at = [side * 0.1, 0.24, -0.14];
-    for (let k = 0; k < 4; k++) {
-      s.joint(`bush${n}${k}`, prev, at, k ? [-0.16 + k * 0.2, 0, side * -0.14] : [-0.55, 0, side * -1.25]); const l = 0.2 * long, w = 0.06 - k * 0.012;
-      s.limb([0, -0.01, 0], [0, l, 0], [[0, w, w], [1, w * 0.8, w * 0.8]], stem);
-      for (let i = 0; i < 3; i++) { const a = i * 2.1 + k, y = l * (0.2 + i * 0.3); thorn([Math.sin(a) * w * 0.4, y, Math.cos(a) * w * 0.4], [Math.sin(a) * 0.075, y + 0.03, Math.cos(a) * 0.075]); }
-      prev = `bush${n}${k}`; at = [0, l, 0];
-    }
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.limb([0, 0.2 * long, 0], [Math.sin(a) * 0.075, 0.25 * long, Math.cos(a) * 0.075], [[0, 0.03, 0.02], [0.6, 0.055, 0.02], [1, 0.004, 0.004]], { cell: 'cloth', tint: n % 2 ? '#d02a4a' : '#ff7a2a' }); } s.limb([0, 0.2 * long, 0], [0, 0.235 * long, 0], [[0, 0.05, 0.05], [1, 0.03, 0.03]], { cell: 'plain', tint: '#ffd23f', glow: 0.8 });
-  }
-}
-
-const moulds = {};
-function shape(mad) {
-  const s = new Sculpt(mad ? 40 : 60), clay = { cell: 'bone', tint: mad ? '#9c4526' : CLAY, section: circle(9) }, dark = { cell: 'plain', tint: INK };
+let mould = null;
+function shape() {
+  const s = new Sculpt(60), clay = { cell: 'bone', tint: CLAY, section: circle(9) }, dark = { cell: 'plain', tint: INK };
   s.joint('hips', null, [0, 0.27, 0]);
   s.loft([[-0.02, 0.2, 0.18], [0.03, 0.24, 0.22]], { cell: 'ribbed', tint: '#4b3a30' });
   s.both((side, n) => {
@@ -104,16 +74,15 @@ function shape(mad) {
   s.limb([0, 0, 0.04], [0, -0.05, 0.07], [[0, 0.022, 0.022], [1, 0.02, 0.02]], { cell: 'plain', tint: STEEL });
   s.limb([0, -0.17, 0.07], [0, -0.03, 0.235], [[0, 0.05, 0.05], [1, 0.03, 0.03]], { cell: 'armour', tint: SEA });
   s.limb([0, -0.035, 0.23], [0, -0.012, 0.26], [[0, 0.035, 0.035], [1, 0.075, 0.075]], { cell: 'plain', tint: STEEL, section: round });
-  if (mad) madness(s);
   return s.finish();
 }
+
 export const SPOUT = new THREE.Vector3(0, -0.012, 0.265); // on the can
 
 export class GardenerFigure {
-  /** mad: with everything in `madness`. */
-  constructor(mad = false) {
-    this.material = skin({ rim: '#7a5a40', clear: +mad });
-    Object.assign(this, (moulds[+mad] ??= shape(mad))(this.material));
+  constructor() {
+    this.material = skin({ rim: '#7a5a40', clear: 0 });
+    Object.assign(this, (mould ??= shape())(this.material));
     this.joints.plaster.visible = false;
     this.hand = new THREE.Vector3(); this.other = new THREE.Vector3(); this.pole = new THREE.Vector3();
   }
