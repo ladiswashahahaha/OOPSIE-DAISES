@@ -84,6 +84,8 @@ export class Chair {
     for (let i = 0; i < 60; i++) bits.setColorAt(i, new THREE.Color(['#86dd8a', '#d8cfb8', '#17131d', '#ffd23f'][i % 4]));
     return s;
   }
+  /** Nothing of this stays on the page, also when you leave halfway. */
+  tidy() { this.box.hidden = true; this.box.replaceChildren(); this.line = ''; this.fade(false); }
   /** A script for cutscene.js. */
   script(done) {
     const room = this.room();
@@ -99,7 +101,7 @@ export class Chair {
       } }],
       step: (dt) => this.step(dt), update: (dt) => this.draw(dt),
       input: (action) => this.input(action), move: (dx, dy) => this.move(dx, dy), tap: (x, y) => this.tap(x, y),
-      done: () => { this.box.hidden = true; this.box.replaceChildren(); this.fade(false); done?.(); },
+      done: () => { this.tidy(); done?.(); }, dropped: () => this.tidy(),
     };
   }
   step(dt) {
@@ -277,7 +279,7 @@ export class Chair {
         { until: 53.4, fov: 46, view: stage }, { until: 55.4, fov: 34, view: still(vec(2.1, 2.7, 3.2), vec(3.1, 2.5, 5.7)) }, { until: 60, fov: 58, view: wide },
       ],
       step: (dt, t) => { this.time = t; while (cues.length && t >= cues[0][0]) cues.shift()[1](); },
-      update: (dt) => this.after9(dt), done: () => { this.fade(false); this.line = ''; done?.(); },
+      update: (dt) => this.after9(dt), done: () => { this.tidy(); done?.(); }, dropped: () => this.tidy(),
     };
   }
   after9(dt) {
