@@ -72,6 +72,7 @@ export function buildSurfaces(map) {
     if (s.kind === 'pylon') lights.push({ x, y: s.y0 + 2.2, z, reach: 8, colour: AMBER });
     if (s.kind === 'lava') for (const px of cuts(s.x0, s.x1, 5)) for (const pz of cuts(s.z0, s.z1, 5)) lights.push({ x: px, y: s.y1, z: pz, reach: 6.5, colour: LAVA, soft: 0.55 });
   }
+  for (const l of map.hall?.lamps ?? []) lights.push(l);
   for (const p of map.pads) lights.push({ x: p.x, y: p.y + 0.6, z: p.z, reach: 4.5, colour: BLUE });
   if (dead) for (const l of lights) if (l.colour !== BLUE) l.colour = ASH;
   const near = new Map();
@@ -154,7 +155,7 @@ export function buildSurfaces(map) {
     }
   }
   function under(s, kind) {
-    const tile = kind === 'slab' ? 'plates' : 'rock';
+    const tile = kind === 'slab' || map.hall ? 'plates' : 'rock';
     const xs = cuts(s.x0, s.x1, TILE), zs = cuts(s.z0, s.z1, TILE);
     for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
       const [x0, x1, z0, z1] = [xs[i], xs[i + 1], zs[j], zs[j + 1]];
@@ -171,7 +172,7 @@ export function buildSurfaces(map) {
   function wallTile(kind, c, cols, r, rows) {
     if (kind === 'crate' || kind === 'pylon') return kind === 'crate' ? 'crate' : 'panel';
     if (kind === 'rock' || kind === 'lava') return 'rock';
-    if (kind === 'floor') return r === rows - 1 ? 'panel' : 'rock';
+    if (kind === 'floor') return r === rows - 1 ? 'panel' : map.hall ? 'girder' : 'rock';
     if (kind === 'slab') return 'panel';
     if (['column', 'toe', 'nail', 'bone'].includes(kind)) return 'concrete';
     if (kind === 'flesh') return 'rock';

@@ -12,7 +12,7 @@ const SHORT = 20;    // seconds: a run you left sooner than this isn't worth rem
 
 /** Whose bullet that was. */
 const SHOOTER = { dart: 'shooty', spiral: 'spinny', rain: 'floaty', seeker: 'seeky', orb: 'splitty', shard: 'splitty', bit: 'splitty', hook: 'yoinky', slug: 'snipey', spark: 'spark', petal: 'oopsie', pellet: 'oopsie', thorn: 'oopsie', batted: 'oopsie' };
-const PLACES = { lava: 'The lava', fall: 'The long way down', spark: 'A burning enemy', unknown: 'Something' };
+const PLACES = { lava: 'The lava', fall: 'The long way down', spark: 'A burning enemy', stamper: 'A stamper', unknown: 'Something' };
 /** What each kind of hit is called. A boss can have its own word for one. */
 const WORDS = {
   wave: 'shockwave', bolt: 'bullet', strike: 'strike from above', blob: 'thrown lump', touch: 'you touched it', burn: 'you were on fire',

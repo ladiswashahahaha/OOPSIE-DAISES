@@ -7,6 +7,8 @@ import { KINDS } from '../js/enemies.js';
 import { CAMPAIGN, weapon } from '../js/guns.js';
 import { Record, Tale, along, gunsBefore, nextOf, pathOf, pointOn, rating } from '../js/campaign.js';
 import { raycast, topAt } from '../js/world.js';
+import { stamperAt, under } from '../js/works.js';
+import { createPlayer, stepPlayer } from '../js/player.js';
 
 const list = (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 const walked = LEVELS.flatMap((l) => l.stages.map((s, i) => ({ l, s, i }))).filter(({ s }) => !s.boss);
@@ -203,4 +205,31 @@ test('bosses hit softer in here, where there is no garden to get stronger in', (
   const t = stage([{ name: 'x', line: '', par: 10, stages: [room([{ reach: [0, 0, 30], exit: true }]), { boss: 'devourer' }] }]);
   t.tale.begin(1); assert.equal(t.tale.mercy, 1); t.tale.enterStage(1); const first = t.tale.mercy; assert.ok(first < 1);
   t.tale.retry(); assert.ok(t.tale.mercy < first, 'and softer with every try'); for (let i = 0; i < 20; i++) t.tale.retry(); assert.ok(t.tale.mercy >= first / 2);
+});
+
+test('every level is indoors: a hall around every place you have to be, and a roof that no jump pad throws you into', () => {
+  const { expect, done } = checks();
+  for (const [id, { map, beats }] of maps) {
+    expect(map.hall?.rooms.length, `${id} has no hall`);
+    const room = (x, y, z) => map.hall.rooms.find((r) => x > r.x0 && x < r.x1 && z > r.z0 - 1.5 && z < r.z1 + 1.5 && y > r.y0 && y < r.y1);
+    for (const b of beats) if (!(id === 'wayout' && b.exit)) for (const [x, y, z] of [...placesOf(b), ...(b.spots ?? [])]) expect(room(x, y, z), `${id}: ${b.goal}: outside at ${x}, ${y}, ${z}`);
+    for (const p of map.pads) { const up = Math.max(p.y, p.to.y) + 6; expect(room(p.x, up, p.z) && room(p.to.x, up, p.to.z), `${id}: no headroom over the pad at ${p.x}, ${p.z}`); }
+  }
+  done();
+});
+
+test('a belt takes you along, and whoever jumps off it keeps the speed', () => {
+  const map = { solids: [{ x0: -50, x1: 50, y0: -2, y1: 0, z0: -50, z1: 50, ramp: null, kind: 'floor' }], pads: [], belts: [{ x0: -3, x1: 3, z0: -20, z1: 20, y: 0, dx: 0, dz: -5 }] }, p = createPlayer({ x: 0, y: 0, z: 10 }), keys = { forward: 0, right: 0, jump: false, slide: false, yaw: 0 };
+  for (let t = 0; t < 1; t += 1 / 120) stepPlayer(p, keys, 1 / 120, map);
+  assert.ok(Math.abs(p.z - 5) < 0.6, `went to ${p.z}`);
+  stepPlayer(p, { ...keys, jump: true }, 1 / 120, map); assert.ok(p.vz < -4, `${p.vz}`);
+  const off = createPlayer({ x: 8, y: 0, z: 10 }); for (let t = 0; t < 1; t += 1 / 120) stepPlayer(off, keys, 1 / 120, map); assert.ok(Math.abs(off.z - 10) < 0.01);
+});
+
+test('a stamper lights up for long enough to walk away before it comes down', () => {
+  for (const [id, { map }] of maps) for (const s of map.stampers ?? []) {
+    let before = null, warned = 0;
+    for (let t = 0; t < s.every * 2; t += 1 / 60) { const { part } = stamperAt(s, t); if (part === 'warn') warned += 1 / 60; if (part === 'fall' && before !== 'fall') { if (t > s.every) assert.ok(warned > 0.8, `${id}: ${warned}`); warned = 0; } before = part; }
+    assert.ok(!map.spawns.some((o) => under(s, o)), id);
+  }
 });

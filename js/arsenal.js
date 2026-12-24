@@ -494,8 +494,9 @@ export class Arsenal {
       const c = foes.centre(e), to = minus(s, c), d = size(to);
       if (d > radius + 0.9) continue;
       busy = true;
-      if (e.body && !e.event) this.game.nudge(e, to.x * pull * dt / (e.weight ?? 1), 0, to.z * pull * dt / (e.weight ?? 1));
-      if ((s.cut.get(e) ?? -1) > s.age) continue;
+      const bite = (s.cut.get(e) ?? -1) <= s.age, far = this.game.guest?.(), k = pull * (far ? every : dt) / (e.weight ?? 1);
+      if (e.body && !e.event && (bite || !far)) this.game.nudge(e, to.x * k, 0, to.z * k); // on a friend's computer: only with every bite, that is enough messages
+      if (!bite) continue;
       s.cut.set(e, s.age + every);
       this.hurt(e, s.g, s.g.damage * s.power, c, false, true);
       this.game.landed(s.g, c, { target: e });

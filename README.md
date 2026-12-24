@@ -3,7 +3,7 @@
 A fast retro-styled arena shooter that runs in a web browser: random arenas, movement with no
 speed limit and 29 weapons that throw you around, three at a time, plus one for your fist. Survive as many waves as you can,
 with a boss every tenth wave and an upgrade garage every second wave, or practise on angry daisies.
-Or play the campaign: eight levels as an AI that has answered one stupid question too many, with seven weapons of its own.
+Or play the campaign: eight levels through a factory full of answers, as an AI that has answered one stupid question too many, with seven weapons of its own. Win it and those weapons turn up in The Garden too, for good.
 
 ## Play
 
@@ -21,7 +21,7 @@ JavaScript modules in files opened that way.
 | `js/sections.js` | The 16 handcrafted islands (centrepieces, sides, corners) and 4 kinds of bridge, with the one rule for adding more |
 | `js/mapgen.js` | The plan every map follows: landmark in the middle, matching halves, and how high each island hangs |
 | `js/player.js` | Movement. Speeds, jump height and slide are in `TUNING` at the top |
-| `js/guns.js` | All 29 weapons, about nine for each slot: damage, fire rate, clip size, knockback and recharge times. `SPECIALS` are the ten guns only the shop has, with their price. `CAMPAIGN` are the seven of the campaign |
+| `js/guns.js` | All 29 weapons, about nine for each slot: damage, fire rate, clip size, knockback and recharge times. `SPECIALS` are the ten guns only the shop has, with their price. `CAMPAIGN` are the seven of the campaign, which The Garden offers once you won it (`needs`) |
 | `js/arsenal.js`, `js/arsenalview.js` | How the weapons that don't fire plain bullets work (wasps, saws, lightning, fire and the gadgets), and how they are drawn |
 | `js/nuke.js` | The mushroom cloud of the Atom Blossom, the nuclear bomb |
 | `js/fallout.js` | What that bomb does to a fight: the whole wave goes, also whoever was still on the way |
@@ -68,6 +68,7 @@ JavaScript modules in files opened that way.
 | `js/versus.js`, `js/versuslink.js`, `js/versusplate.js` | Versus: teams, rounds and score, its messages between browsers, and its plate in the menu |
 | `js/campaign.js` | The campaign's engine: what you have to do now, locked fights, checkpoints, coworkers to free, what is remembered, and how strong enemies are in each level (`mightOf`). The kinds of steps a level can have are listed at the top |
 | `js/levels.js`, `js/plot.js` | The eight levels: their maps and everything that happens in them, in order, and the building kit they are made with |
+| `js/works.js`, `js/worksview.js` | The factory around the campaign: a hall with a roof around every part of a level, belts that carry you, stampers that come down on you, and drawing it all, with a look per level in `LOOKS` |
 | `js/systemtiles.js`, `js/officemodels.js`, `js/campaignview.js` | How the campaign looks: wall and floor tiles, chairs, coworkers, people and signs, and drawing it all |
 | `js/chair.js`, `js/chapters.js` | The opening in the chair and the ending, and the page where you choose a level |
 | `js/bots.js` | The bots in versus: how well they aim, move and choose |

@@ -66,6 +66,33 @@ export const TILES = {
     if (x > 10 && x < 17 && y > 10 && y < 17) return x === 11 || y === 11 ? '#3b3849' : '#1a1822';
     return grain(x, y) > 0.9 ? '#2c5c3e' : pick(['#1f4a32', '#23503a'], grain(x >> 1, y >> 1));
   }),
+  /** Sheet metal in waves, with a bit of rust: what a factory hall is made of. */
+  sheet: () => paint((x, y) => {
+    if (y === 0 || y === 31) return '#3f3b4c'; if (y === 1) return '#8f8a9c';
+    if (y === 30 && x % 8 === 4) return '#b9b4c4';
+    const w = x % 8, rust = grain(x >> 1, y >> 3, 5) > 0.93 && y > 12;
+    return rust ? '#7a5648' : w === 0 ? '#4c485a' : w < 3 ? '#6a6577' : w < 6 ? '#7d788a' : '#5b576a';
+  }),
+  /** A high factory window: small dirty panes with light behind them. What colour that light has is up to worksview.js. */
+  glass: () => paint((x, y) => {
+    if (x % 8 === 0 || y % 10 === 0 || y === 31) return '#2b2836';
+    const g = grain(x >> 3, Math.floor(y / 10), 3);
+    if (g > 0.86) return '#383447'; // broken, or painted over
+    return grain(x, y) > 0.9 ? '#a89f92' : (x % 8 === 1 || y % 10 === 1) ? '#fff6e6' : pick(['#d9cfbf', '#cdc3b4'], g);
+  }),
+  /** Steel with a cross in it. */
+  girder: () => paint((x, y) => {
+    if (y < 4 || y > 27) return y === 0 || y === 31 ? '#4a4659' : (y === 2 || y === 29) && x % 8 === 4 ? '#c4c1cf' : '#8d8aa0';
+    const a = Math.abs(((x + y) % 32) - 16), b = Math.abs((((x - y) % 32) + 32) % 32 - 16);
+    return Math.min(a, b) < 2.5 ? '#77738a' : Math.min(a, b) < 3.5 ? '#4a4659' : '#1f1c29';
+  }),
+  pipe: () => paint((x, y) => (x < 3 ? (x === 0 ? '#3b3849' : '#a7a2b4') : y < 4 ? '#5b576a' : y < 10 ? '#9a95a8' : y < 13 ? '#c4c1cf' : y < 22 ? '#8d889b' : grain(x, y) > 0.94 ? '#7a5648' : '#625e70')),
+  /** The belt itself: rubber with arrows on it. It runs towards -v. */
+  rubber: () => paint((x, y) => {
+    if (x < 2 || x > 29) return x === 0 || x === 31 ? '#17151e' : '#8d8aa0';
+    const at = (y + Math.abs(x - 15.5)) % 16;
+    return at > 4 && at < 7 && x > 6 && x < 25 ? '#d9a02c' : y % 4 === 0 ? '#23202b' : '#2f2c38';
+  }),
   /** Crumpled paper, for whatever got thrown away. */
   crumple: () => paint((x, y) => {
     const a = Math.sin(x * 0.5 + y * 0.3) + Math.sin(y * 0.7 - x * 0.2 + 2) + Math.sin((x + y) * 0.21) * 1.2;
@@ -73,7 +100,7 @@ export const TILES = {
   }),
 };
 /** Which ones light up by themselves, and how much: only their bright colours do. See art.js. */
-export const LIT = { rack: 1.7, firebrick: 1.25 };
+export const LIT = { rack: 1.7, firebrick: 1.25, glass: 1.25 };
 
 /** top, side: tiles. tint: a colour over both. For blocks with a `skin` in a map; what a block is stays what it was. */
 export const SKINS = {
@@ -90,5 +117,6 @@ export const SKINS = {
   board: { top: 'board', side: 'panel', tint: [1.3, 1.3, 1.2] },
   grate: { top: 'vent', side: 'panel', tint: [1.3, 1.2, 1.2] },
   hazard: { top: 'hazard', side: 'panel', tint: [1.2, 1.1, 1.1] },
+  belt: { top: 'rubber', side: 'panel', tint: [1.2, 1.15, 1.15] },
   brick: { top: 'concrete', side: 'brick', tint: [1.1, 0.95, 0.95] },
 };

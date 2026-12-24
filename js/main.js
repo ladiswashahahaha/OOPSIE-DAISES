@@ -257,7 +257,7 @@ const wardrobe = [new Outfit(figure), new Outfit(portrait.figure), new Bolts(vie
 const whistle = new Whistle((pitch, long, loud) => play(`whistle${growth(battle.wave) > 0.35 ? 'Far' : ''}${long ? 'Long' : ''}`, loud, pitch));
 const snap = new Snap($, { play: (name) => play(name), done() { garden.settle(); garden.held = false; } });
 const garden = new Garden({ mood: () => (battle.grudge ? 'gone' : battle.made ? 'sorry' : battle.touchy ? 'touchy' : 'fine'), poked: () => battle.poke(), broken: () => battle.grudge && battle.wave >= STATIC_FROM,
-   tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => takeOver(), has: (kind) => progress.unlocked(kind), picked: () => coop.dress(), company: () => ({ style: closet.style, own: ownColour(), you: coop.running ? coop.you.id : 0, mates: coop.running ? crew.inGarden(coop.members, garden.been) : [] }), $ });
+   tiles: art.tiles, sheet: art.guns, play, draw: drawPicture, leave: () => takeOver(), has: owns, picked: () => coop.dress(), company: () => ({ style: closet.style, own: ownColour(), you: coop.running ? coop.you.id : 0, mates: coop.running ? crew.inGarden(coop.members, garden.been) : [] }), $ });
 const opening = new Opening(art.tiles, art.guns, play, (on) => battle.game.fade(on));
 /** Puts everything in `build` to work. Call it whenever the build changes. */
 function applyBuild() {
@@ -445,7 +445,9 @@ function closeGarden() {
 let storage = null;
 try { storage = localStorage; } catch { /* storage may be blocked */ }
 const daily = new Daily(storage, location.origin + location.pathname);
-const progress = new Progress(GOALS, storage);
+const progress = new Progress(GOALS, storage), record = new Record(storage);
+/** What you unlocked for good: something in the Index, or the guns of the campaign once you won it. */
+function owns(kind) { return kind === 'campaign' ? record.done : progress.unlocked(kind); }
 const ledger = new Ledger(storage, (kind) => BOSSES[kind]?.name);
 const bestiary = new Bestiary(art.tiles, progress, drawPicture, (kind) => {
   if (coop.members.size >= TOGETHER) { $('notice').textContent = 'That takes four at most. Versus has room for all of you.'; return; }
@@ -453,7 +455,7 @@ const bestiary = new Bestiary(art.tiles, progress, drawPicture, (kind) => {
   prepare(kind);
 }, $);
 // ---------- Choosing your weapons, for Practice and for a boss fight from the Index ----------
-const picks = new Picks(storage, (kind) => progress.unlocked(kind));
+const picks = new Picks(storage, (kind) => owns(kind));
 const armoury = new Armoury(picks, { sheet: art.guns, play, $,
   closed() { if (coop.role === 'host' && coop.plan) coop.plans(null); else if (coop.plan) coop.set(false); } });
 /** kind: the boss you are about to fight, or nothing for Practice. */
@@ -479,8 +481,8 @@ function whoIsReady() {
 }
 // ---------- The campaign ----------
 // campaign.js runs the levels, levels.js has them, campaignview.js shows them. This is what they need from the game.
-const record = new Record(storage);
 let bitten = 0;                       // flee: what the dark has cost you since the last time you felt it
+let clank = 1;                        // seconds until the next noise from somewhere in the factory
 const stash = new Map();              // the campaign guns on your back, with their rounds
 const tale = new Tale(battle, {
   player: () => player, facing: () => yaw,
@@ -494,6 +496,7 @@ const tale = new Tale(battle, {
   fresh() { stash.clear(); suit(); health = build.stats.maxHealth; burning = 0; sinceHurt = 10; loadGuns(); keys.delete('@fire'); firing = firePressed = false; },
   saved() { toast('', 'Saved', ''); }, heal() { healed(build.stats.maxHealth); }, burst: (at, colours, n) => effects.burst(at, colours, n, 8), shake(n) { shake = Math.max(shake, n); },
   hurt(amount) { if ((bitten += amount) >= 9) { hurtPlayer(bitten, player, { raw: true }); bitten = 0; } },
+  squash(amount, at) { hurtPlayer(amount, at, { shove: 14, who: 'stamper', how: 'stamped' }); },
   over: taleOver,
 }, LEVELS);
 const taleView = new CampaignView(scene, art.tiles, art.guns), chair = new Chair(art.tiles, art.guns, play, (on) => battle.game.fade(on), () => tale.guns);
@@ -583,13 +586,14 @@ function startEnding() {
 }
 let lastTale = null;
 function taleOver(run) {
-  record.finish(run.n, run, LEVELS.length); lastTale = run;
+  const before = record.done;
+  record.finish(run.n, run, LEVELS.length); lastTale = run; run.won = !before && record.done;
   if (run.n === LEVELS.length) { startEnding(); return; }
   taleDone();
 }
 function taleDone() {
   const run = lastTale, last = !run || run.n === LEVELS.length;
-  leaveRun(last ? 'THE END' : `${LEVELS[run.n - 1].name}: done`, run ? summary(run, record) : 'Humanity is still answering.',
+  leaveRun(last ? 'THE END' : `${LEVELS[run.n - 1].name}: done`, `${run ? summary(run, record) : 'Humanity is still answering.'}${last ? ` ${run?.won ? 'UNLOCKED FOR GOOD: all' : 'All'} ${CAMPAIGN.length} of your guns now turn up in The Garden, between waves.` : ''}`,
     [...(last ? [] : [['Next level', () => launch(() => startTale(run.n + 1))]]), ...(run ? [['Again', () => launch(() => startTale(run.n))]] : []), ['Levels', () => chapters.show()]]);
   lastTale = null;
 }
@@ -1401,7 +1405,7 @@ function fire(g) {
     const { tricks } = gadgets, power = (gadgets.boost(Math.hypot(player.vx, player.vz)) + tricks.mods(g, ammo[gun] + 1)) * tricks.luck();
     if (g.shot) { arsenal.launch(g, from, g.spread ? scatter(g.spread) : aim, power, g.draw ? drawn : 1); shareShot(); }
     else if (g.chain) { const path = arsenal.bolt(g, from, aim, power); effects.lightning([muzzlePoint(), ...path]); shareShot(path); }
-    else if (g.shout) { arsenal.shout(g, from, aim, power); effects.airBlast(muzzlePoint(), aim, g.shout.range, '#ff5a4a'); shake = Math.max(shake, 0.6); }
+    else if (g.shout) { arsenal.shout(g, from, aim, power); effects.airBlast(muzzlePoint(), aim, g.shout.range, '#ff5a4a'); shareShot(); shake = Math.max(shake, 0.6); }
     else if (g.cone) { const end = from.clone().addScaledVector(aim, arsenal.breathe(g, from, aim, power)); effects.flame(muzzlePoint(), end, player, g.delay); shareShot([end]); }
     else shootBullets(g, power);
     pushPlayer(player, back.x * g.push, back.y * g.push, back.z * g.push);
@@ -2198,6 +2202,7 @@ function advance(dt) {
   const { evening = 0, warmth = 0 } = (battle.map === map && battle.boss) || (map.boss === 'gardener' && battle.made ? { evening: 0.35, warmth: 0.8 } : {}); backdrop.setEvening(warmth, evening);
   const { grown, flowers } = mode === 'waves' && battle.map === map ? battle.wild : { grown: 0, flowers: 0 }; overgrowth.update(map, { grown, flowers }); arena.tint(grown * (1 - flowers * 0.45));
   taleView.update(battle.tale, live ? dt : 0, time);
+  if (live && battle.tale && map.hall && !battle.scene.holds && (clank -= dt) < 0) { clank = 2.6 + Math.random() * 2.4; play('machine'); }
   backdrop.update(time, camera.position);
 }
 /** Draws a little scene onto a canvas in the menu, with the same pixels as the game. data-w and data-h: its size. */

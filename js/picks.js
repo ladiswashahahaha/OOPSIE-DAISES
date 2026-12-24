@@ -1,13 +1,13 @@
 // The weapons you chose for Practice and for boss fights from the Index, remembered between visits.
 // No graphics in here: armoury.js is the page where you choose.
-import { WEAPONS, SPECIALS, GIFTS, SLOTS, START, weapon } from './guns.js';
+import { WEAPONS, CAMPAIGN, SPECIALS, GIFTS, SLOTS, START, weapon } from './guns.js';
 import { FISTS } from './fists.js';
 
 const SAVE = 'oopsie-picks';
 const RARE = [...SPECIALS, ...GIFTS]; // only here once you've had one in a run
 
 export class Picks {
-  /** storage: localStorage, or anything like it. has(kind): is this in your Index? */
+  /** storage: localStorage, or anything like it. has(kind): is this in your Index, or for 'campaign': did you win it? */
   constructor(storage, has = () => false) {
     Object.assign(this, { storage, has, loadout: [...START], met: new Set() });
     try {
@@ -18,7 +18,7 @@ export class Picks {
   }
   save() { try { this.storage.setItem(SAVE, JSON.stringify({ loadout: this.loadout, met: [...this.met] })); } catch { /* fine */ } }
   /** Everything you can pick for a slot. What you haven't found yet isn't in it, so it stays a surprise. */
-  options(slot) { return [...WEAPONS, ...FISTS, ...RARE].filter((w) => w.slot === slot && (!w.needs || this.has(w.needs)) && (!RARE.includes(w) || this.met.has(w.id))); }
+  options(slot) { return [...WEAPONS, ...CAMPAIGN, ...FISTS, ...RARE].filter((w) => w.slot === slot && (!w.needs || this.has(w.needs)) && (!RARE.includes(w) || this.met.has(w.id))); }
   choose(id, save = true) {
     const slot = Object.hasOwn(weapon, id) ? weapon[id].slot : -1;
     if (slot < 0 || !this.options(slot).some((w) => w.id === id)) return false;

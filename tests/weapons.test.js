@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WEAPONS, SPECIALS, GUNS, START, weapon } from '../js/guns.js';
+import { WEAPONS, CAMPAIGN, SPECIALS, GUNS, START, weapon } from '../js/guns.js';
 import { ALL, MODS, Build, fits, offerMods, offerWeapons, FIST_CHANCE } from '../js/upgrades.js';
 import { Arsenal, NUKE } from '../js/arsenal.js';
+import { Picks } from '../js/picks.js';
 import { FISTS } from '../js/fists.js';
 import { Fallout } from '../js/fallout.js';
 import { Gadgets } from '../js/gadgets.js';
@@ -65,6 +66,18 @@ test('the Garden offers one new gun per slot, now and then a fist instead of one
   assert.ok(Math.abs(fists / 200 - FIST_CHANCE) < 0.12);
 });
 
+test('winning the campaign puts all its guns in The Garden, and in the choice for Practice', () => {
+  const rng = makeRng('won'), b = new Build(), seen = new Set(), won = (kind) => kind === 'campaign';
+  let visits = 0;
+  for (let i = 0; i < 300; i++) { const got = offerWeapons(b, () => rng.next(), won).filter((w) => w.needs === 'campaign'); visits += got.length > 0; for (const w of got) seen.add(w.id); }
+  assert.deepEqual([...seen].sort(), CAMPAIGN.map((w) => w.id).sort());
+  assert.ok(visits > 300 * 0.35 && visits < 300 * 0.75, `${visits}`);
+  for (let i = 0; i < 300; i++) assert.ok(!offerWeapons(b, () => rng.next()).some((w) => w.needs), 'not before you won it');
+  const saved = { getItem: () => JSON.stringify({ loadout: ['railgun', 'capslock', 'blaster', 'fist'] }), setItem() {} };
+  assert.deepEqual(new Picks(saved, won).loadout.slice(0, 2), ['railgun', 'capslock']);
+  assert.deepEqual(new Picks(saved).loadout.slice(0, 2), ['rifle', 'shotgun']);
+});
+
 test('swapping only changes that slot, keeps your mods, and never leaks into another run', () => {
   const before = structuredClone(WEAPONS), b = new Build();
   b.take('seeds'); b.take('bounce'); b.swap('wasps');
@@ -73,13 +86,13 @@ test('swapping only changes that slot, keeps your mods, and never leaks into ano
   assert.equal(b.stats.guns[0].bounce, undefined, 'bouncing does nothing on wasps');
   assert.deepEqual(b.asleep('wasps'), ['Bouncing Beans']);
   b.swap('rifle'); assert.ok(b.stats.guns[0].bounce, 'and comes back with the next gun');
-  for (const w of [...WEAPONS, ...SPECIALS]) maxed(w.id);
+  for (const w of [...WEAPONS, ...SPECIALS, ...CAMPAIGN]) maxed(w.id);
   assert.deepEqual(WEAPONS, before);
   assert.deepEqual(new Build().stats.guns, GUNS);
 });
 
 test('every mod on offer does something on the weapon it is for', () => {
-  for (const w of [...WEAPONS, ...SPECIALS]) {
+  for (const w of [...WEAPONS, ...SPECIALS, ...CAMPAIGN]) {
     for (const id of w.skip ?? []) assert.ok(MODS.some((m) => m.id === id && m.gun === w.slot), `${w.name} skips ${id}`);
     for (const m of MODS.filter((o) => o.gun === w.slot)) {
       const b = armed(w.id), works = fits(m, b.loadout);
@@ -92,9 +105,9 @@ test('every mod on offer does something on the weapon it is for', () => {
 });
 
 test('the rules of the three slots hold for every weapon, with every mod on it', () => {
-  for (const w of [...WEAPONS, ...SPECIALS]) {
+  for (const w of [...WEAPONS, ...SPECIALS, ...CAMPAIGN]) {
     const g = maxed(w.id).stats.guns[w.slot], push = Math.abs(g.push) + (g.ride ?? 0);
-    if (w.slot === 0) assert.ok(push / g.delay < 7, `${w.name} only slows a fall a little`);
+    if (w.slot === 0) assert.ok(push / (g.passive ?? g.delay) < 7, `${w.name} only slows a fall a little`);
     if (w.slot === 1) {
       assert.equal(g.push, w.push); assert.equal(g.delay, w.delay);
       const every = g.clip > 2 ? g.delay : (g.clip * g.delay + g.reload) / g.clip;
@@ -111,16 +124,18 @@ test('the rules of the three slots hold for every weapon, with every mod on it',
 test('weapons in a slot are different, not better, and secondaries hit harder than primaries', () => {
   const lasting = (g) => { // one target, close by, with reloads
     if (g.spin) { let t = 0, n = 0; while (n < g.clip) { const k = Math.min(1, t / g.spin.time); t += 1 / (1 / g.spin.from + (1 / g.delay - 1 / g.spin.from) * k); n++; } return (g.clip * g.damage) / (t + g.reload); }
+    if (g.passive) return (g.damage * g.clip) / g.passive;
+    if (g.wheel) return (g.clip * g.damage * 8) / (g.clip * g.delay + g.reload); // about how many bites one wheel gets out of somebody
     let sum = 0;
     for (let n = 0; n < g.clip; n++) sum += g.pellets * g.damage * (g.passes ?? 1) * (1 + (g.stick?.share ?? 0)) * (g.focus ? 1 + (g.focus.most - 1) * Math.min(1, (n * g.delay) / g.focus.time) : 1);
     const time = g.clip * g.delay + g.reload;
     return sum / time + (g.burn ? Math.min(1, g.burn.time / g.delay) * g.burn.dps : 0);
   };
-  for (const w of [...WEAPONS, ...SPECIALS]) {
+  for (const w of [...WEAPONS, ...SPECIALS, ...CAMPAIGN]) {
     if (w.slot === 2) continue;
     const share = lasting(w) / lasting(GUNS[w.slot]);
     assert.ok(share > 0.6 && share < 1.2, `${w.name} does ${share.toFixed(2)} times the damage of the ${GUNS[w.slot].name}`);
-    const burst = (g) => (g.pellets * g.damage * (g.focus?.most ?? 1)) * (g.auto ? 1 / g.delay : 1); // one shot, or a second of holding it down
+    const burst = (g) => (g.pellets * g.damage * (g.wheel ? 8 : 1) * (g.focus?.most ?? 1)) * (g.auto ? 1 / g.delay : 1); // one shot, or a second of holding it down
     if (w.slot === 1) assert.ok(lasting(w) > lasting(GUNS[0]) * 0.85 && burst(w) >= 95, `${w.name} is too weak for a secondary`);
   }
 });
