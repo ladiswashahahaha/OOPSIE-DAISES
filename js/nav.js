@@ -12,7 +12,7 @@ const BODY = 0.47, TALL = 1.8; // a little wider than a real body, so nobody scr
 export class Nav {
   constructor(map) {
     this.map = map;
-    const xs = map.solids.flatMap((s) => [s.x0, s.x1]), zs = map.solids.flatMap((s) => [s.z0, s.z1]);
+    const real = map.solids.filter((s) => s.kind !== 'veil'), xs = real.flatMap((s) => [s.x0, s.x1]), zs = real.flatMap((s) => [s.z0, s.z1]); // nobody stands on a wall you can't see
     this.x0 = Math.min(...xs); this.z0 = Math.min(...zs);
     this.w = Math.ceil((Math.max(...xs) - this.x0) / CELL); this.d = Math.ceil((Math.max(...zs) - this.z0) / CELL);
     // Which solids are near each cell, so lookups don't search the whole map.

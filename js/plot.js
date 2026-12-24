@@ -8,19 +8,21 @@
 //   props:   things to look at: { kind, x, y, z, yaw }
 // A solid of the kind 'veil' can't be seen: it keeps you from flying over a wall to the next part.
 import { SectionBuilder } from './mapgen.js';
+import { indoors } from './works.js';
 
 const SKY = 48, FAR = 78;
 
 export class Plot extends SectionBuilder {
   constructor(seed, sea, lavaLevel = -32) {
-    super({ seed, sea, lavaLevel, cells: [], solids: [], scenery: [], pads: [], spots: [], spawns: [], doors: {}, friends: [], signs: [], props: [] }, 0, 0, 0);
+    super({ seed, sea, lavaLevel, cells: [], solids: [], scenery: [], pads: [], spots: [], spawns: [], doors: {}, friends: [], signs: [], props: [], cuts: [], legs: [], belts: [], stampers: [] }, 0, 0, 0);
   }
   start(x, y, z, yaw = 0) { this.map.spawns.push({ x, y, z, yaw }); }
-  /** Something to stand on, thick, with a lump of rock under it. */
+  /** The finished map, with the factory around it. */
+  done(options) { return indoors(this.map, options); }
+  /** Something to stand on, thick, on steel legs that go down into the pit. */
   ground(x, z, w, d, y = 0, skin = undefined) {
     this.box(x, z, w, d, y - 3, y, 'floor', { theme: 'plates', skin });
-    const rock = (k, y0, y1) => this.map.scenery.push({ x0: x - (w * k) / 2, x1: x + (w * k) / 2, z0: z - (d * k) / 2, z1: z + (d * k) / 2, y0, y1, kind: 'rock', ramp: null });
-    if (Math.min(w, d) >= 8) { rock(0.84, y - 7, y - 3); rock(0.55, y - 12, y - 7); }
+    if (Math.min(w, d) >= 6) this.map.legs.push({ x, z, w, d, y: y - 3 });
   }
   /** A thin one, to walk under. */
   deck(x, z, w, d, y, skin) { this.box(x, z, w, d, y - 0.6, y, 'slab', { skin }); }
@@ -44,8 +46,17 @@ export class Plot extends SectionBuilder {
     if (x + w / 2 < to) this.wall((to + x + w / 2) / 2, z, to - x - w / 2, 1, tall, y, skin);
     if (tall > h) this.wall(x, z, w, 1, tall - h, y + h, skin);
     this.gate(id, x, z, w, h, y, shut);
+    this.map.cuts.push(z);
     this.veil(-FAR, from, -40, SKY, z - 0.4, z + 0.4); this.veil(to, FAR, -40, SKY, z - 0.4, z + 0.4); this.veil(from, to, y + tall, SKY, z - 0.4, z + 0.4); this.veil(from, to, -40, y - 3.1, z - 0.4, z + 0.4);
   }
+  /** A conveyor belt you can stand on, just over the floor. way: the way it runs, speed: metres a second. */
+  belt(x, z, w, d, way, speed = 5, y = 0) {
+    this.box(x, z, w, d, y, y + 0.3, 'plank', { skin: 'belt' });
+    const s = way[0] === '-' ? -speed : speed;
+    this.map.belts.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y: y + 0.3, dx: way[1] === 'x' ? s : 0, dz: way[1] === 'z' ? s : 0 });
+  }
+  /** Something heavy that comes down every few seconds. Stay off its plate. */
+  stamper(x, z, y = 0, size = 4, every = 4.5, offset = 0) { this.map.stampers.push({ x, z, y, size, every, offset }); }
   sign(x, y, z, yaw, w, h, text, look = 'poster') { this.map.signs.push({ x, y, z, yaw, w, h, text, look }); }
   prop(kind, x, y, z, yaw = 0) { this.map.props.push({ kind, x, y, z, yaw }); }
   /** A prop you can bump into. */

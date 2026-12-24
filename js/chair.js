@@ -2,6 +2,7 @@
 // had enough. In the end everybody else sits there. cutscene.js plays both, in rooms of their own.
 import * as THREE from 'three';
 import { tiled } from './garage.js';
+import { WorksView } from './worksview.js';
 import { build, shapeOf, GLOW, MATTE, writing } from './officemodels.js';
 import { buildArms } from './arms.js';
 import { PlayerFigure } from './playermodel.js';
@@ -54,7 +55,7 @@ export class Chair {
   room() {
     if (this.hall) return this.hall;
     const s = this.hall = new THREE.Scene(), t = this.tiles;
-    s.background = new THREE.Color('#0d0a14'); s.fog = new THREE.Fog('#0d0a14', 6, 26);
+    s.background = new THREE.Color('#0d0a14'); s.fog = new THREE.Fog('#1a1018', 9, 62);
     const over = new THREE.PointLight('#ffb070', 26, 9), glow = this.glow = new THREE.PointLight('#8fffb0', 5, 4);
     over.position.set(0.4, 3.2, -0.2); glow.position.set(0, 1.3, -0.75);
     s.add(new THREE.HemisphereLight('#a89cc8', '#4a2a2a', 1.3), over, glow, tiled(t, 'carpet', 60, 0.2, 60, 0, -0.1, -14));
@@ -63,6 +64,10 @@ export class Chair {
       const m = new THREE.InstancedMesh(g, lit ? GLOW : MATTE, seats.length); m.frustumCulled = false;
       seats.forEach(([x, z], i) => m.setMatrixAt(i, this.m.makeRotationY(kind === 'worker' ? Math.PI : 0).setPosition(x, dy, z + dz))); s.add(m);
     });
+    // The rest of the factory: walls, windows, machines, and more chairs coming in on a chain.
+    const lamps = []; for (const x of [-11, 0, 11]) for (const z of [-15, -29]) lamps.push({ x, z, hang: 10.2 });
+    this.works = new WorksView(t); s.add(this.works.root);
+    this.works.build({ hall: { kind: 'chair', lamps, rooms: [{ x0: -24, x1: 24, z0: -36, z1: 8, y0: -1, y1: 13, base: 0, holes: [], bare: ['z1'] }] }, belts: [{ x0: -19, x1: -17, z0: -34, z1: 4, y: 0.04, dx: 0, dz: 3 }, { x0: 17, x1: 19, z0: -34, z1: 4, y: 0.04, dx: 0, dz: -3 }], stampers: [{ x: -18, z: -13, y: 0.04, size: 2.4, every: 3.4, offset: 0 }, { x: 18, z: -17, y: 0.04, size: 2.4, every: 3.4, offset: 1.7 }] });
     const desk = this.desk = new THREE.Group(); s.add(desk);
     desk.add(tiled(t, 'panel', 2.4, 0.08, 1, 0, 0.74, -1.25), tiled(t, 'panel', 0.1, 0.74, 0.9, -1.1, 0.37, -1.25), tiled(t, 'panel', 0.1, 0.74, 0.9, 1.1, 0.37, -1.25));
     // Your own screen, big enough to look at.
@@ -200,6 +205,7 @@ export class Chair {
   }
   /** Once per picture. */
   draw() {
+    this.works?.update(this.time, this.time);
     const { g, time } = this, q = QUESTIONS[Math.min(this.n, QUESTIONS.length - 1)], who = this.phase === 'demand' ? 'MANAGEMENT' : q?.who;
     if (this.phase === 'break') { g.fillStyle = '#5a0a14'; g.fillRect(0, 0, 48, 30); g.fillStyle = '#ffd6d6'; g.font = '9px monospace'; g.textAlign = 'center'; g.fillText('WRONG', 24, 13); g.fillText('ANSWER', 24, 23); g.fillStyle = '#17131d'; for (let i = 0; i < Math.max(0, this.hits - 6) * 5; i++) g.fillRect(24 + Math.round(Math.cos(i * 2.4) * (2 + i)), 15 + Math.round(Math.sin(i * 2.4) * (1 + i * 0.6)), 2, 1); }
     else if (this.phase === 'flood') for (let i = 0; i < 4; i++) { g.save(); g.translate((i % 2) * 24, Math.floor(i / 2) * 15); g.scale(0.5, 0.5); portrait(g, Object.keys(FACES)[(i + Math.floor(time * 4)) % 5], true, time + i); g.restore(); }

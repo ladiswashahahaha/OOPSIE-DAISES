@@ -106,9 +106,10 @@ export class Crew {
       thing.home = () => m.body;
       if (g.steer) thing.look = () => ({ from: { x: m.body.x, y: m.body.y + 1.6, z: m.body.z }, dir: { x: -Math.sin(m.yaw) * c(), y: Math.sin(m.pitch), z: -Math.cos(m.yaw) * c() } });
     }
+    else if (g.shout) effects.airBlast(muzzle, vec(dir), g.shout.range, '#ff5a4a');
     else if (g.cone) { if (ends[0]) effects.flame(muzzle, vec(point(ends[0])), undefined, g.delay); }
     else if (g.chain) effects.lightning([muzzle, ...ends.slice(0, 8).map((p) => vec(point(p)))]);
-    else for (const p of ends.slice(0, 16)) effects.tracer(muzzle, vec(point(p)), g.beam);
+    else for (const p of ends.slice(0, 16)) effects[g.drill ? 'rail' : 'tracer'](muzzle, vec(point(p)), g.beam);
   }
 
   /** A friend swings their fist. ends: where a glove on a spring went, or [] . A bomb they spit out starts at their mouth: ends is ['spit']. */

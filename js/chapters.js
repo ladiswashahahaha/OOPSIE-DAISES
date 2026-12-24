@@ -1,6 +1,7 @@
 // The page in the menu where you pick a level of the campaign. How far you are is in Record, in campaign.js.
 import { LEVELS } from './levels.js';
 import { rating } from './campaign.js';
+import { CAMPAIGN } from './guns.js';
 
 const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
 /** 75.4 as 1:15.4 */
@@ -33,6 +34,7 @@ export class Chapters {
     });
     $('chaptersgo').textContent = record.done ? 'From the start' : record.open > 1 ? `Go on with level ${record.open}` : 'Start';
     $('chaptersend').hidden = !record.done;
+    $('chapterstape').textContent = record.done ? `You won. All ${CAMPAIGN.length} guns are yours for good: look for them in The Garden, between waves.` : `Win it, and all ${CAMPAIGN.length} of its guns are yours for good, in waves too.`;
     $('chaptersgo').focus({ preventScroll: true, focusVisible: false });
   }
   close() { if (!this.open) return; this.open = false; this.$('chapters').hidden = true; this.$('menu').classList.remove('arming'); }

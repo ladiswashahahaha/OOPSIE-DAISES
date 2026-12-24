@@ -1,6 +1,7 @@
 // How a body moves: run, jump, slide, ramps, jump pads. It only sees an input and the
 // world, so AI opponents and online players can use exactly the same movement.
 import { GRAVITY, topAt, slopeOf } from './world.js';
+import { beltUnder } from './works.js';
 
 // There is no top speed: every gain below adds up for as long as you keep it going.
 export const TUNING = {
@@ -128,6 +129,7 @@ export function stepPlayer(p, input, dt, map) {
   if (p.jumpBuffer > 0 && canJump) {
     // Off an upward blast or ramp, a jump adds to the climb instead of replacing it.
     p.vy = Math.max(p.vy, 0) + T.jumpSpeed;
+    const moving = beltUnder(map, p); if (moving) { p.vx += moving.dx; p.vz += moving.dz; } // jump off a belt and you keep its speed
     const pace = Math.hypot(p.vx, p.vz);
     if (pace > 5 && p.groundTime < 0.2) {
       p.vx *= 1 + T.hopGain / pace; p.vz *= 1 + T.hopGain / pace;
@@ -197,7 +199,8 @@ export function stepPlayer(p, input, dt, map) {
   // Move in short hops so fast players never pass through walls.
   const onRamp = p.grounded && p.support?.ramp ? p.support : null;
   const climb = onRamp ? slopeOf(onRamp) * (onRamp.ramp.axis === 'x' ? p.vx : p.vz) : 0;
-  const wind = p.wind ?? CALM; // carries you along without changing your own speed
+  const belt = beltUnder(map, p), blown = p.wind ?? CALM; // both carry you along without changing your own speed
+  const wind = belt ? { x: blown.x + belt.dx, y: blown.y, z: blown.z + belt.dz } : blown;
   const hops = Math.max(1, Math.ceil((Math.hypot(p.vx + wind.x, p.vz + wind.z) * dt) / 0.4));
   for (let i = 0; i < hops; i++) {
     moveAxis(p, solids, 'x', ((p.vx + wind.x) * dt) / hops);

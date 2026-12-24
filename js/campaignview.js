@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { build, GLOW, MATTE, shapeOf, writing } from './officemodels.js';
 import { buildGun } from './gunmodels.js';
+import { WorksView } from './worksview.js';
 
 const YOLK = '#ffc21a', TICKS = 48, DARKS = 150;
 const ease = (k) => k * k * (3 - 2 * k);
@@ -19,7 +20,7 @@ export class CampaignView {
   constructor(scene, tiles, sheet) {
     Object.assign(this, { scene, tiles, sheet });
     this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group);
-    this.map = null; this.own = [];
+    this.map = null; this.own = []; this.works = new WorksView(tiles); this.group.add(this.works.root);
     this.red = new THREE.MeshBasicMaterial({ color: '#ff3a2a' }); this.green = new THREE.MeshBasicMaterial({ color: '#86dd36' }); this.yolk = new THREE.MeshBasicMaterial({ color: YOLK });
     this.beam = new THREE.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
     // The lift: a frame with light in it.
@@ -40,7 +41,7 @@ export class CampaignView {
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.at = new THREE.Vector3(); this.size = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0); this.tint = new THREE.Color();
   }
   clear() {
-    this.map = null; this.group.visible = false;
+    this.works.clear(); this.map = null; this.group.visible = false;
     for (const thing of this.own) { thing.removeFromParent?.(); thing.dispose?.(); thing.texture?.dispose(); }
     this.own = []; this.doors = new Map(); this.friends = []; this.guns = new Map(); this.locks = new Map(); this.trayAt = null;
   }
@@ -49,6 +50,7 @@ export class CampaignView {
   /** A new map: everything that stands still, once. */
   furnish(map) {
     this.clear(); this.map = map; this.group.visible = true;
+    this.works.build(map);
     const kinds = {};
     for (const p of map.props ?? []) (kinds[p.kind] ??= []).push(p);
     for (const [kind, places] of Object.entries(kinds)) shapeOf(kind).forEach((shape, lit) => {
@@ -82,6 +84,7 @@ export class CampaignView {
     if (!tale?.map || tale.over) { if (this.map) this.clear(); return; }
     if (tale.map !== this.map) this.furnish(tale.map);
     const b = tale.now, { m, q } = this;
+    this.works.update(time, tale.seconds);
     for (const [id, d] of this.doors) {
       const shut = tale.shut.has(id);
       d.open = Math.max(0, Math.min(1, d.open + (shut ? -dt / 0.22 : dt / 0.7)));

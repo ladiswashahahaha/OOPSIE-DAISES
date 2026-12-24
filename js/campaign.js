@@ -13,6 +13,7 @@
 //   { boss: kind, level, might }     a stage of its own, in the boss's arena.
 // Every beat can have goal (what the display says), say (a line, or a list of them) and wait (seconds before it counts).
 import { CAMPAIGN } from './guns.js';
+import { indoors, stamperAt, under } from './works.js';
 
 const SAVE = 'oopsie-campaign';
 export const NEAR = 3.2;           // metres from which you can press or free something
@@ -20,6 +21,7 @@ const GAP = 0.45, ROOM = 9;        // seconds between two arrivals, and how far 
 const LINE = 4.2;                  // seconds a line stays up, at least
 const SAVOUR = 3.4;                // seconds between a boss going down and the card
 const AHEAD = 11, CATCH = 32;      // flee: metres of head start, and the damage a second once it has you
+const STAMP_HURTS = 40, STAMP_KILLS = 400; // a stamper, on you and on everybody else
 const BOSS_MERCY = 0.6;           // how much of a boss's hit gets through
 const EASIER = 0.12, EASIEST = 0.5; // what a boss loses in health and in punch each time it beats you, and what it always keeps
 export const START_GUNS = ['backspace', 'replyall', 'blaster', 'fist'];
@@ -82,7 +84,8 @@ export class Tale {
   enterStage(i, beat = 0) {
     this.stage = i; this.beat = beat;
     const map = this.here.build?.() ?? this.battle.freshArena(this.here.boss);
-    map.tale = true;
+    if (!map.hall && this.here.boss) indoors(map, { kind: this.level.id, solid: false, side: 16, roof: map.dream ? 84 : 52 }); // the biggest hall there is
+    map.tale = true; this.stamped = null;
     this.map = map;
     this.game.enter(map);        // also has battle.js find its way around, with every door open
     this.shut = new Set();
@@ -179,7 +182,7 @@ export class Tale {
 
   step(dt) {
     if (this.over) return;
-    this.seconds += dt; this.clock += dt;
+    this.seconds += dt; this.clock += dt; this.stamp();
     if (this.textLeft > 0 && (this.textLeft -= dt) <= 0) this.speak();
     if (this.here.boss) { if (this.won > 0 && (this.won -= dt) <= 0) this.leave(); return; }
     const b = this.now, p = this.game.player();
@@ -192,6 +195,22 @@ export class Tale {
     else if (b.gun) { if (far(p, b.at) < 2.2) { this.take(b.gun); this.next(); } }
     else if (b.flee) this.flee(dt, b, p);
     else this.next();
+  }
+  /** Stampers don't care who is under them. */
+  stamp() {
+    const { stampers } = this.map; if (!stampers?.length) return;
+    const p = this.game.player(), was = this.stamped ?? stampers.map((s) => stamperAt(s, this.seconds));
+    this.stamped = stampers.map((s, i) => {
+      const at = stamperAt(s, this.seconds), spot = { x: s.x, y: s.y, z: s.z }, near = Math.hypot(p.x - s.x, p.z - s.z) < 22;
+      if (at.part === 'warn' && was[i].part === 'up' && near) this.game.play('steam', spot);
+      if (at.part === 'down' && was[i].part !== 'down') {
+        if (near) { this.game.play('stamp', spot); this.game.shake(Math.max(0, 0.5 - Math.hypot(p.x - s.x, p.z - s.z) * 0.03)); }
+        this.game.burst(spot, ['#d8d2c4', '#8d8aa0', '#ffc21a'], 10);
+        if (under(s, p)) this.game.squash?.(STAMP_HURTS, s);
+        for (const e of [...this.battle.horde.list]) if (under(s, e.body)) this.battle.damage(e, STAMP_KILLS);
+      }
+      return at;
+    });
   }
   /** Whoever is still around when it is done falls over. */
   sweep(b) { if (b.foes) this.battle.api.dismiss(); }

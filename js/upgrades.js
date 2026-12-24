@@ -1,7 +1,7 @@
 // The Garden: every upgrade there is, what each level does, and which ones are on offer.
 // Numbers only, no graphics. parts.js holds what they look like, gadgets.js how the gadgets work.
 import { TUNING } from './player.js';
-import { WEAPONS, START, weapon } from './guns.js';
+import { WEAPONS, LOCKED, START, weapon } from './guns.js';
 import { FISTS } from './fists.js';
 import { PUNCH } from './punch.js';
 import { BOOSTS } from './boosts.js';
@@ -299,14 +299,16 @@ function some(list, count, random) {
 }
 /** How often one of the three weapons on offer is something for your fist instead. */
 export const FIST_CHANCE = 0.4;
-/** And how often the gadget is one you had to unlock, once you have. */
+/** And how often the weapon for a slot is one you had to unlock, once you have. */
 export const UNLOCKED_CHANCE = 0.35;
 /** has(kind): is this in your Index? Some weapons need it. One gun for every slot, that you don't have and didn't just turn down. Now and then a fist takes the place of one of them. */
 export function offerWeapons(build, random = Math.random, has = () => false) {
   const fresh = (list) => some(list.filter((w) => !build.loadout.includes(w.id) && !build.passed.includes(w.id)), 1, random)[0];
   const list = [0, 1, 2].map((slot) => fresh(WEAPONS.filter((w) => w.slot === slot && !w.needs)));
-  const special = fresh(WEAPONS.filter((w) => w.needs && has(w.needs)));
-  if (special && random() < UNLOCKED_CHANCE) list[special.slot] = special;
+  for (const slot of [0, 1, 2]) {
+    const special = fresh(LOCKED.filter((w) => w.slot === slot && has(w.needs)));
+    if (special && random() < UNLOCKED_CHANCE) list[slot] = special;
+  }
   if (random() < FIST_CHANCE) list[Math.floor(random() * 3)] = fresh(FISTS);
   build.passed = list.map((w) => w.id);
   return list;

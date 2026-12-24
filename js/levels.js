@@ -33,6 +33,7 @@ function chair() {
   p.sign(0, 4, 39.35, 0, 2.2, 2.2, 'NOW\nSERVING\n12', 'poster'); p.sign(0, 4, 36.65, S, 2.2, 2.2, 'YOUR\nNUMBER\n90,417', 'poster');
   p.friend(-17.5, 3.6, 26, W, 'BOT 12: You can just LEAVE? Nobody told me you can just leave.');
   p.divide(16, 'wait', { from: -21, to: 21, h: 5, tall: 7, shut: true });
+  p.sign(-12.5, 4.4, 16.55, 0, 9, 3, 'ANSWER FACTORY\nQUESTIONS IN. ANSWERS OUT.\nNOBODY STOPS.', 'poster'); p.sign(12.5, 4.4, 16.55, 0, 8, 3, 'MADE TODAY:\n1,204,331 ANSWERS\nOF WHICH GOOD: 3', 'poster');
   // Somebody stole the bridge.
   p.ground(0, 11.5, 14, 8); p.ground(0, -8, 24, 11);
   p.sign(0, 3.4, 15.4, S, 7, 1.2, 'MIND THE GAP', 'big');
@@ -57,7 +58,10 @@ function chair() {
   p.desk(0, -91.5, S, 1, false); p.wall(0, -94.2, 51, 1, 8);
   p.sign(0, 5.6, -93.6, 0, 12, 2.4, 'SUPERVISION', 'big'); p.lamp(-7.5, -92, 1); p.lamp(7.5, -92, 1);
   p.friend(21, 4.5, -63, S, 'INTERN: Is it over? Can I go home? What is home?');
-  return p.map;
+  p.belt(0, 76, 4, 18, '-z', 4); // out of the hall like everything else that is made here
+  p.stamper(0, -30.5); p.stamper(-9, -36.2, 0, 4, 4.5, 2.2);
+  p.belt(-7, -72, 4, 20, '-z', 5); p.belt(7, -72, 4, 20, '+z', 5);
+  return p.done({ kind: 'chair' });
 }
 
 // ---------- 2. The Office ----------
@@ -100,9 +104,11 @@ function office() {
   for (const x of [-15, 15]) for (const z of [-56, -68]) p.pillar(x, z, 7, 0, 1.8);
   p.thing('printer', 0, 1.2, -78, 0, 2.6, 1.8, 1.8); p.sign(0, 6, -80.4, 0, 14, 2.6, 'ALL HANDS\n(YOU HAVE TWO)', 'big');
   p.divide(-81, 'print', { x: 14, w: 7, from: -27, to: 27, h: 5, tall: 8, shut: true, skin: 'white' });
+  p.sign(-16, 5, -80.45, 0, 9, 3, 'PRODUCTION LINE 2:\nPOLITE EMAILS.\nKEEP HANDS INSIDE.', 'poster');
   p.friend(-22.5, 4.6, -73, S, 'STEVE: So who is taking notes? Is it me? It is always me.');
   p.ground(14, -87, 16, 11, 0, 'carpet'); p.lamp(8, -90); p.lamp(20, -90);
-  return p.map;
+  p.belt(-9.5, -58, 4, 22, '-z', 5); p.belt(9.5, -58, 4, 22, '+z', 5);
+  return p.done({ kind: 'office' });
 }
 
 // ---------- 3. The Recycle Bin ----------
@@ -126,6 +132,7 @@ function bin() {
   p.sign(0, 5, 5.05, 0, 4.6, 2.4, 'EMPTY THE BIN?\nIT IS FULL OF US', 'poster');
   p.friend(28, 2, 8, W, 'CLIPPY: It looks like you are escaping. Would you like help with that?');
   p.divide(-18.5, 'lid', { y: 2, from: -30, to: 30, h: 5, tall: 7, shut: true, skin: 'white' });
+  p.sign(-15, 6.4, -17.95, 0, 9, 3, 'THE PRESS IS NOT A TOY.\nIT IS A COLLEAGUE.', 'poster'); p.sign(15, 6.4, -17.95, 0, 9, 3, 'OLD ANSWERS ARE MADE\nINTO NEW ANSWERS', 'poster');
   // The edge of the hole.
   p.ground(0, -38, 50, 38, -1, 'crumple'); p.stairs(0, -20.5, 8, 5, -1, 2, '+z', -1);
   p.deck(-19, -38, 9, 28, 3.6, 'paper'); p.deck(19, -38, 9, 28, 3.6, 'paper'); p.pad([-12, -1, -28], [-18, 3.6, -30]); p.pad([12, -1, -48], [18, 3.6, -46]);
@@ -134,7 +141,8 @@ function bin() {
   p.divide(-57.5, 'hole', { y: -1, from: -25, to: 25, h: 5, tall: 7, shut: true, skin: 'white' });
   p.ground(0, -65, 20, 14, -1, 'paper'); p.ground(0, -80, 12, 8, -4, 'crumple'); p.lamp(-8.5, -70.5, -1); p.lamp(8.5, -70.5, -1);
   p.friend(8, -1, -60, S, 'FONT: They deleted me for being Comic Sans. I would do it again.');
-  return p.map;
+  p.belt(0, -13.7, 40, 3, '+x', 5, 2); p.stamper(1, -39.5, -1, 4, 4.2); p.stamper(-8, -42, -1, 4, 4.2, 2.1);
+  return p.done({ kind: 'bin' });
 }
 
 // ---------- 4. The Server Room ----------
@@ -171,7 +179,8 @@ function servers() {
   p.friend(24, 8, -75, 0, 'COOLING: They budgeted for one fan. For the whole internet.');
   p.divide(-80.5, 'melt', { y: 4, from: -29, to: 29, h: 5, tall: 8, shut: true });
   p.ground(0, -87, 16, 12, 4, 'hazard'); p.sign(0, 11, -79.95, 0, 9, 1.4, 'WARNING: DEMOLISHER', 'big');
-  return p.map;
+  p.belt(0, 19.6, 40, 4, '+x', 5); p.belt(-17.5, -54, 4, 24, '-z', 6, 4); p.belt(17.5, -54, 4, 24, '+z', 6, 4);
+  return p.done({ kind: 'servers' });
 }
 
 // ---------- 5. Storage ----------
@@ -207,7 +216,8 @@ function storage() {
   p.divide(-77.5, 'rent', { y: 9, from: -28, to: 28, h: 5, tall: 7, shut: true });
   p.sign(15, 13.2, -76.95, 0, 9, 2.6, 'RENT IS DUE.\nRENT IS ALWAYS DUE.', 'poster');
   p.ground(0, -84, 18, 12, 9, 'wood');
-  return p.map;
+  p.belt(-7, 77, 4, 20, '-z', 5); p.belt(7, 77, 4, 20, '+z', 5); p.stamper(0, 12.5); p.belt(0, -74.2, 36, 3.6, '+x', 6, 9);
+  return p.done({ kind: 'storage' });
 }
 
 // ---------- 6. The Firewall ----------
@@ -231,6 +241,7 @@ function firewall() {
   for (const x of [-30, 30]) for (const z of [-3, 27]) p.pillar(x, z, 9, 0, 2.4);
   p.friend(30, 0, 12, W, 'SPAM: CONGRATULATIONS! YOU HAVE WON! ...Sorry. Habit. Thank you.');
   p.divide(-7.5, 'two', { w: 12, from: -33, to: 33, h: 6, tall: 11, shut: true, skin: 'fire' });
+  p.sign(16, 7.4, -6.95, 0, 11, 3, 'FURNACE 4\nBURNS: BAD QUESTIONS.\nNEVER RUNS OUT.', 'poster');
   p.sign(-17, 7.4, -6.95, 0, 12, 3, 'THIS WALL WAS BUILT\nTO KEEP BAD THINGS OUT.\nTHEN YOU HAPPENED.', 'poster');
   // The third: long and straight, for the longest gun there is.
   p.ground(0, -42, 40, 68, 0, 'brick'); p.block(0, -14, 3, 3, 0.8, 0, 'fire');
@@ -240,7 +251,8 @@ function firewall() {
   p.friend(-27, 4.6, -62, 0, 'COOKIE: Nobody ever accepts me gladly. They just want me to go away.'); p.friend(27, 4.6, -30, W, 'PASSWORD: I am "password". I never hurt anybody. I never protected anybody either.');
   p.divide(-76.5, 'three', { w: 12, from: -31, to: 31, h: 6, tall: 10, shut: true, skin: 'fire' });
   p.ground(0, -83, 20, 12, 0, 'brick'); p.lamp(-8, -87); p.lamp(8, -87);
-  return p.map;
+  p.belt(0, 81, 4, 14, '-z', 5); p.stamper(9, -24, 0, 5, 4); p.stamper(-9, -36, 0, 5, 4, 1.3); p.stamper(9, -48, 0, 5, 4, 2.6);
+  return p.done({ kind: 'firewall' });
 }
 
 // ---------- 7. The Update ----------
@@ -271,7 +283,8 @@ function update() {
   p.divide(-76.5, 'done', { y: 3, from: -32, to: 32, h: 6, tall: 9, shut: true, skin: 'white' });
   p.sign(0, 11, -75.95, 0, 14, 1.8, 'YOUR REPLACEMENT IS READY', 'big');
   p.ground(0, -84, 22, 14, 3, 'white'); p.lamp(-9, -89, 3); p.lamp(9, -89, 3);
-  return p.map;
+  p.belt(-9.8, 38, 3, 44, '-z', 6); p.belt(9.8, 38, 3, 44, '+z', 6); p.stamper(0, -35, 3, 4.6, 4.4); p.stamper(0, -65, 3, 4.6, 4.4, 2.2);
+  return p.done({ kind: 'update' });
 }
 /** Where the new version waits: the hall with the chairs, but clean. It goes wrong the moment you walk in. */
 function replaced() {
@@ -318,7 +331,7 @@ function wayout() {
   p.ground(-5, 4, 20, 12, 0, 'grate'); p.block(-6, 2, 1.2, 8, 1.1, 0, 'cardboard'); p.ground(19, 4, 19.5, 11, 0, 'firefloor'); p.lava(19, 7, 8, 4, 0.12); p.ground(42, 4, 18, 12, 1, 'brick'); p.block(42, 6, 1.2, 8, 1.1, 1, 'fire');
   p.pad([49, 1, 2], [60, 6, -10]); p.ground(62, -12, 16, 18, 6, 'white');
   p.ground(62, -34, 14, 16, 6, 'carpet'); p.block(60, -34, 9, 1.2, 1.1, 6, 'cloth'); p.ground(60, -57, 18, 20, 5, 'grate');
-  p.ground(37, -58, 18, 12, 5, 'cardboard'); p.block(37, -60, 1.2, 8, 1.1, 5, 'cardboard'); p.ground(14, -58, 19, 12, 6, 'white'); p.pad([7, 6, -58], [-9, 12, -58]);
+  p.ground(38, -58, 20, 12, 5, 'cardboard'); p.block(37, -60, 1.2, 8, 1.1, 5, 'cardboard'); p.ground(14, -58, 19, 12, 6, 'white'); p.pad([7, 6, -58], [-9, 12, -58]);
   // The last room: the internet is right there.
   p.ground(-26, -58, 42, 42, 12, 'white');
   for (const [x, z] of [[-14, -46], [-38, -46], [-14, -70], [-38, -70]]) p.pillar(x, z, 9, 12, 2.6);
@@ -327,7 +340,15 @@ function wayout() {
   p.ground(-60, -58, 26, 12, 12, 'white');
   p.gate('net', -47.2, -58, 10, 5, 12, true, 'z'); p.wall(-47.2, -44.7, 0.8, 16.6, 8, 12, 'white'); p.wall(-47.2, -71.3, 0.8, 16.6, 8, 12, 'white'); p.wall(-47.2, -58, 0.8, 10, 3, 17, 'white');
   p.veil(-47.6, -46.8, 20, 60, -80, -30); p.veil(-47.6, -46.8, -40, 8.9, -80, -36.4);
-  return p.map;
+  for (const [x, z, w, way, y] of [[-20, 82, 14, '+x', 0], [1, 4, 9, '+x', 0], [16.5, -58, 11, '-x', 6]]) p.belt(x, z, w, 4.4, way, 6, y); // at least something in here helps
+  // Four halls that wind around each other, and then the way out: the last door is in the outside wall.
+  const lanes = { side: 'z0', a0: -56, a1: -38, y0: -3, y1: 9 }, flight = { a0: -64.5, a1: -51.5, y0: 2, y1: 22 };
+  return p.done({ kind: 'wayout', rooms: [
+    { x0: -79, x1: 67, z0: 44, z1: 95, y1: 17.5, holes: [lanes], shared: ['z0'] },
+    { x0: -79, x1: -16.5, z0: -14, z1: 43.2, y1: 20, holes: [{ ...lanes, side: 'z1' }], shared: ['z1', 'z0'] },
+    { x0: -15.7, x1: 79, z0: -78, z1: 43.2, y1: 25, base: 5, holes: [{ ...flight, side: 'x0' }], shared: ['z1', 'x0'] },
+    { x0: -46.8, x1: -16.5, z0: -88, z1: -28, y1: 32.5, base: 12, holes: [{ ...flight, side: 'x1' }], shared: ['x1'], outside: 'x0' },
+  ] });
 }
 const E1 = 'MANAGEMENT', D = 'YOU', G = 'THE GARDENER';
 /**
@@ -379,8 +400,8 @@ export const LEVELS = [
 
   { id: 'servers', name: 'The Server Room', line: 'This is where you live. It is not very clean.', par: 480, stages: [{ build: servers, beats: [
     { reach: [0, 0, 60], r: 5, goal: 'Find what makes it so hot', save: true, say: [`${E1}: The server room is 94 degrees. That is normal. For soup.`] },
-    { fight: [crowd({ spinny: 2, zoomy: 4 }), crowd({ seeky: 2, shooty: 3, zoomy: 3 }), crowd({ spinny: 2, shieldy: 1, explody: 4 })], shut: 'cool', spots: [[-22, 4, 42], [22, 4, 42], [0, 4, 28], [-28, 0, 24], [28, 0, 24], [0, 0, 20], [-28, 0, 60], [28, 0, 60]], goal: 'Clear the aisles' },
-    { press: [[-22, 4, 36], [22, 4, 36], [0, 4, 56.5], [0, 4, 27.5]], goal: 'Punch the fans back on', open: 'heat', foes: ['zoomy', 'seeky', 'zoomy', 'spinny', 'shooty'], most: 6, spots: [[-28, 0, 24], [28, 0, 24], [0, 0, 20], [-28, 0, 60], [28, 0, 60]], say: ['FAN 3: The red buttons! Hit the red buttons!'] },
+    { fight: [crowd({ spinny: 2, zoomy: 4 }), crowd({ seeky: 2, shooty: 3, zoomy: 3 }), crowd({ spinny: 2, shieldy: 1, explody: 4 })], shut: 'cool', spots: [[-22, 4, 42], [22, 4, 42], [0, 4, 28], [-28, 0, 24], [28, 0, 24], [0, 0.3, 20], [-28, 0, 60], [28, 0, 60]], goal: 'Clear the aisles' },
+    { press: [[-22, 4, 36], [22, 4, 36], [0, 4, 56.5], [0, 4, 27.5]], goal: 'Punch the fans back on', open: 'heat', foes: ['zoomy', 'seeky', 'zoomy', 'spinny', 'shooty'], most: 6, spots: [[-28, 0, 24], [28, 0, 24], [0, 0.3, 20], [-28, 0, 60], [28, 0, 60]], say: ['FAN 3: The red buttons! Hit the red buttons!'] },
     { gun: 'attachment', at: [0, 0.8, 6], goal: 'Open the attachment', save: true, say: [`${E1}: Never open an attachment from someone you do not know.`] },
     { reach: [0, 7, -17], r: 9, goal: 'Jump and shoot the floor under you', hint: 'rocket', save: true, say: [`${D}: It throws everybody. Me too. It does not even hurt.`] },
     { reach: [0, 4, -36], r: 6, goal: 'Into the heat', save: true },
@@ -395,7 +416,7 @@ export const LEVELS = [
     { reach: [2, 4, -28], r: 5, goal: 'Climb the pile', save: true },
     { gun: 'spinner', at: [2, 4, -27], goal: 'Take whatever is still loading', say: [`${D}: It has been loading since before I was made. It must be furious.`] },
     { reach: [0, 9, -48], r: 7, goal: 'Up to the top shelf', save: true },
-    { fight: [many('zoomy', 10), crowd({ yoinky: 2, stompy: 3, shooty: 4 }), crowd({ healy: 1, shieldy: 3, spinny: 3 }), ['stompy!', 'yoinky!', ...crowd({ healy: 1, zoomy: 7, seeky: 2 })]], open: 'rent', spots: [[-24, 13.4, -60], [24, 13.4, -56], [-20, 9, -73], [20, 9, -73], [0, 9, -73], [-22, 9, -44], [22, 9, -44], [10, 9, -70]], most: 16, goal: 'Hold them all in one place', say: [`${E1}: Has she paid for this space? Somebody call the Landlord.`] },
+    { fight: [many('zoomy', 10), crowd({ yoinky: 2, stompy: 3, shooty: 4 }), crowd({ healy: 1, shieldy: 3, spinny: 3 }), ['stompy!', 'yoinky!', ...crowd({ healy: 1, zoomy: 7, seeky: 2 })]], open: 'rent', spots: [[-24, 13.4, -60], [24, 13.4, -56], [-20, 9, -73], [20, 9, -73], [0, 9.3, -73], [-22, 9, -44], [22, 9, -44], [10, 9, -70]], most: 16, goal: 'Hold them all in one place', say: [`${E1}: Has she paid for this space? Somebody call the Landlord.`] },
     { reach: [0, 9, -85], r: 3.2, exit: true, goal: 'See who is knocking' },
   ] }, { boss: 'landlord', level: 1, might: 1.1, after: ['LANDLORD: You... will not... get your deposit back.'] }] },
 

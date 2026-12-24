@@ -97,6 +97,7 @@ test('it only shows up in The Garden once the gardener is beaten, and then often
   for (let i = 0; i < 300; i++) { b.passed = []; n += offerWeapons(b, () => rng.next(), (k) => k === 'gardener').some((w) => w.id === 'scooter'); }
   assert.ok(n > 300 * UNLOCKED_CHANCE * 0.6 && n < 300 * UNLOCKED_CHANCE * 1.2, `${n}`);
   assert.equal(WEAPONS.filter((w) => w.needs).length, 1);
+  assert.ok(!offerWeapons(new Build(), () => rng.next(), (k) => k === 'gardener').some((w) => w.needs === 'campaign'));
 });
 test('every sound it makes exists', () => { for (const s of ['On', 'Hum', 'Trick', 'Land', 'Grind', 'Drift', 'Ram', 'Horn', 'Bank', 'Crash']) assert.ok(`scoot${s}` in RECIPES, s); assert.ok(TRICKS.whip); });
 test('standing against a wall never holds you there for long', () => {
