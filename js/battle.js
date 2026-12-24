@@ -50,6 +50,7 @@ import { buildAllotment } from './allotment.js';
 import { Hunger } from './hunger.js';
 import { HungerView } from './hungermodel.js';
 import { buildLarder } from './larder.js';
+import { mightOf } from './campaign.js';
 
 const CALM = 4;          // seconds between waves
 const NOBODY_CAME = { says: 4, leaves: 8 }; // seconds in a boss's arena, when there is no boss
@@ -65,7 +66,7 @@ const GORE = {
 };
 const EMBERS = ['#ff5a1f', '#ffd23f', '#3a1a1c'];
 /** What flies up out of each kind of sea. */
-export const SPLASH = { lava: EMBERS, acid: ['#7dff2a', '#d8ff5a', '#1c3a12'], tar: ['#ffb648', '#5a3a1c', '#171017'], storm: ['#b98aff', '#f2e8ff', '#3a2266'], bath: ['#8ff0dc', '#ffffff', '#ff8fb4'], mist: ['#8fe8ff', '#e8fbff', '#22405a'], belly: ['#a8ff4a', '#e8ffb0', '#8a1a30'], pond: ['#5fae2e', '#c8f07a', '#2a1c12'], larder: ['#8a1418', '#d8a080', '#1a0a0a'] };
+export const SPLASH = { lava: EMBERS, acid: ['#7dff2a', '#d8ff5a', '#1c3a12'], tar: ['#ffb648', '#5a3a1c', '#171017'], storm: ['#b98aff', '#f2e8ff', '#3a2266'], bath: ['#8ff0dc', '#ffffff', '#ff8fb4'], mist: ['#8fe8ff', '#e8fbff', '#22405a'], belly: ['#a8ff4a', '#e8ffb0', '#8a1a30'], pond: ['#5fae2e', '#c8f07a', '#2a1c12'], larder: ['#8a1418', '#d8a080', '#1a0a0a'], vault: ['#8a6aa0', '#ffb648', '#171225'], office: ['#fffbe0', '#dcd6bc', '#8a846e'], bin: ['#ececa8', '#98984a', '#34381f'], update: ['#ffffff', '#d0cce2', '#8a86a8'], dawn: ['#fff0b8', '#e88060', '#5a2a4e'] };
 const RUBBLE = ['#77748a', '#5b586e', '#3b3849', '#8d86a8'];
 const ROT = ['#c41826', '#15121b', '#ece6d8'];
 const PLATES = ['#8d8aa0', '#5b586e', '#ffb13d'];
@@ -103,6 +104,7 @@ export class Battle {
     this.events = new Events(this, game); this.eventView = new EventView(scene, game.sheet);
     this.grudge = this.made = this.called = false; this.temper = new Temper(); this.echo = new Echo(); // the gardener's: he went away angry, or you made up again
     this.scene = new Cutscene(); this.entrances = new Entrances(this, game, BOSSES);
+    this.tale = null;    // the campaign, while you play it: see campaign.js. It decides who arrives and when
     this.link = null;    // to the other computers, when playing with friends
     this.by = 0;         // whose doing it is, while showing something a friend did
     this.apart = false;  // true while doing something that every computer does for itself
@@ -172,7 +174,7 @@ export class Battle {
       spent: (s) => this.link?.spent(s),
       fire: (look, from, dir, damage) => this.horde.fire({ damage }, look, from, dir),
       clash: (boss) => game.struck(boss, PARRY.damage.shots, false, boss.centre()),
-      say: (...a) => this.dream.say(...a),
+      say: (...a) => (this.tale ? this.tale.heckle(a[0]) : this.dream.say(...a)),
       folded: () => this.link?.folded?.(),
       clearShots: () => this.clearShots(),
       shake: (n) => { if (this.entrances.hurried) return; game.shake(n); if (!this.apart) this.link?.shake?.(n); },
@@ -232,6 +234,20 @@ export class Battle {
     this.arrive(map);
     this.calm(1.5);
   }
+  /** Level n of the campaign. */
+  startTale(tale, n) {
+    this.stop();
+    Object.assign(this, { on: true, tale, phase: 'tale', kills: 0, wave: n, startWave: 1, cleared: 0, lastBoss: null });
+    this.temper.calm(); this.echo.reset();
+    this.spec = { ...mightOf(n), burning: 0, bigs: 0, maxAlive: 20 };
+    tale.begin(n);
+  }
+  /** The boss of a level turns up, in the arena you are in. might: how much of it there is. */
+  meetBoss(kind, level, might) {
+    this.spec.bossKind = kind; this.hunted = null;
+    this.boss = new BOSSES[kind].Fight(level, this.map, this.nav, this.api, this.game.player());
+    this.boss.maxHealth = this.boss.health *= might;
+  }
   /** A friend's computer runs this fight: just get everything ready to follow it. */
   join(map, wave, startWave, { grudge = false, made = false, duel = null } = {}) {
     Object.assign(this, { grudge: !!grudge, made: !!made, called: false, duel: Object.hasOwn(BOSSES, duel ?? '') ? duel : null });
@@ -252,13 +268,13 @@ export class Battle {
   /** How much has grown over everything, and how much of it is in flower, both from 0 to 1. */
   get wild() { return !this.on || this.map?.dream ? { grown: 0, flowers: 0 } : this.map?.boss === 'gardener' ? { grown: 1, flowers: this.boss?.bloomed ?? (this.made ? 1 : 0) } : this.made ? { grown: 1, flowers: 1 } : { grown: this.grudge ? growth(this.wave) : 0, flowers: 0 }; }
   /** This boss is beaten, but there is another one inside: nothing hurts you until you get there. */
-  get spared() { return this.won || this.inside || !!this.boss?.resting || (!!BOSSES[this.map?.boss]?.next && !!this.boss && !this.boss.alive); }
+  get spared() { return this.won || (!!this.tale && (this.tale.over || this.tale.won > 0)) || this.inside || !!this.boss?.resting || (!!BOSSES[this.map?.boss]?.next && !!this.boss && !this.boss.alive); }
   /** The fight was all there was, and it is over. */
   get won() { return this.phase === 'won'; }
   /** What stands above a fight. */
-  get heading() { return this.duel ? 'BOSS FIGHT' : `WAVE ${this.wave}`; }
+  get heading() { return this.tale ? this.tale.level.name.toUpperCase() : this.duel ? 'BOSS FIGHT' : `WAVE ${this.wave}`; }
   stop() {
-    this.duel = null; this.inside = this.grudge = this.made = false;
+    this.duel = this.tale = null; this.inside = this.grudge = this.made = false;
     this.on = false; this.phase = null; this.horde = null; this.boss = null; this.queue = []; this.fallout.clear(); this.events.reset(); this.eventView.update(this.events, 0, 0);
     this.view.clear(); for (const v of Object.values(this.bossViews)) v.update(null, 0, 0);
     this.returned.list = []; this.effects.showReturned([]);
@@ -331,6 +347,14 @@ export class Battle {
   /** Straight into the nightmare, from the Index. */
   startNightmare(map) { this.start(1, map, 'oopsie', true); this.nextBoss = null; this.phase = 'dream'; this.dream.begin(true); }
   bossBeaten() {
+    if (this.tale) {
+      const kind = this.spec.bossKind;
+      this.kills++; if (kind !== 'oopsie') this.game.defeated(kind, true);
+      this.game.title(kind === 'oopsie' ? 'IT SAID NO' : BOSSES[kind].beaten, '');
+      if (kind !== 'oopsie') this.boss = null;
+      this.tale.bossDown();
+      return;
+    }
     if (this.dream.phase) { this.share('forgiven'); return; } // the boss stays: it lies there until you wake up
     const { next, of } = BOSSES[this.spec.bossKind];
     this.boss = null;
@@ -341,7 +365,7 @@ export class Battle {
     this.waveDone();
   }
   /** Enemies still to deal with in this wave. */
-  get left() { return (this.queue?.length ?? 0) + (this.horde?.list.length ?? 0); }
+  get left() { return (this.tale?.now ? this.tale.waiting : 0) + (this.queue?.length ?? 0) + (this.horde?.list.length ?? 0); }
 
   /** Who the boss is busy with. It turns to someone else now and then, but only between two moves. */
   bossPrey(team) {
@@ -366,6 +390,8 @@ export class Battle {
     this.timer -= dt;
     if (this.phase === 'calm' && this.link?.waiting) this.timer = Math.max(this.timer, 2.5);
     if (this.phase === 'calm' && !this.link && this.scene.holds) this.timer = Math.max(this.timer, 1.5); // nothing starts behind a scene's back
+    if (this.tale && !this.scene.holds) this.tale.step(dt);
+    if (!this.on) return;
     if (this.phase === 'dream') { this.dream.step(dt); if (this.phase !== 'dream' || this.dream.holds) return; }
     if (this.phase === 'calm' && this.timer <= 0) this.begin();
     if (this.won && this.timer <= 0) { this.game.rematchOver(true); return; }
@@ -417,7 +443,8 @@ export class Battle {
   pickSpot() {
     const team = this.team.length ? this.team : [this.solo], { dist } = this.nav.way(team[Math.floor(Math.random() * team.length)].way);
     const reach = (s) => { const n = this.nav.locate(s.x, s.y, s.z); return n ? dist[n.id] : Infinity; };
-    const free = [...this.map.spots, ...this.map.spawns].filter((s) => team.every(({ body: p }) => Math.hypot(s.x - p.x, s.z - p.z) > 15) &&
+    const places = this.tale?.now ? (this.tale.now.spots ?? []).map(([x, y, z]) => ({ x, y, z })) : [...this.map.spots, ...this.map.spawns];
+    const free = places.filter((s) => team.every(({ body: p }) => Math.hypot(s.x - p.x, s.z - p.z) > 15) &&
       !this.horde.list.some((e) => Math.hypot(e.body.x - s.x, e.body.z - s.z) < 2) && reach(s) < Infinity);
     const few = Array.from({ length: Math.min(3, free.length) }, () => free[Math.floor(Math.random() * free.length)]);
     return few.sort((a, b) => reach(a) - reach(b))[0]; // the closest of three, so fights start quickly
@@ -473,7 +500,7 @@ export class Battle {
   }
   /** The air blaster went off: some bosses care. */
   airBlast(from, aim) { if (this.link?.guest) this.link.airBlast(from, aim); else this.boss?.airBlast?.(from, aim); }
-  centre(t) { if (t.centre) return t.centre(); if (t.boss || t.look) return t; return t === this.boss ? t.place({ x: 0, y: 14, z: 7 }) : this.horde.centre(t); }
+  centre(t) { if (t.centre) return t.centre(); if (t.boss || t.look) return t; return t !== this.boss ? this.horde.centre(t) : t.place ? t.place({ x: 0, y: 14, z: 7 }) : { x: t.x, y: t.head.y, z: t.z }; }
   damage(t, amount) {
     if (t.event) return this.events.strike(t, amount);
     if (this.link?.guest && !t.look) return this.link.damage(t, amount);

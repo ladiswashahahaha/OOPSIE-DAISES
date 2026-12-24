@@ -70,18 +70,28 @@ export class Effects {
     t.mesh.material.color.set(colour);
     t.mesh.visible = true; t.life = 0.07;
   }
+  /** The railgun: a thick beam that hangs in the air for a moment, with sparks wound round it. */
+  rail(from, to, colour) {
+    const t = this.tracers[this.nextTracer], far = Math.min(90, from.distanceTo(to)), dir = to.clone().sub(from).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x).normalize(), up = side.clone().cross(dir);
+    this.tracer(from, to, '#ffffff'); t.mesh.scale.x = t.mesh.scale.y = 3.2; t.life = 0.2;
+    for (let i = 0; i < far * 1.6; i++) {
+      const a = i * 0.7, at = from.clone().addScaledVector(dir, i / 1.6).addScaledVector(side, Math.cos(a) * 0.3).addScaledVector(up, Math.sin(a) * 0.3);
+      this.burst(at, [colour, '#ffffff'], 1, 0.9, 0.7);
+    }
+    this.burst(to, [colour, '#ffffff'], 26, 12, 1.3);
+  }
   /** Three rings that fly out and widen, showing the reach of an air blast. */
-  airBlast(from, dir, range) {
+  airBlast(from, dir, range, colour = '#8fe6ff') {
     for (let i = 0; i < 3; i++) {
       const b = this.blasts[this.nextBlast]; this.nextBlast = (this.nextBlast + 1) % BLASTS;
-      b.from.copy(from); b.dir.copy(dir); b.range = range * (0.45 + i * 0.275);
+      b.mesh.material.color.set(colour); b.from.copy(from); b.dir.copy(dir); b.range = range * (0.45 + i * 0.275);
       b.mesh.position.copy(from);
       b.mesh.lookAt(b.mesh.position.clone().add(dir));
       b.life = 0.3;
     }
     for (let i = 0; i < 26; i++) {
       const n = this.nextBit;
-      this.burst(from, ['#ffffff', '#8fe6ff', '#c8c6d8'], 1, 3, 0.8);
+      this.burst(from, ['#ffffff', colour, '#c8c6d8'], 1, 3, 0.8);
       this.bits[n].v.addScaledVector(dir, 14 + Math.random() * 16);
       this.bits[n].life *= 0.5;
     }
@@ -192,7 +202,7 @@ export class Effects {
     this.burnPuffs(dt);
     for (const t of this.tracers) {
       if (!t.mesh.visible) continue;
-      t.life -= dt; t.mesh.material.opacity = Math.max(0, t.life / 0.07); t.mesh.visible = t.life > 0;
+      t.life -= dt; t.mesh.material.opacity = Math.min(1, t.life / 0.07); t.mesh.visible = t.life > 0;
     }
     for (const b of this.blasts) {
       b.life -= dt;

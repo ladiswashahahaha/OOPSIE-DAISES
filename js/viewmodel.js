@@ -69,7 +69,7 @@ export class ViewModel {
    * punch: how your left fist swings, from swingPose, or null. stretch: metres that a glove on a spring is out.
    * spin: how fast the barrels turn, 0 to 1. gone: the front end is off flying.
    */
-  update(dt, { gun, reload, rounds, pump, charges, full, punch = null, spin = 0, gone = false, drawn = 0, empty = false, stretch = 0 }) {
+  update(dt, { gun, reload, rounds, pump, charges, full, punch = null, spin = 0, gone = false, drawn = 0, empty = false, stretch = 0, bare = false, swings = 0 }) {
     const { info, parts, right } = this.guns[gun], { load, hold } = info, pose = reload === null || !POSES[load] ? REST : POSES[load](reload, rounds, info);
     this.guns.forEach((g, i) => { g.model.visible = i === gun; });
     if (reload !== null) {
@@ -137,7 +137,18 @@ export class ViewModel {
     this.hand.updateMatrixWorld(true);
     this.reach(this.arms.left, ELBOWS.left, gun, left);
     this.reach(this.arms.right, ELBOWS.right, gun, info.grip);
-    if (punch) { // the left hand lets go of whatever it was doing, swings and comes back to it
+    const { left: one, right: two } = this.arms;
+    this.hand.visible = !bare; one.visible = !bare; two.visible = !bare;
+    if (bare) { // nothing to hold: only the fist that swings, left and right in turn
+      if (punch) {
+        const side = swings % 2 ? 1 : -1, arm = side > 0 ? two : one, [x, y, z] = punch.at;
+        arm.visible = true;
+        arm.position.set(side < 0 ? x : -x, y, z);
+        arm.lookAt(this.elbow.set(PUNCH_ELBOW.x * -side, PUNCH_ELBOW.y, PUNCH_ELBOW.z));
+        arm.rotateY(-(punch.turn ?? 0) * side); arm.rotateZ(-Math.PI * punch.roll * side);
+        arm.userData.curl?.(1);
+      }
+    } else if (punch) { // the left hand lets go of whatever it was doing, swings and comes back to it
       const { left: arm } = this.arms;
       arm.position.lerp(this.fist.set(...punch.at), punch.away);
       arm.lookAt(this.elbow.lerpVectors(ELBOWS.left, PUNCH_ELBOW, punch.away));

@@ -66,7 +66,7 @@ h1 .loose { transform-origin: 14% 12%; transform: rotate(24deg); animation: loos
 #modes button { position: relative; text-align: left; padding: 4px 12px; overflow: hidden; }
 #modes b { display: block; font-size: 27px; line-height: 1; } #modes button span { font-size: 18px; line-height: 1.1; }
 #modes canvas { display: block; width: calc(100% + 16px); margin: 7px -8px 0; image-rendering: pixelated; }
-#poster { aspect-ratio: 172 / 36; object-fit: cover; object-position: 50% 80%; } #modes #versus { padding-bottom: 6px; } #modes :is(#practice, #friends) { display: flex; flex-direction: column; } #modes :is(#postcard, #groupphoto) { margin-top: auto; aspect-ratio: 86 / 23; object-fit: cover; } #modes :is(#practice, #friends) span { margin-bottom: 7px; }
+#poster { aspect-ratio: 172 / 24; object-fit: cover; object-position: 50% 80%; } #modes #versus { padding-bottom: 6px; } #modes :is(#practice, #friends) { display: flex; flex-direction: column; } #modes :is(#postcard, #groupphoto) { margin-top: auto; aspect-ratio: 86 / 23; object-fit: cover; } #modes :is(#practice, #friends) span { margin-bottom: 7px; }
 #modes #play b { font: 400 32px/1.1 var(--titles); letter-spacing: -.02em; text-transform: uppercase; }
 #best { position: absolute; right: 14px; bottom: 12px; padding: 3px 10px; font: 20px/1.1 var(--hud); color: var(--text); background: var(--ink); } #best:empty { display: none; }
 #modes #daily { padding-bottom: 6px; } #dailyscore, #dailynext { position: absolute; right: 14px; top: 7px; font: 20px/1.1 var(--hud); } #dailyscore { padding: 3px 10px; color: var(--text); background: var(--ink); } #dailynext { top: auto; bottom: 8px; font-size: 16px; } :is(#dailyscore, #dailynext):empty { display: none; }
@@ -515,3 +515,24 @@ input[type=checkbox]:checked::before { content: ""; display: block; width: 27px;
 [data-hands="touch"] #ride { right: auto; bottom: auto; left: calc(135px / var(--ui)); top: 84px; width: 290px; padding: 6px 16px 10px; } [data-hands="touch"] #offer { right: auto; left: calc(150px / var(--ui)); top: 116px; }
 [data-hands="touch"] #prompt kbd { display: none; } [data-hands="touch"] #crew { width: 180px; }
 [data-hands="touch"] #wave { font-size: 38px; }
+
+/* The campaign: the page with the levels, what to do now, and the chair. */
+#chapters { max-width: 1240px; margin: 0 auto; } .pagehead { display: flex; align-items: center; gap: 24px; height: 40px; margin: -14px 0 14px; } .pagehead h2 { margin: 0; font: 400 34px/1 var(--titles); color: var(--text); text-transform: uppercase; } .pagehead .tape { rotate: -1deg; }
+#chapterlist { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 10px; }
+.chapter { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-height: 176px; padding: 6px 12px 4px; text-align: left; } .chapter i { font: 400 52px/1 var(--titles); color: var(--yolk); } .chapter b { font-size: 27px; line-height: 1.05; } .chapter span { font-size: 18px; line-height: 1.12; } .chapter small { margin-top: auto; font: 17px/1.2 var(--hud); color: var(--quiet); }
+.chapter:hover:not(:disabled) :is(i, small) { color: inherit; } .chapter:disabled { opacity: .55; } .chapter.done:not(:hover) i { color: var(--leaf); }
+.pagefoot { display: flex; justify-content: space-between; gap: 6px; margin-top: 12px; } .pagefoot button { font-size: 23px; font-weight: 700; } #chaptersgo { min-width: 300px; margin-left: auto; font: 400 28px/1.15 var(--titles); }
+#modes #campaign { padding-bottom: 6px; } #modes #campaign b { font: 400 27px/1.1 var(--titles); text-transform: uppercase; }
+#goal { zoom: var(--ui); opacity: var(--see); position: absolute; left: 50%; top: 14px; max-width: 620px; transform: translateX(-50%); padding: 4px 18px 6px; text-align: center; background: rgb(17 12 22 / .85); border-bottom: 4px solid var(--yolk); }
+#goal b { display: block; font: 700 25px/1.1 var(--menu); color: var(--yolk); } #goal span { display: block; font: 19px/1.15 var(--hud); color: var(--text); } #goal span:empty { display: none; } #goal p { height: 10px; margin: 5px 0 3px; background: var(--line); } #goal p i { display: block; height: 100%; background: var(--leaf); transform-origin: left; }
+#hud.bare .bottom-right { visibility: hidden; }
+#ask { position: absolute; inset: 0; z-index: 2; text-shadow: none; } #ask .pane { zoom: var(--ui); position: absolute; left: 50%; bottom: 96px; width: 760px; transform: translateX(-50%); padding: 10px 14px 12px; background: #d8cfb8; color: #17131d; box-shadow: inset 3px 3px 0 #f4efe4, inset -3px -3px 0 #8a8168, 8px 8px 0 rgb(0 0 0 / .45); }
+#ask .who { display: block; margin: -4px -8px 8px; padding: 3px 10px; font: 700 20px/1.2 var(--menu); letter-spacing: .06em; color: #f4efe4; background: #2f5a48; } #ask .says { min-height: 2.3em; margin: 0 0 10px; font: 30px/1.1 var(--funny); }
+#ask .answers { display: flex; gap: 10px; } #ask .answers button { flex: 1; min-height: 58px; padding: 4px 10px; font: 24px/1.05 var(--funny); color: #17131d; background: #ece4cf; border: 0; border-image: none; box-shadow: inset 3px 3px 0 #fffaf0, inset -3px -3px 0 #a59b80; } #ask .answers button.on { background: var(--yolk); } #ask .answers .picked { background: #86dd36; } #ask .answers .passed { opacity: .45; }
+#ask .waiting { height: 6px; margin: 10px 0 0; background: #a59b80; } #ask .waiting i { display: block; height: 100%; background: #17131d; transform-origin: left; } #ask .patience { position: relative; height: 22px; margin: 8px 0 0; background: #17131d; } #ask .patience i { position: absolute; inset: 3px; background: #e2323c; transform-origin: left; } #ask .patience span { position: absolute; left: 10px; z-index: 1; font: 700 16px/22px var(--menu); color: #fff; }
+#ask .last .who { background: #a5121c; } #ask .last .says { font-size: 40px; text-align: center; } #ask .last .answers button { font-size: 34px; } #ask .note { zoom: var(--ui); position: absolute; padding: 5px 14px 7px; font: 26px/1.1 var(--funny); color: #17131d; background: #ece4cf; box-shadow: inset 2px 2px 0 #fffaf0, inset -2px -2px 0 #a59b80, 5px 5px 0 rgb(0 0 0 / .4); }
+#ask .arrow { position: absolute; left: 0; top: 0; width: 24px; height: 24px; background: #17131d; clip-path: polygon(0 0, 0 88%, 24% 68%, 40% 100%, 56% 92%, 40% 62%, 72% 62%); filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); } [data-hands="touch"] #ask .arrow { display: none; } [data-hands="touch"] #ask .pane { bottom: 60px; }
+[data-hands="touch"] #goal { top: calc(var(--b, 60px) * .95); max-width: 460px; }
+#hud.story #wave { font-size: 32px; }
+#hud.story #toast { bottom: 196px; } /* under what they say */
+@media (max-height: 480px) { #chapters .pagehead { margin-top: 14px; } }
