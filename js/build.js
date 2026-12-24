@@ -2,11 +2,12 @@
 // trimmed edges, rock, and light worked out per corner so that nooks are dark and lamps glow.
 import * as THREE from 'three';
 import { topAt } from './world.js';
+import { SKINS } from './systemtiles.js';
 
 const TILE = 2.5;       // size of a floor or wall tile
 const CELL = 1.25;      // surfaces are cut this small, so light can vary across them
 const AMBER = [1.5, 0.62, 0.16], LAVA = [1.9, 0.5, 0.1], BLUE = [0.15, 0.7, 1.5];
-const HOT = [1.5, 0.34, 0.05], ASH = [0.16, 0.16, 0.2], BELOW = { acid: [0.34, 1.1, 0.1], tar: [0.8, 0.46, 0.12], storm: [0.6, 0.26, 1.25], bath: [0.3, 0.95, 0.85], belly: [0.5, 1, 0.12], mist: [0.14, 0.5, 0.8], pond: [0.12, 0.5, 0.3], larder: [0.3, 0.05, 0.04], void: ASH }; // what the sea below throws up at undersides
+const HOT = [1.5, 0.34, 0.05], ASH = [0.16, 0.16, 0.2], BELOW = { vault: [0.32, 0.2, 0.36], office: [0.62, 0.58, 0.42], bin: [0.4, 0.48, 0.18], update: [0.62, 0.6, 0.72], dawn: [0.9, 0.42, 0.34], acid: [0.34, 1.1, 0.1], tar: [0.8, 0.46, 0.12], storm: [0.6, 0.26, 1.25], bath: [0.3, 0.95, 0.85], belly: [0.5, 1, 0.12], mist: [0.14, 0.5, 0.8], pond: [0.12, 0.5, 0.3], larder: [0.3, 0.05, 0.04], void: ASH }; // what the sea below throws up at undersides
 const TINT = { // a little colour per kind of thing, so shapes read from far away
   floor: [1, 0.98, 1], wall: [0.98, 0.9, 0.92], slab: [1.05, 1, 1.02], column: [1.22, 1.12, 1.06], spire: [0.8, 0.7, 0.8], turret: [0.8, 0.7, 0.8],
   toe: [1.75, 1.12, 0.92], nail: [1.75, 1.6, 1.2], flesh: [1.7, 0.5, 0.58], bone: [1.7, 1.58, 1.35], // the Toelicker's bath, and its insides
@@ -60,6 +61,7 @@ const noise = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5
 
 /** Returns { batches: { tile: geometry }, lights } for a map. No scene objects in here. */
 export function buildSurfaces(map) {
+  if (map.solids.some((s) => s.kind === 'veil')) map = { ...map, solids: map.solids.filter((s) => s.kind !== 'veil') }; // nothing to see
   const around = new Around(map.solids), batches = {}, bottom = (map.lavaLevel ?? -60) > -30 ? -8 : -40, dead = map.sea === 'void';
   const into = (tile) => (batches[tile] ??= new Batch());
 
@@ -127,8 +129,10 @@ export function buildSurfaces(map) {
   }
 
   // ---------- Flat tops, and slopes ----------
+  const tintOf = (s, kind) => (s.skin ? SKINS[s.skin].tint : TINT[kind]);
   const floorAt = (x, y, z) => { const s = around.inside(x, y - 0.1, z); return !!s && s.kind !== 'rock'; };
   function topTile(s, kind, x, y, z) {
+    if (s.skin) return SKINS[s.skin].top;
     if (kind !== 'floor') return { wall: 'concrete', slab: 'rivets', spire: 'concrete', turret: 'concrete', column: 'concrete', low: 'concrete', lava: 'lava', soil: 'dirt', pot: 'dirt', plank: 'crate', rock: 'rock', crate: 'crate', pylon: 'rivets', ramp: 'striped', flesh: 'rock' }[kind] ?? 'concrete';
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !floorAt(x + dx * 1.9, y, z + dz * 1.9))) return 'concrete'; // a border all round
     const cell = map.cells.reduce((best, c) => (!best || Math.hypot(c.x - x, c.z - z) < Math.hypot(best.x - x, best.z - z) ? c : best), null);
@@ -136,7 +140,7 @@ export function buildSurfaces(map) {
     return 'plates';
   }
   function top(s, kind) {
-    const tint = TINT[kind], start = kind === 'crate' ? null : 0;
+    const tint = tintOf(s, kind), start = kind === 'crate' ? null : 0;
     const xs = kind === 'crate' ? [s.x0, s.x1] : cuts(s.x0, s.x1, CELL, start), zs = kind === 'crate' ? [s.z0, s.z1] : cuts(s.z0, s.z1, CELL, start);
     const size = kind === 'crate' ? 1.3 : TILE;
     const k = s.ramp ? (s.y1 - s.ramp.low) / (s.ramp.axis === 'x' ? s.x1 - s.x0 : s.z1 - s.z0) * s.ramp.sign : 0, len = Math.hypot(1, k);
@@ -183,7 +187,7 @@ export function buildSurfaces(map) {
     return 'brick';
   }
   function walls(s, kind) {
-    const tall = s.y1 - s.y0, size = kind === 'crate' ? 1.3 : kind === 'rock' ? 5 : TILE, tint = TINT[kind];
+    const tall = s.y1 - s.y0, size = kind === 'crate' ? 1.3 : kind === 'rock' ? 5 : TILE, tint = tintOf(s, kind);
     for (const { a, u, w, n } of facesOf(s)) {
       const cols = Math.max(1, Math.round(w / size)), rows = Math.max(1, Math.round(tall / size));
       const split = kind === 'crate' || kind === 'rock' ? 1 : 2, nu = cols * split, nv = rows * split;
@@ -194,10 +198,10 @@ export function buildSurfaces(map) {
         const e = 0.02;
         if (buried((u0 + u1) / 2, (v0 + v1) / 2) && buried(u0 + e / w, v0 + e / tall) && buried(u1 - e / w, v1 - e / tall) && buried(u0 + e / w, v1 - e / tall) && buried(u1 - e / w, v0 + e / tall)) continue;
         const c = Math.floor(i / split), r = Math.floor(j / split), uv = (x, y) => [x * cols - c, y * rows - r];
-        quad(wallTile(kind, c, cols, r, rows), [[px(u0), py(v0), pz(u0)], [px(u1), py(v0), pz(u1)], [px(u1), py(v1), pz(u1)], [px(u0), py(v1), pz(u0)]], n, [uv(u0, v0), uv(u1, v0), uv(u1, v1), uv(u0, v1)], tint);
+        quad(s.skin ? SKINS[s.skin].side : wallTile(kind, c, cols, r, rows), [[px(u0), py(v0), pz(u0)], [px(u1), py(v0), pz(u1)], [px(u1), py(v1), pz(u1)], [px(u0), py(v1), pz(u0)]], n, [uv(u0, v0), uv(u1, v0), uv(u1, v1), uv(u0, v1)], tint);
       }
       // Buttresses break up long, high walls.
-      if (kind === 'wall' && tall >= 3.5 && w >= 7) {
+      if (kind === 'wall' && tall >= 3.5 && w >= 7 && !s.skin) {
         const count = Math.max(2, Math.round(w / 5) + 1);
         for (let i = 0; i < count; i++) {
           const at = 0.55 + ((w - 1.1) * i) / (count - 1), x = a[0] + u[0] * at, z = a[1] + u[1] * at;

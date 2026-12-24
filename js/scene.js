@@ -5,6 +5,13 @@ import { buildSurfaces } from './build.js';
 export const LAVA_LEVEL = -60;
 const HAZE = '#54151d';
 const MOODS = {
+  // The campaign's, one for each level that doesn't borrow one from below.
+  vault: { haze: '#2a2036', sea: '#7d7490', middle: '#171225', sunTop: '#ffd9a0', sunLow: '#b8542c', glow: '#5a3340', below: '#8a5a7a', sun: '#ffcf9a', ember: '#ffbe70' },
+  office: { haze: '#757058', sea: '#c9c2ac', middle: '#3f3d48', sunTop: '#fffbe0', sunLow: '#d9c078', glow: '#8a8058', below: '#c8bd90', sun: '#fff0c8', ember: '#f6f0dc', lamps: '#fff2b8' },
+  bin: { haze: '#46503a', sea: '#b4b49a', middle: '#20303a', sunTop: '#f6f6c8', sunLow: '#a8a848', glow: '#5e6a34', below: '#a8c060', sun: '#eef0c0', ember: '#e8f0a0', lamps: '#ffd27a' },
+  blaze: { haze: '#7a2412', middle: '#3a0f1c', sunTop: '#fff2a0', sunLow: '#ff6a1a', glow: '#d0501a', below: '#ff7a2c', sun: '#ffb070', ember: '#ffe27a' },
+  update: { haze: '#aca8c0', sea: '#d8d5e6', middle: '#6f6a94', sunTop: '#ffffff', sunLow: '#ffd0e0', glow: '#c0a8c8', below: '#e0d8f0', sun: '#fff4f0', ember: '#ffffff', lamps: '#ffe0b0' },
+  dawn: { haze: '#c4687a', sea: '#d8a8b0', middle: '#40306e', sunTop: '#fffbd0', sunLow: '#ff8a5a', glow: '#e8804a', below: '#ff9a8a', sun: '#ffd8a8', ember: '#ffe9b0', lamps: '#ffe0a0' },
   lava: { haze: HAZE, middle: '#5f1d3c', sunTop: '#ffbc62', sunLow: '#e13831', glow: '#a03f27', below: '#ff6a3c', sun: '#ffc591', ember: '#ffad59' },
   void: { haze: '#1b1a22', middle: '#0d0c13', sunTop: '#050408', sunLow: '#020203', glow: '#8d8a9c', below: '#3a3946', sun: '#a9abc0', ember: '#e8e6f0', sea: '#24232d', lamps: '#24232c' }, // the nightmare
   tar: { haze: '#4d3a24', middle: '#33283a', sunTop: '#fff0b8', sunLow: '#d98a2c', glow: '#80592a', below: '#ffb04a', sun: '#ffd9a0', ember: '#ffd27a' },
@@ -106,7 +113,8 @@ export function createBackdrop(scene, tiles) {
     return m;
   };
   const seas = { lava: flow('lava'), acid: flow('acid'), tar: dyed('#0d090c', '#1c1310', '#3a2413', '#8a5a1e', '#ffc65a'), storm: dyed('#120a2a', '#24124e', '#4a259a', '#8d5cf0', '#f0e2ff'), bath: dyed('#1f6f74', '#2f9c98', '#5cc9ba', '#b4f2e4', '#ffffff'), mist: dyed('#050a14', '#0c1a2c', '#1c3a52', '#4d8aa6', '#d4f6ff'), pond: dyed('#04100c', '#0a2018', '#16402c', '#3f7a4a', '#c8f0a8') }, windows = new THREE.MeshBasicMaterial({ color: '#ffa040' });
-  seas.void = seas.larder = seas.lava; seas.belly = seas.acid;
+  Object.assign(seas, { vault: dyed('#07060c', '#120e1c', '#241a34', '#4a3560', '#c89060'), office: dyed('#5a5648', '#8a846e', '#b8b196', '#dcd6bc', '#ffffff'), bin: dyed('#1c2014', '#34381f', '#5c6030', '#98984a', '#ececa8'), update: dyed('#8a86a8', '#b0acc8', '#d0cce2', '#eceaf6', '#ffffff'), dawn: dyed('#2a1a3a', '#5a2a4e', '#a04660', '#e88060', '#fff0b8') });
+  seas.void = seas.larder = seas.blaze = seas.lava; seas.belly = seas.acid;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: seas.lava }));
   sea.position.y = LAVA_LEVEL;
   scene.add(sea);
@@ -282,7 +290,7 @@ export function buildArena(map, tiles) {
 /** Draws the map from above for the menu. Higher is brighter. */
 export function drawMinimap(canvas, map) {
   const g = canvas.getContext('2d');
-  const solids = map.solids.filter((s) => s.kind !== 'rock').sort((a, b) => a.y1 - b.y1);
+  const solids = map.solids.filter((s) => s.kind !== 'rock' && s.kind !== 'veil').sort((a, b) => a.y1 - b.y1);
   const reach = Math.max(...solids.map((s) => Math.max(Math.abs(s.x0), s.x1, Math.abs(s.z0), s.z1))) + 2;
   const scale = canvas.width / 2 / reach, at = (v) => canvas.width / 2 + v * scale;
   g.clearRect(0, 0, canvas.width, canvas.height);

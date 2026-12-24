@@ -52,6 +52,8 @@ export class Arsenal {
     if (g.shot === 'wasp') s.target = this.nearest(from, dir, WASP.sight, 70);
     if (g.shot === 'saw') { s.left = g.bounces; s.cut = new Map(); }
     if (g.shot === 'pumpkin') Object.assign(s, { vx: dir.x * PUMPKIN.speed, vy: dir.y * PUMPKIN.speed + PUMPKIN.lift, vz: dir.z * PUMPKIN.speed });
+    if (g.shot === 'post') Object.assign(s, { vx: dir.x * PUMPKIN.speed * 1.15, vy: dir.y * PUMPKIN.speed * 1.15 + 3, vz: dir.z * PUMPKIN.speed * 1.15 });
+    if (g.shot === 'wheel') s.cut = new Map();
     if (g.shot === 'scoot') Object.assign(s, { vx: dir.x * SCOOT.speed, vy: dir.y * SCOOT.speed + SCOOT.lift, vz: dir.z * SCOOT.speed });
     if (g.shot === 'banana') s.cut = new Set();
     if (g.shot === 'arrow') { const v = ARROW.speed + ARROW.more * drawn; Object.assign(s, { vx: dir.x * v, vy: dir.y * v, vz: dir.z * v, met: new Set(), drawn, left: drawn > 0.95 ? g.pierce : 1, power: power * (g.draw.least + (1 - g.draw.least) * drawn ** 1.5) }); }
@@ -476,6 +478,59 @@ export class Arsenal {
     const met = this.fly(s, dt);
     if (!met) return s.age < PUMPKIN.life && s.y > this.game.floor();
     return this.burstOpen(s, met, p, 'pop', ['#c1121f', '#8fd06a', '#e9e0d2', '#ffe58a'], 'squash');
+  }
+  /** The Attachment: an envelope with a grenade in it. */
+  post(s, dt, p) {
+    const met = this.fly(s, dt);
+    if (!met) return s.age < PUMPKIN.life && s.y > this.game.floor();
+    return this.burstOpen(s, met, p, 'pumpkin', ['#f4ead0', '#ffffff', '#86dd36', '#e2323c'], 'boom');
+  }
+  /** The Loading Circle: rolls on through the air, keeps hold of whoever it touches and grinds them. */
+  wheel(s, dt) {
+    const foes = this.game.foes(), { speed, life, radius, every, pull } = s.g.wheel;
+    let busy = false;
+    for (const e of [...foes.list]) {
+      if (!e.alive || e.appear > 0) continue;
+      const c = foes.centre(e), to = minus(s, c), d = size(to);
+      if (d > radius + 0.9) continue;
+      busy = true;
+      if (e.body && !e.event) this.game.nudge(e, to.x * pull * dt / (e.weight ?? 1), 0, to.z * pull * dt / (e.weight ?? 1));
+      if ((s.cut.get(e) ?? -1) > s.age) continue;
+      s.cut.set(e, s.age + every);
+      this.hurt(e, s.g, s.g.damage * s.power, c, false, true);
+      this.game.landed(s.g, c, { target: e });
+    }
+    const far = speed * (busy ? 0.25 : 1) * dt, big = foes.hit(s, s.dir, far + radius);
+    if (big && !foes.list.includes(big.target) && !big.target.look) { // a boss: it stays there and grinds
+      busy = true;
+      if ((s.cut.get('boss') ?? -1) <= s.age) { s.cut.set('boss', s.age + every); this.hurt(big.target, s.g, s.g.damage * s.power, along(s, s.dir, big.t), false, true); }
+    } else {
+      const wall = raycast(this.game.solids(), s, s.dir, far + 0.5);
+      if (wall) { s.age = Math.max(s.age, life - 0.6); if (s.age >= life) return false; } else Object.assign(s, along(s, s.dir, far));
+    }
+    if (Math.floor(s.age / every) !== Math.floor((s.age - dt) / every)) this.game.sound(busy ? 'grind' : 'whirr', s);
+    if (s.age < life) return true;
+    this.game.burst(s, ['#ffffff', '#5f9cff', '#c8d8ff'], 14, 8, 1);
+    return false;
+  }
+  /** THE CAPS LOCK: one blast over everything in front of you. Bullets don't survive it. */
+  shout(g, from, dir, power) {
+    const foes = this.game.foes(), { range, width } = g.shout;
+    for (const e of [...foes.list]) {
+      if (!e.alive || e.appear > 0) continue;
+      const c = foes.centre(e), to = minus(c, from), d = size(to), way = unit(to);
+      if (d > range || (d > 2 && dot(way, dir) < width) || !this.game.gadgets.clear(from, c)) continue;
+      if (e.body) this.game.shove(e, unit({ x: dir.x, y: 0.35, z: dir.z }), g.shove);
+      this.hurt(e, g, g.damage * power * (1 - 0.45 * (d / range)), c, false, true);
+    }
+    const wall = raycast(this.game.solids(), from, dir, range), big = foes.hit(from, dir, wall?.t ?? range);
+    if (big && !foes.list.includes(big.target) && !big.target.look) this.hurt(big.target, g, g.damage * power * (1 - 0.45 * (big.t / range)), along(from, dir, big.t));
+    for (const [of, key] of [[foes.horde, 'shots'], [foes.boss, 'bolts'], [foes.boss, 'blobs']]) for (const s of of?.[key] ?? []) {
+      const to = minus(s, from), d = size(to);
+      if (d > range || (d > 2 && dot(unit(to), dir) < width)) continue;
+      if (key === 'shots') s.health = 0; else if (key === 'bolts') s.life = 0; else continue;
+      this.game.burst(s, ['#ffffff', '#ff7a62'], 2, 4, 0.7);
+    }
   }
   /** A scooter without anybody on it. */
   scoot(s, dt, p) {

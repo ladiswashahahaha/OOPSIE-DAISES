@@ -1,5 +1,6 @@
 // Loads the pixel art and turns it into textures.
 import * as THREE from 'three';
+import { LIT, TILES } from './systemtiles.js';
 
 // Reuse this file's own ?v=... stamp, so new art shows up as soon as new code does.
 const stamp = new URL(import.meta.url).search;
@@ -12,7 +13,7 @@ const NAMES = [
   ['panel', 'neon', 'red', 'vent', 'crate', 'brick', 'cracked'],
   ['dirt', 'mossrock', 'edge', 'edgehazard', 'edgeribs', 'water', 'lava'],
 ];
-const GLOWING = { neon: 1.6, ember: 1.5, red: 1.2, lava: 1, acid: 0.8 };
+const GLOWING = { neon: 1.6, ember: 1.5, red: 1.2, lava: 1, acid: 0.8, ...LIT };
 
 async function loadPixels(url) {
   const img = new Image();
@@ -66,5 +67,6 @@ export async function loadArt() {
     }
     add('ember', pixels);
   }));
+  for (const [name, dots] of Object.entries(TILES)) add(name, new ImageData(dots(), SIZE, SIZE)); // the campaign's own
   return { tiles, guns: guns.getImageData(0, 0, guns.canvas.width, guns.canvas.height) };
 }

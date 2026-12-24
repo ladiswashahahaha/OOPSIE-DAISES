@@ -30,6 +30,13 @@ export const PARTS = {
   gnome: box('mag', 32, 43, 14),
   pigeon: box('mag', 32, 43, 14),
   wateringcan: () => null,
+  backspace: box('mag', 15, 28, 23),
+  replyall: box('pump', 46, 63, 11, 16),
+  stapler: box('mag', 34, 44, 15),
+  attachment: (x, y) => (y >= 13 && within(x, y, 37.5, 18.5, 8, 7) ? 'mag' : null),
+  spinner: box('mag', 32, 43, 13),
+  railgun: () => null,
+  capslock: box('mag', 33, 43, 14),
   jack: (x, y) => (x >= 34 ? 'glove' : null),
   scythe: () => null, fist: () => null, thunder: () => null, patty: () => null, chomper: () => null, beanstalk: () => null,
 };

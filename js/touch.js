@@ -11,9 +11,9 @@ const LEFT = 0.42; // this much of the screen belongs to the left thumb
 const el = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 
 export class Touch {
-  /** press(id), release(id): a button. look(dx, dy): a drag, in pixels. pause(): the button in the corner. sheet: the picture with all the guns. */
-  constructor(box, { press, release, look, pause, sheet }) {
-    Object.assign(this, { box, press, release, look, sheet });
+  /** press(id), release(id): a button. look(dx, dy): a drag, in pixels. pause(): the button in the corner. tap(x, y): a finger beside the buttons; returns whether that was for something else. sheet: the picture with all the guns. */
+  constructor(box, { press, release, look, pause, sheet, tap }) {
+    Object.assign(this, { box, press, release, look, sheet, tap });
     this.stick = { x: 0, y: 0 }; this.thumbs = new Map(); this.shown = {}; this.toggled = new Set();
     this.ring = el('div'); this.ring.id = 'thumbstick'; this.ring.append(el('i'));
     this.buttons = Object.fromEntries(BUTTONS.map((b) => { const e = el('button', '', /^gun/.test(b.id) ? '' : b.name); e.dataset.do = b.id; e.type = 'button'; e.tabIndex = -1; e.setAttribute('aria-label', b.name); return [b.id, e]; }));
@@ -27,6 +27,7 @@ export class Touch {
       const id = e.target.dataset?.do;
       if (id === 'pause') return;
       e.preventDefault();
+      if (!id && this.tap?.(e.clientX, e.clientY)) return;
       try { box.setPointerCapture(e.pointerId); } catch { /* a finger that is already gone */ }
       const t = { id, x: e.clientX, y: e.clientY };
       if (!id && e.clientX < innerWidth * LEFT && ![...this.thumbs.values()].some((o) => o.walks)) { Object.assign(t, { walks: true, ox: t.x, oy: t.y }); this.showStick(t); }
@@ -69,8 +70,9 @@ export class Touch {
   }
   show(id, value, apply) { if (this.shown[id] !== value) { this.shown[id] = value; apply(value); } }
   /** guns: what you carry. gun: which one is in your hands. use: what the punch button does right now, if not punching. scene, skip: a scene plays, and you can skip it. idle: there is nothing you can do. */
-  update({ guns, gun, use, scene, skip, riding }) {
+  update({ guns, gun, own, use, scene, skip, riding }) {
     guns.forEach((g, i) => { const b = this.buttons[`gun${i + 1}`]; this.show(b.dataset.do, `${g.id} ${g.row}`, () => { const c = el('canvas'); drawGun(this.sheet, g.row ?? i, c, 0, g.tint); b.replaceChildren(c); }); });
+    this.show('own', own?.join() ?? '', () => { for (const i of [0, 1]) this.buttons[`gun${i + 1}`].hidden = !!own && !own[i]; }); // the campaign starts with nothing
     this.show('gun', gun, () => guns.forEach((_, i) => this.buttons[`gun${i + 1}`].classList.toggle('on', i === gun)));
     this.show('use', use || 'Punch', (v) => { this.buttons.punch.textContent = v; this.buttons.punch.classList.toggle('use', !!use); });
     this.show('riding', !!riding, (v) => { this.buttons.slide.textContent = v ? 'Trick' : 'Slide'; });

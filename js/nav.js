@@ -37,7 +37,7 @@ export class Nav {
   ground(x, z, y) {
     let best = -Infinity, hazard = false;
     for (const s of this.solidsIn(this.cx(x), this.cz(z)) ?? []) {
-      if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1 || s.kind === 'rock') continue; // the ragged rim is no place to run
+      if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1 || s.kind === 'rock' || s.kind === 'veil') continue; // the ragged rim is no place to run
       const top = topAt(s, x, z);
       if (top <= y + STEP && top > best) { best = top; hazard = !!s.hazard; }
     }
@@ -54,7 +54,7 @@ export class Nav {
       const x = this.x0 + (cx + 0.5) * CELL, z = this.z0 + (cz + 0.5) * CELL;
       const tops = new Set();
       for (const s of this.solidsIn(cx, cz)) {
-        if (!s.hazard && s.kind !== 'rock' && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) tops.add(topAt(s, x, z));
+        if (!s.hazard && s.kind !== 'rock' && s.kind !== 'veil' && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) tops.add(topAt(s, x, z));
       }
       for (const y of tops) {
         if (this.ground(x, z, y) !== y && this.ground(x, z, y - STEP) !== y) continue; // buried under something

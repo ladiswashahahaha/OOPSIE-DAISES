@@ -24,6 +24,14 @@ const SHAPES = {
     for (const x of [-0.09, 0.09]) s.slab([[-0.045, -0.03], [0.045, -0.03], [0, 0.05]], 0.05, { ...lit('#ffe14a', 1.8), at: [x, 0.05, 0.22] });
     s.slab([[-0.13, 0], [-0.05, -0.03], [0, 0.01], [0.05, -0.03], [0.13, 0], [0.06, -0.09], [-0.06, -0.09]], 0.05, { ...lit('#ffe14a', 1.8), at: [0, -0.05, 0.22] });
   },
+  post(s) { // a fat envelope, sealed with a grenade
+    s.slab([[-0.36, -0.24], [0.36, -0.24], [0.36, 0.24], [-0.36, 0.24]], 0.12, { cell: 'bone', tint: '#f4ead0', glow: 0.25 });
+    s.slab([[-0.36, 0.24], [0, -0.06], [0.36, 0.24]], 0.17, { cell: 'bone', tint: '#d9c79a', glow: 0.15 });
+    s.limb([0, -0.02, -0.17], [0, -0.02, 0.17], [[0, 0.12, 0.12], [1, 0.12, 0.12]], { ...lit('#e2323c', 1.4), section: SECTION.round });
+  },
+  wheel(s) { // twelve dots in a ring, from dark to bright, as on every slow page there ever was
+    ring(12, (a, i) => { const k = i / 11, c = `#${[90 + 165 * k, 120 + 135 * k, 190 + 65 * k].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`; s.limb([Math.sin(a) * 1.25, Math.cos(a) * 1.25, -0.1], [Math.sin(a) * 1.25, Math.cos(a) * 1.25, 0.1], [[0, 0.24, 0.24], [1, 0.24, 0.24]], { ...lit(c, 0.3 + k * 1.5), section: SECTION.round }); });
+  },
   tulip(s) {
     ring(6, (a, i) => s.slab([[-0.05, 0], [0.05, 0], [0.13, 0.22], [0, 0.42], [-0.13, 0.22]], 0.03, { cell: 'bone', tint: i % 2 ? '#3a2a58' : '#5c3a93', at: [Math.sin(a) * 0.08, -0.12, Math.cos(a) * 0.08], turn: [0, a, 0], tip: 0.35, peak: 0.02 }));
     s.limb([0, -0.05, 0], [0, 0.16, 0], [[0, 0.14, 0.14], [1, 0.1, 0.1]], { ...lit('#c23cff', 1.8), section: SECTION.round });
@@ -89,7 +97,7 @@ const SHAPES = {
     ring(3, (a) => s.limb([Math.sin(a) * 0.05, Math.cos(a) * 0.05, 0.05], [Math.sin(a) * 0.17, Math.cos(a) * 0.17, 0.26], [[0, 0.06, 0.06], [0.5, 0.05, 0.05], [1, 0.01, 0.01]], { cell: 'bone', tint: '#ece6d8', section: SECTION.edge }));
   },
 };
-const COUNT = { wasp: 32, saw: 8, pumpkin: 6, tulip: 8, shroom: 9, jar: 8, claw: 1, nuke: 5, banana: 12, arrow: 16, burr: 90, melon: 8, gnome: 12, pigeon: 8, gulp: 4, scoot: 3 };
+const COUNT = { post: 6, wheel: 6, wasp: 32, saw: 8, pumpkin: 6, tulip: 8, shroom: 9, jar: 8, claw: 1, nuke: 5, banana: 12, arrow: 16, burr: 90, melon: 8, gnome: 12, pigeon: 8, gulp: 4, scoot: 3 };
 const LINKS = 26; // leaves along the vine
 
 export class ArsenalView {
@@ -127,7 +135,8 @@ export class ArsenalView {
       const g = next(s.kind);
       if (!g) continue;
       g.position.set(s.x, s.y, s.z); g.scale.setScalar(s.kind === 'shroom' ? 0.5 : 1);
-      if (s.kind === 'saw') g.rotation.set(0, time * 40, 0.12);
+      if (s.kind === 'wheel') { g.lookAt(s.x + s.dir.x, s.y + s.dir.y, s.z + s.dir.z); g.rotateZ(Math.floor(s.age * 14) * -Math.PI / 6); g.scale.setScalar(Math.min(1, 0.3 + s.age * 4) * Math.min(1, (s.g.wheel.life - s.age) * 4)); }
+      else if (s.kind === 'saw') g.rotation.set(0, time * 40, 0.12);
       else if (s.kind === 'banana') { g.rotation.set(0.25, -s.age * 24, 0.15); g.scale.setScalar(1.35); }
       else {
         g.lookAt(s.x + s.dir.x, s.y + s.dir.y, s.z + s.dir.z);

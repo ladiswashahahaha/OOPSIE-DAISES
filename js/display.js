@@ -36,8 +36,8 @@ export class GunPanel {
   carry(guns, keys, punchKey, fist) {
     this.slots = guns.map((g, i) => {
       const li = el('li', '', keys[i]), canvas = el('canvas');
-      drawGun(this.sheet, g.row ?? i, canvas, 0, g.tint);
-      li.append(canvas); li.setAttribute('aria-label', g.name);
+      drawGun(this.sheet, g.row ?? g.slot ?? i, canvas, 0, g.tint);
+      li.append(canvas); li.dataset.gun = g.id; li.setAttribute('aria-label', g.name);
       return li;
     });
     const hand = el('canvas'); drawGun(this.sheet, fist.row, hand);
@@ -54,10 +54,10 @@ export class GunPanel {
       drawGun(this.sheet, g.row ?? gun, $('gunpicture'), 2, g.tint);
       $('gunname').textContent = g.name;
       clip.classList.toggle('air', !!g.air);
-      this.slots.forEach((li, i) => li.classList.toggle('on', i === gun));
+      for (const li of this.slots) li.classList.toggle('on', li.dataset.gun === g.id);
     });
     this.show('all', g.clip, (v) => clip.style.setProperty('--all', v));
-    const slow = g.nuke && !left; // so slow that you want to know how far along it is
+    const slow = (g.nuke || g.passive) && !left; // so slow that you want to know how far along it is
     this.show('rounds', reload !== null ? 'RELOADING' : slow ? `${Math.floor(ammo * 100)}%` : `${left}/${g.clip}`, (v) => {
       const [now, all] = v.split('/'), box = $('rounds');
       box.replaceChildren(now, ...(all ? [el('small', '', `/${all}`)] : []));
@@ -65,7 +65,7 @@ export class GunPanel {
       clip.classList.toggle('busy', reload !== null);
     });
     // Rounds go one by one; charges and reloads fill up smoothly.
-    this.show('now', Math.round((reload ?? (g.air ? ammo : left) / g.clip) * 200) / 200, (v) => clip.style.setProperty('--now', v));
+    this.show('now', Math.round((reload ?? (g.air || g.passive ? ammo : left) / g.clip) * 200) / 200, (v) => clip.style.setProperty('--now', v));
   }
 }
 

@@ -284,7 +284,48 @@ def wateringcan():
     g.box(25, 7, 47, 26, NAVY).box(24, 5, 48, 8, PALE).box(24, 25, 48, 28, PALE).glow(28, 12, 30, 21, '#c8f4ff', '#2f8fd0').disc(39, 16, 4, GOLD).disc(39, 16, 1.6, ORANGE)
     return g.poly([(47, 19), (64, 8), (67, 12), (47, 26)], NAVY).poly([(62, 5), (69, 2), (74, 12), (68, 16)], STEEL).glow(71, 5, 71, 11, '#c8f4ff', '#2f8fd0')
 
-GUNS = [whacker, thorn, sprinkler, sunlamp, wasps, double, pumpkin, lightning, saw, dragon, vine, hummingbird, tulip, shroom, molasses, nuke, banana, bow, burrs, melon, gnome, scythe, swap, sundial, bubble, fist, thunder, patty, chomper, beanstalk, jack, pigeon, scooter, wateringcan]
+# ---------- The campaign's own guns: built out of an office ----------
+KEYS = ramp('#f4efe2', '#dcd5c4', '#bfb7a8', '#958d88', '#69636a')
+def backspace():  # a pistol with the Backspace key for a slide
+    g = Gun(40); g.poly([(20, 13), (29, 13), (26, 28), (17, 28), (17, 25)], DARK).box(28, 14, 35, 17, DARK).box(29, 14, 33, 15, [INK] * 5)
+    g.box(18, 11, 47, 14, STEEL).box(17, 4, 48, 10, KEYS).line([(18, 10), (47, 10)], '#69636a').box(48, 6, 51, 10, DARK)
+    g.line([(26, 7), (38, 7)], '#3a3440').line([(26, 7), (29, 5)], '#3a3440').line([(26, 7), (29, 9)], '#3a3440')
+    return g.box(19, 24, 25, 29, ORANGE).glow(43, 12, 45, 12, '#ff8a7a', '#ff2a2a')
+def replyall():  # a mailbox with a shotgun behind it
+    g = Gun(41); wood_stock(g, NAVY); g.box(27, 4, 44, 12, STEEL); trigger(g, 27, 13); g.box(45, 3, 71, 6, STEEL).box(45, 7, 71, 10, STEEL).line([(45, 7), (71, 7)], '#25222e').box(69, 2, 73, 11, NAVY)
+    g.box(47, 11, 62, 15, NAVY); [g.line([(x, 11), (x, 15)], '#1d2545') for x in (51, 55, 59)]
+    g.poly([(28, 2), (31, 0), (41, 0), (43, 2), (43, 9), (28, 9)], KEYS).line([(28, 2), (35, 6)], '#69636a').line([(43, 2), (36, 6)], '#69636a')
+    return g.box(39, 1, 42, 3, RED).glow(30, 11, 41, 11, '#ffe58a', '#ff9a1f')
+def stapler():
+    g = Gun(42); wood_stock(g, DARK); grip(g, DARK); trigger(g)
+    g.poly([(24, 9), (62, 2), (68, 4), (68, 9), (28, 13)], RED).line([(30, 9), (62, 4)], '#ff7a62').box(24, 12, 70, 14, STEEL).box(63, 8, 72, 12, STEEL).box(70, 9, 74, 13, DARK).disc(27, 11, 3, DARK)
+    g.box(35, 15, 43, 27, STEEL); [g.line([(35, y), (43, y)], '#4b485b') for y in (18, 21, 24)]
+    return g.glow(37, 17, 41, 17, '#ffffff', '#c8d8ff').box(46, 14, 58, 18, RED)
+def attachment():  # a fat tube with a paper clip round it
+    g = Gun(43); wood_stock(g, DARK); g.box(27, 4, 44, 12, PAPER); trigger(g, 27, 13); g.box(45, 1, 72, 13, DARK).box(68, 0, 74, 14, STEEL).box(44, 0, 48, 14, STEEL)
+    g.line([(50, 3), (64, 3), (66, 5), (66, 9), (64, 11), (53, 11), (51, 9), (51, 7), (53, 5), (62, 5), (62, 9), (55, 9)], '#b9b7c8')
+    g.disc(37, 18, 6.6, GREEN, 5.6).glow(35, 17, 39, 18, '#e8ffb0', '#86dd36')
+    return g.box(47, 14, 62, 17, PAPER).line([(50, 16), (60, 16)], '#86683f')
+def spinner():  # the loading circle, on a stick
+    g = Gun(44); wood_stock(g, KEYS); g.box(27, 4, 46, 12, NAVY); trigger(g, 27, 13); g.box(33, 13, 42, 23, NAVY).glow(36, 15, 39, 21, '#e8fbff', '#5f9cff').box(46, 9, 56, 12, DARK).box(46, 13, 60, 16, KEYS)
+    for i in range(12):
+        a = i * math.pi / 6; x, y = 64 + math.cos(a) * 8.6, 11 + math.sin(a) * 8.6; k = i / 11
+        c = '#%02x%02x%02x' % (int(60 + 195 * k), int(80 + 170 * k), int(140 + 115 * k))
+        g.disc(x, y, 1.7, ramp(c, c, c, c, c))
+        if i > 7: g.dots([(int(x), int(y))], '#ffffff', GLOW)
+    return g.disc(64, 11, 2.6, DARK).line([(56, 10), (62, 11)], '#8d8aa0')
+def railgun():  # a network cable with everything turned up
+    g = Gun(45); wood_stock(g, DARK); grip(g, DARK); trigger(g); g.box(24, 5, 46, 14, KEYS).box(27, 7, 40, 11, DARK)
+    for i in range(3): g.glow(28 + i * 4, 8, 30 + i * 4, 10, '#e4fff4', '#28d8a0')
+    g.box(46, 3, 74, 5, STEEL).box(46, 12, 74, 14, STEEL).glow(47, 8, 73, 9, '#e4fff4', '#28d8a0')
+    for x in (49, 56, 63, 70): g.box(x, 2, x + 2, 15, DARK)
+    return g.box(47, 16, 58, 18, KEYS).line([(12, 14), (14, 19), (20, 21)], '#28d8a0').line([(12, 15), (14, 20), (20, 22)], '#1a7258')
+def capslock():  # a megaphone with one big key on it
+    g = Gun(46); wood_stock(g, KEYS); g.box(27, 4, 44, 13, DARK); trigger(g, 27, 13); g.poly([(44, 5), (70, 0), (70, 20), (44, 13)], RED).box(69, 0, 73, 20, KEYS)
+    g.line([(47, 6), (68, 2)], '#ff7a62').box(28, 1, 41, 7, KEYS).glow(30, 3, 31, 4, '#d8ff8a', '#5fae2e').line([(35, 5), (38, 2)], '#3a3440').line([(35, 5), (38, 5)], '#3a3440')
+    return g.box(48, 14, 60, 18, DARK).box(34, 14, 42, 22, KEYS).line([(34, 18), (42, 18)], '#958d88')
+
+GUNS = [whacker, thorn, sprinkler, sunlamp, wasps, double, pumpkin, lightning, saw, dragon, vine, hummingbird, tulip, shroom, molasses, nuke, banana, bow, burrs, melon, gnome, scythe, swap, sundial, bubble, fist, thunder, patty, chomper, beanstalk, jack, pigeon, scooter, wateringcan, backspace, replyall, stapler, attachment, spinner, railgun, capslock]
 old = Image.open(SHEET).convert('RGBA').crop((0, 0, W, H * 3))
 sheet = Image.new('RGBA', (W, H * (3 + len(GUNS))))
 sheet.paste(old, (0, 0))
