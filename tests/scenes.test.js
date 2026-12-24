@@ -101,3 +101,9 @@ test('with friends, skipping is only for yourself, and whoever comes in late mis
   late.b.boss.clock = 3; late.b.entrances.meet();
   assert.ok(!late.b.scene.holds);
 });
+
+test('a scene that something else cuts short puts its things away, and is not done', () => {
+  const scene = new Cutscene(), log = [], script = (n) => ({ shots: [{ until: 1, view: () => ({ at: { x: 0, y: 0, z: 0 }, look: { x: 0, y: 0, z: -1 } }) }], done: () => log.push(`done ${n}`), dropped: () => log.push(`dropped ${n}`) });
+  scene.play(script(1)); scene.clear(); scene.play(script(2)); scene.play(script(3)); scene.step(2);
+  assert.deepEqual(log, ['dropped 1', 'dropped 2', 'done 3']); scene.clear(); assert.equal(log.length, 3);
+});

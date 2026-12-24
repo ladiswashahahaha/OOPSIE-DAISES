@@ -11,12 +11,13 @@
 //   room:    a three.js scene to film instead of the arena.
 //   figure:  false to leave your own character out of the picture.
 //   skipped(): you pressed skip. done(): it's over, skipped or not; comes first.
+//   dropped(): it never got to its end, because something else started. Put away what you put on the page.
 const SOON = 0.4; // seconds before you can skip, so a key you were already hitting doesn't do it
 
 export class Cutscene {
   script = null; clock = 0;
-  play(script) { this.script = script; this.clock = 0; }
-  clear() { this.script = null; }
+  play(script) { this.clear(); this.script = script; this.clock = 0; }
+  clear() { const { script } = this; this.script = null; script?.dropped?.(); }
   /** You are watching, and can't do anything else. */
   get holds() { return !!this.script; }
   get t() { return this.script?.time ? this.script.time() : this.clock; }
